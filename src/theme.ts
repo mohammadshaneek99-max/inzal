@@ -39,7 +39,7 @@ export const fonts = {
   heavy: 'Tajawal_800ExtraBold',
   number: 'Inter_700Bold',
   /** Heavy condensed digits for game-style emblems (collection level). */
-  emblem: 'BarlowCondensed_900Black',
+  emblem: 'LilitaOne_400Regular',
 } as const;
 
 export const shadow = {
