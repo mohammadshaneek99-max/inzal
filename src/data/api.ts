@@ -767,6 +767,21 @@ export async function fetchListingForEdit(id: string) {
 // ---------------------------------------------------------------------------
 // Notifications
 // ---------------------------------------------------------------------------
+/** Why the automatic USDT check handed a top-up to the admin, in plain Arabic. */
+export function usdtReviewNote(note: string): string {
+  const key = note.replace(/^review:/, '').split(':')[0];
+  return ({
+    wrong_recipient: 'التحويل مش لعنوان المنصة',
+    amount_mismatch: 'المبلغ المحوّل مختلف عن المكتوب',
+    tx_failed: 'التحويل فاشل على الشبكة',
+    not_usdt_transfer: 'التحويل مش USDT',
+    tx_too_old: 'التحويل قديم',
+    tx_after_claim: 'تاريخ التحويل بعد الطلب',
+    sender_tied_to_another_user: 'المحفظة المرسلة مربوطة بحساب ثاني',
+    not_found_on_chain: 'ما انلقى على الشبكة بعد ساعتين',
+  } as Record<string, string>)[key] ?? note;
+}
+
 export type AppNotification = { id: string; kind: string; title: string; body: string; href: string | null; read: boolean; when: string };
 function describeNotification(kind: string, p: Record<string, any>): { title: string; body: string; href: string | null } {
   const order = p?.number ? `/order/${p.number}` : null;
@@ -781,7 +796,8 @@ function describeNotification(kind: string, p: Record<string, any>): { title: st
     case 'withdrawal_update': return { title: p.status === 'paid' ? 'انحوّل السحب' : 'تحديث على السحب', body: p.reference ?? '', href: '/transactions' };
     case 'ticket_reply': return { title: 'ردّ الدعم على تذكرتك', body: p.number ?? '', href: p?.ticket_id ? `/support/${p.ticket_id}` : '/support' };
     case 'ticket_new': return { title: 'تذكرة دعم جديدة', body: p.number ?? '', href: p?.ticket_id ? `/support/${p.ticket_id}` : null };
-    case 'topup_review': return { title: 'طلب شحن USDT للمراجعة', body: `${p.reference ?? ''} • $${p.amount ?? ''}`, href: '/admin' };
+    case 'topup_review': return { title: 'طلب شحن USDT للمراجعة', body: `${p.reference ?? ''} • $${p.amount ?? ''}${p.note ? ` • ${usdtReviewNote(p.note)}` : ''}`, href: '/admin' };
+    case 'listing_moderated': return { title: 'الإدارة عدّلت منتجك', body: `${p.title ?? ''}${p.reason ? ` — ${p.reason}` : ''}`, href: p?.listing_id ? `/listing/${p.listing_id}` : null };
     case 'large_order': return { title: 'طلب كبير', body: `${p.number} • $${p.total}`, href: order };
     default: return { title: 'إشعار', body: '', href: null };
   }
@@ -897,13 +913,15 @@ export async function requestUsdtTopup(amount: number, txid: string, key: string
 export async function fetchAdminQueues() {
   if (!isLive) return mock.adminQueues;
   const [t, w, d, l] = await Promise.all([
-    db().from('topups').select('id, reference, amount, method, local_method, transfer_ref, chain_tx_hash, sender_name, created_at').eq('status', 'pending').order('created_at'),
+    db().from('topups').select('id, reference, amount, method, local_method, transfer_ref, chain_tx_hash, sender_name, auto_note, created_at').eq('status', 'pending').order('created_at'),
     db().from('withdrawals').select('id, reference, amount, fee, method, provider, destination, created_at, user:profiles(display_name)').eq('status', 'pending').order('created_at'),
     db().from('orders').select('id, number, dispute_reason, total, disputed_at, conversation_id').eq('status', 'disputed').order('disputed_at'),
     db().from('orders').select('id, number, total, listing_snapshot, created_at').gte('total', 1000).in('status', ['paid', 'accepted', 'delivered']).order('created_at', { ascending: false }),
   ]);
   return {
-    topups: (t.data ?? []).map((x: Record<string, any>) => ({ id: x.id, user: x.sender_name ?? (x.method === 'usdt_trc20' ? 'USDT TRC20' : ''), method: x.method === 'usdt_trc20' ? `TXID ${x.chain_tx_hash ?? ''}` : x.local_method ?? '', amount: Number(x.amount), ref: x.transfer_ref ?? x.reference, when: ago(x.created_at) })),
+    topups: (t.data ?? []).map((x: Record<string, any>) => ({ id: x.id, user: x.sender_name ?? (x.method === 'usdt_trc20' ? 'USDT TRC20' : ''), method: x.method === 'usdt_trc20'
+      ? `TXID ${x.chain_tx_hash ?? ''}${String(x.auto_note ?? '').startsWith('review:') ? ` • ⚠️ ${usdtReviewNote(x.auto_note)}` : ' • الفحص التلقائي شغال'}`
+      : x.local_method ?? '', amount: Number(x.amount), ref: x.transfer_ref ?? x.reference, when: ago(x.created_at) })),
     withdrawals: (w.data ?? []).map((x: Record<string, any>) => ({ id: x.id, user: x.user?.display_name ?? '', amount: Number(x.amount), fee: Number(x.fee ?? 0), method: String(x.provider ?? x.method), address: String(x.destination), when: ago(x.created_at) })),
     disputes: (d.data ?? []).map((x: Record<string, any>) => ({ id: x.id, order: x.number, reason: x.dispute_reason ?? '', amount: Number(x.total), when: ago(x.disputed_at), conversationId: (x.conversation_id ?? null) as string | null })),
     largeOrders: (l.data ?? []).map((x: Record<string, any>) => ({ id: x.id, order: x.number, amount: Number(x.total), title: x.listing_snapshot?.title ?? '', when: ago(x.created_at) })),
