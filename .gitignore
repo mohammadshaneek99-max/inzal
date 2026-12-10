@@ -1,3 +1,7 @@
 node_modules/
 dist/
 .expo/
+
+# App Store Connect key for EAS submit (never commit)
+keys/
+*.p8

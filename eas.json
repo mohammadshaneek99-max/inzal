@@ -1,0 +1,21 @@
+{
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "production": {
+      "autoIncrement": true,
+      "ios": { "image": "latest" }
+    }
+  },
+  "submit": {
+    "production": {
+      "ios": {
+        "ascApiKeyPath": "./keys/AuthKey_4FG9LY28MB.p8",
+        "ascApiKeyId": "4FG9LY28MB",
+        "ascApiKeyIssuerId": "2c94b229-afb9-49c2-a355-6c31edc36807"
+      }
+    }
+  }
+}
