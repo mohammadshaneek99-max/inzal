@@ -1,4 +1,5 @@
 import * as AppleAuthentication from 'expo-apple-authentication';
+import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -7,7 +8,7 @@ import { Field } from '../src/components/kit';
 import { Button, Label, Screen } from '../src/components/ui';
 import { ar } from '../src/i18n/ar';
 import { errorText } from '../src/lib/errors';
-import { appleAvailable, signInWithApple } from '../src/lib/socialAuth';
+import { appleAvailable, googleAvailable, signInWithApple, signInWithGoogle } from '../src/lib/socialAuth';
 import { supabase } from '../src/lib/supabase';
 import { colors, fonts, radius, space } from '../src/theme';
 
@@ -24,10 +25,12 @@ export default function LoginScreen() {
 
   useEffect(() => { appleAvailable().then(setCanApple); }, []);
 
-  const apple = async () => {
+  const canGoogle = googleAvailable();
+  const social = async (provider: 'apple' | 'google') => {
     setBusy(true); setMessage(null);
     try {
-      if ((await signInWithApple()) === 'ok') router.replace('/');
+      const result = provider === 'apple' ? await signInWithApple() : await signInWithGoogle();
+      if (result === 'ok') router.replace('/');
     } catch (e) {
       setMessage({ ok: false, text: errorText(e) });
     } finally { setBusy(false); }
@@ -108,15 +111,24 @@ export default function LoginScreen() {
         <Label size={14} color={colors.muted} align="center">{ar.auth.sub}</Label>
       </View>
 
-      {canApple && (
-        <View style={{ marginTop: space(10), gap: space(4) }}>
+      {(canApple || canGoogle) && (
+        <View style={{ marginTop: space(10), gap: space(3) }}>
+          {canApple && (
           <AppleAuthentication.AppleAuthenticationButton
             buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
             buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.WHITE}
             cornerRadius={radius.lg}
             style={{ height: 54, width: '100%' }}
-            onPress={busy ? () => {} : apple}
+            onPress={busy ? () => {} : () => social('apple')}
           />
+          )}
+          {canGoogle && (
+            <Pressable accessibilityRole="button" accessibilityLabel="المتابعة باستخدام Google"
+              onPress={busy ? undefined : () => social('google')} style={styles.google}>
+              <Ionicons name="logo-google" size={20} color="#1F1F1F" />
+              <Label size={17} weight="bold" color="#1F1F1F">المتابعة باستخدام Google</Label>
+            </Pressable>
+          )}
           <View style={styles.orRow}>
             <View style={styles.orLine} />
             <Label size={13} color={colors.muted}>أو بالبريد</Label>
@@ -125,7 +137,7 @@ export default function LoginScreen() {
         </View>
       )}
 
-      <View style={{ gap: space(4), marginTop: canApple ? space(4) : space(10) }}>
+      <View style={{ gap: space(4), marginTop: canApple || canGoogle ? space(4) : space(10) }}>
         {signup && <Field label={ar.auth.name} icon="person-outline" value={name} onChangeText={setName} />}
         <Field label={ar.auth.email} icon="mail-outline" keyboardType="email-address" autoCapitalize="none"
           autoComplete="email" value={email} onChangeText={setEmail} />
@@ -151,6 +163,10 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
+  google: {
+    height: 54, borderRadius: radius.lg, backgroundColor: '#FFFFFF',
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space(2),
+  },
   orRow: { flexDirection: 'row', alignItems: 'center', gap: space(3) },
   orLine: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: colors.line },
   code: {

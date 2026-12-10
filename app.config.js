@@ -7,5 +7,11 @@ module.exports = ({ config }) => {
   if (process.env.IOS_BUILD_NUMBER) {
     out.ios = { ...config.ios, buildNumber: String(process.env.IOS_BUILD_NUMBER) };
   }
+  // Google Sign-In needs the reversed iOS client ID registered as a URL scheme.
+  const googleIos = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID;
+  if (googleIos) {
+    const iosUrlScheme = 'com.googleusercontent.apps.' + googleIos.replace('.apps.googleusercontent.com', '');
+    out.plugins = [...(config.plugins ?? []), ['@react-native-google-signin/google-signin', { iosUrlScheme }]];
+  }
   return out;
 };

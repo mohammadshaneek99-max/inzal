@@ -39,3 +39,43 @@ export async function signInWithApple(): Promise<SocialResult> {
   }
   return 'ok';
 }
+
+const googleIosClientId = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID ?? '';
+const googleWebClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ?? '';
+
+export function googleAvailable(): boolean {
+  return Platform.OS !== 'web' && Boolean(googleIosClientId && googleWebClientId);
+}
+
+// Loaded lazily so the web build never touches the native module.
+function googleModule() {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  return require('@react-native-google-signin/google-signin') as typeof import('@react-native-google-signin/google-signin');
+}
+
+let googleConfigured = false;
+
+// The ID token is minted for the web client ID, which is the audience Supabase verifies.
+export async function signInWithGoogle(): Promise<SocialResult> {
+  if (!supabase) throw new Error('offline');
+  const { GoogleSignin, isSuccessResponse, isErrorWithCode, statusCodes } = googleModule();
+  if (!googleConfigured) {
+    GoogleSignin.configure({ iosClientId: googleIosClientId, webClientId: googleWebClientId });
+    googleConfigured = true;
+  }
+  try {
+    if (Platform.OS === 'android') await GoogleSignin.hasPlayServices();
+    const response = await GoogleSignin.signIn();
+    if (!isSuccessResponse(response)) return 'cancelled';
+    const token = response.data.idToken;
+    if (!token) throw new Error('google_no_token');
+    const { error } = await supabase.auth.signInWithIdToken({ provider: 'google', token });
+    if (error) throw error;
+    return 'ok';
+  } catch (e) {
+    if (isErrorWithCode(e) && (e.code === statusCodes.SIGN_IN_CANCELLED || e.code === statusCodes.IN_PROGRESS)) {
+      return 'cancelled';
+    }
+    throw e;
+  }
+}
