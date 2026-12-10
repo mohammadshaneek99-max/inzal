@@ -7,7 +7,9 @@ import { ar } from '../i18n/ar';
 import { useAuth } from '../lib/auth';
 import { isLive } from '../lib/supabase';
 import { colors, fonts, radius, space } from '../theme';
-import { Card, Label, Num, VerifiedBadge, money, type IconName } from './ui';
+import type { ComponentType } from 'react';
+import { Card, Label, Num, Screen, ScreenHeader, VerifiedBadge, money, type IconName } from './ui';
+import { textStart } from '../lib/rtl';
 
 const statusTone: Record<OrderStatus, { fg: string; bg: string; icon: IconName }> = {
   paid: { fg: colors.warn, bg: colors.warnSoft, icon: 'hourglass-outline' },
@@ -141,7 +143,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: space(2), minHeight: 52, borderRadius: radius.md, paddingHorizontal: space(4),
     backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line,
   },
-  input: { flex: 1, color: colors.text, fontFamily: fonts.regular, fontSize: 15, textAlign: 'right', outlineStyle: 'none' } as never,
+  input: { flex: 1, color: colors.text, fontFamily: fonts.regular, fontSize: 15, textAlign: textStart, outlineStyle: 'none' } as never,
   seg: { flexDirection: 'row', backgroundColor: colors.surface, borderRadius: radius.md, padding: 4, borderWidth: 1, borderColor: colors.line },
   segItem: { flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, height: 42, borderRadius: radius.sm },
   segOn: { backgroundColor: colors.primary },
@@ -190,4 +192,21 @@ export function EmptyState({ text, icon = 'file-tray-outline' }: { text: string;
 export function useNeedsSignIn() {
   const { session } = useAuth();
   return isLive && !session;
+}
+
+/**
+ * Wraps a screen that only makes sense for a signed-in user. A guest who reaches it (from a
+ * link or the back stack) sees the sign-in gate instead, and the screen itself never mounts,
+ * so nothing it would load or show leaks out.
+ */
+export function requireAuth<P extends object>(Inner: ComponentType<P>, title: string, prompt = 'سجّل دخولك عشان تكمل') {
+  function Gated(props: P) {
+    const needsSignIn = useNeedsSignIn();
+    if (needsSignIn) {
+      return <Screen><ScreenHeader title={title} /><SignInPrompt text={prompt} /></Screen>;
+    }
+    return <Inner {...props} />;
+  }
+  Gated.displayName = `requireAuth(${Inner.displayName ?? Inner.name ?? 'Screen'})`;
+  return Gated;
 }

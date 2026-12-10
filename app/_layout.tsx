@@ -7,7 +7,10 @@ import { I18nManager, Platform, View } from 'react-native';
 import { AuthProvider } from '../src/lib/auth';
 import { colors } from '../src/theme';
 
-// Arabic first: right-to-left everywhere.
+// Arabic first: right-to-left everywhere. The real switch is native (expo-localization
+// `forcesRTL` in app.json), so the very first launch is already RTL. This JS call is only a
+// fallback for builds without that native setting (such as Expo Go), where it applies from
+// the next launch.
 if (Platform.OS !== 'web' && !I18nManager.isRTL) {
   I18nManager.allowRTL(true);
   I18nManager.forceRTL(true);
@@ -29,7 +32,7 @@ export default function RootLayout() {
   return (
     <AuthProvider>
       <StatusBar style="light" />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'slide_from_left' }} />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'default' }} />
     </AuthProvider>
   );
 }

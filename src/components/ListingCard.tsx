@@ -1,0 +1,85 @@
+import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
+import { router } from 'expo-router';
+import { Pressable, StyleSheet, View, type DimensionValue } from 'react-native';
+import type { ListingCardData } from '../data/api';
+import { formatCountdown, useCountdown } from '../lib/useCountdown';
+import { colors, radius, space } from '../theme';
+import { Card, Label, Num, VerifiedBadge, money } from './ui';
+
+/** Live "ينتهي خلال" countdown. Renders nothing once the time is up or with no end time. */
+export function Countdown({ endsAt, compact }: { endsAt: string | null; compact?: boolean }) {
+  const left = useCountdown(endsAt);
+  if (!endsAt || left <= 0) return null;
+  return (
+    <View style={[styles.timer, compact && styles.timerCompact]} accessibilityLabel={`ينتهي العرض خلال ${formatCountdown(left)}`}>
+      <Ionicons name="time-outline" size={compact ? 12 : 14} color={colors.warn} />
+      <Num size={compact ? 11 : 13} color={colors.warn}>{formatCountdown(left)}</Num>
+    </View>
+  );
+}
+
+export function DeliveryTag({ instant }: { instant: boolean }) {
+  const c = instant ? colors.success : '#A78BFA';
+  return (
+    <View style={[styles.tag, { backgroundColor: instant ? colors.successSoft : colors.primarySoft }]}>
+      <Ionicons name={instant ? 'flash' : 'hand-left-outline'} size={11} color={c} />
+      <Label size={11} weight="bold" color={c}>{instant ? 'تسليم فوري' : 'تسليم يدوي'}</Label>
+    </View>
+  );
+}
+
+/**
+ * Product card used for offers and listing grids. The title always gets two full lines, so
+ * cards in a row stay the same height and nothing is cut mid-word on one line.
+ */
+export function ListingCard({ item, width = 172 }: { item: ListingCardData; width?: DimensionValue }) {
+  return (
+    <Pressable accessibilityRole="button" style={{ width }}
+      accessibilityLabel={`${item.title}، ${money(item.price)}، ${item.storeName}${item.instant ? '، تسليم فوري' : ''}`}
+      onPress={() => router.push(item.href as never)}>
+      {({ pressed }) => (
+        <Card style={[styles.card, pressed && { transform: [{ scale: 0.97 }] }]}>
+          <View>
+            <Image source={item.image} style={styles.image} contentFit="cover" accessibilityIgnoresInvertColors />
+            <View style={styles.overlay}><Countdown endsAt={item.endsAt} compact /></View>
+          </View>
+          <View style={styles.body}>
+            <Label size={14} weight="heavy" numberOfLines={2} style={styles.title}>{item.title}</Label>
+            <View style={styles.row}>
+              <Label size={12} color={colors.textSoft} numberOfLines={1} style={{ flexShrink: 1 }}>{item.storeName}</Label>
+              {item.storeVerified && <VerifiedBadge size={13} />}
+            </View>
+            <View style={styles.row}>
+              {item.rating > 0 ? (
+                <View style={styles.row}>
+                  <Ionicons name="star" size={12} color={colors.gold} />
+                  <Num size={12} color={colors.textSoft}>{item.rating.toFixed(1)}</Num>
+                  <Num size={11} color={colors.muted}>{`(${item.reviews})`}</Num>
+                </View>
+              ) : <Label size={11} color={colors.muted}>متجر جديد</Label>}
+            </View>
+            <DeliveryTag instant={item.instant} />
+            <Num size={16} color={colors.gold}>{money(item.price)}</Num>
+          </View>
+        </Card>
+      )}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { padding: 0, overflow: 'hidden' },
+  image: { width: '100%', height: 132 },
+  overlay: { position: 'absolute', top: space(2), start: space(2) },
+  body: { padding: space(3), gap: 6 },
+  // Two lines of 14pt text (line height 20) so every card keeps the same height.
+  title: { minHeight: 40 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  tag: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill },
+  timer: {
+    flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 4,
+    borderRadius: radius.pill, backgroundColor: 'rgba(16,12,34,0.82)', borderWidth: 1, borderColor: colors.warn + '55',
+  },
+  timerCompact: { paddingHorizontal: 7, paddingVertical: 2 },
+});

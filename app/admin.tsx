@@ -1,11 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Field, Segmented } from '../src/components/kit';
+import { Field, requireAuth, Segmented } from '../src/components/kit';
 import { Card, Label, Num, Screen, ScreenHeader, money } from '../src/components/ui';
 import { router } from 'expo-router';
 import { decideWithdrawal, fetchAdminQueues, fetchApplications, resolveDispute, reviewApplication, reviewTopup, type Application } from '../src/data/api';
 import { adminQueues as demoQueues } from '../src/data/mock';
+
+const emptyQueues: typeof demoQueues = { topups: [], withdrawals: [], disputes: [], largeOrders: [] };
 import { errorText } from '../src/lib/errors';
 import { isLive } from '../src/lib/supabase';
 import { useQuery } from '../src/lib/useQuery';
@@ -55,9 +57,9 @@ function WithdrawalRow({ w, onPay, onReject }: {
   );
 }
 
-export default function AdminScreen() {
+function AdminScreen() {
   const [tab, setTab] = useState<Tab>('topups');
-  const { data: q, reload: reloadQueues } = useQuery(fetchAdminQueues, demoQueues);
+  const { data: q, reload: reloadQueues } = useQuery(fetchAdminQueues, isLive ? emptyQueues : demoQueues);
   const { data: apps, reload: reloadApps } = useQuery(fetchApplications, [] as Application[]);
   const reload = async () => { await Promise.all([reloadQueues(), reloadApps()]); };
   const [error, setError] = useState<string | null>(null);
@@ -129,3 +131,5 @@ const styles = StyleSheet.create({
   acts: { flexDirection: 'row', gap: space(2) },
   act: { flex: 1, height: 40, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
 });
+
+export default requireAuth(AdminScreen, 'لوحة الإدارة');

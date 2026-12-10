@@ -31,14 +31,26 @@
       "expo-router",
       "expo-font",
       "expo-image",
-      "expo-apple-authentication"
+      "expo-apple-authentication",
+      [
+        "expo-localization",
+        {
+          "supportsRTL": true,
+          "forcesRTL": true,
+          "supportedLocales": {
+            "ios": [
+              "ar"
+            ],
+            "android": [
+              "ar"
+            ]
+          }
+        }
+      ]
     ],
     "scheme": "inzal",
     "backgroundColor": "#100C22",
-    "extra": {
-      "supportsRTL": true,
-      "forcesRTL": true
-    },
+    "extra": {},
     "experiments": {
       "typedRoutes": false
     }

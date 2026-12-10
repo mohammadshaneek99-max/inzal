@@ -2,9 +2,9 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { StatusPill } from '../../src/components/kit';
+import { requireAuth, StatusPill } from '../../src/components/kit';
 import { Button, Card, Label, Num, Screen, ScreenHeader, money } from '../../src/components/ui';
 import { acceptOrder, cancelOrder, confirmOrder, declineOrder, fetchOrder, markDelivered, type OrderDetail } from '../../src/data/api';
 import { ar } from '../../src/i18n/ar';
@@ -13,23 +13,12 @@ import { errorText } from '../../src/lib/errors';
 import { isLive } from '../../src/lib/supabase';
 import { useQuery } from '../../src/lib/useQuery';
 import { colors, radius, space } from '../../src/theme';
+import { useCountdown } from '../../src/lib/useCountdown';
 
 const clock = (s: number) =>
   [Math.floor(s / 3600), Math.floor((s % 3600) / 60), s % 60].map((n) => String(n).padStart(2, '0')).join(':');
 
-function useCountdown(deadline: string | null) {
-  const calc = () => (deadline ? Math.max(0, Math.floor((new Date(deadline).getTime() - Date.now()) / 1000)) : 0);
-  const [left, setLeft] = useState(calc);
-  useEffect(() => {
-    setLeft(calc());
-    const t = setInterval(() => setLeft(calc()), 1000);
-    return () => clearInterval(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [deadline]);
-  return left;
-}
-
-export default function OrderScreen() {
+function OrderScreen() {
   const { number } = useLocalSearchParams<{ number: string }>();
   const { session } = useAuth();
   const { data: o, reload } = useQuery<OrderDetail | null>(() => fetchOrder(number, session?.user.id), null, [number, session?.user.id]);
@@ -163,3 +152,5 @@ const styles = StyleSheet.create({
   item: { flexDirection: 'row', alignItems: 'center', gap: space(3), marginTop: space(3) },
   itemImage: { width: 84, height: 84, borderRadius: radius.md },
 });
+
+export default requireAuth(OrderScreen, 'تفاصيل الطلب');

@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Field } from '../../src/components/kit';
+import { Field, requireAuth } from '../../src/components/kit';
 import { Button, Card, Label, Num, Screen, ScreenHeader } from '../../src/components/ui';
 import { openDispute, orderIdByNumber } from '../../src/data/api';
 import { ar } from '../../src/i18n/ar';
@@ -11,7 +11,7 @@ import { isLive } from '../../src/lib/supabase';
 import { router } from 'expo-router';
 import { colors, radius, space } from '../../src/theme';
 
-export default function DisputeScreen() {
+function DisputeScreen() {
   const { number } = useLocalSearchParams<{ number: string }>();
   const [reason, setReason] = useState(0);
   const [details, setDetails] = useState('');
@@ -76,3 +76,5 @@ const styles = StyleSheet.create({
   },
   note: { flexDirection: 'row', alignItems: 'center', gap: space(2), marginTop: space(5), padding: space(3), borderRadius: radius.md, backgroundColor: colors.goldSoft },
 });
+
+export default requireAuth(DisputeScreen, 'فتح نزاع');

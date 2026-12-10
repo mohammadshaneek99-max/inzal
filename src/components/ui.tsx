@@ -4,17 +4,18 @@ import { router } from 'expo-router';
 import type { ComponentProps, ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { textAlignFor, type TextSide } from '../lib/rtl';
 import { colors, fonts, gradients, radius, shadow, space } from '../theme';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
-export function Label({ children, style, size = 15, weight = 'regular', color = colors.text, numberOfLines, align = 'right' }: {
+export function Label({ children, style, size = 15, weight = 'regular', color = colors.text, numberOfLines, align = 'start' }: {
   children: ReactNode; style?: StyleProp<TextStyle>; size?: number; weight?: 'regular' | 'bold' | 'heavy';
-  color?: string; numberOfLines?: number; align?: 'right' | 'center' | 'left';
+  color?: string; numberOfLines?: number; align?: TextSide;
 }) {
   return (
     <Text numberOfLines={numberOfLines}
-      style={[{ fontFamily: fonts[weight], fontSize: size, lineHeight: Math.round(size * 1.45), color, textAlign: align, writingDirection: 'rtl' }, style]}>
+      style={[{ fontFamily: fonts[weight], fontSize: size, lineHeight: Math.round(size * 1.45), color, textAlign: textAlignFor(align), writingDirection: 'rtl' }, style]}>
       {children}
     </Text>
   );

@@ -77,6 +77,51 @@ export async function fetchAccountListings(f: ListingFilters): Promise<AccountLi
   }));
 }
 
+// ---------------------------------------------------------------------------
+// Limited-time offers (paid "home_featured" promotions that are running right now)
+// ---------------------------------------------------------------------------
+export type ListingCardData = {
+  id: string; title: string; price: number; image: Img; href: string;
+  storeName: string; storeVerified: boolean; rating: number; reviews: number;
+  instant: boolean; endsAt: string | null;
+};
+
+// Delivery counts as instant when the seller promises it within 15 minutes, or, with no
+// promise set, when it goes straight to the buyer's player ID or as a code.
+const instantMethods = ['by_player_id', 'redeem_code'];
+export const isInstantDelivery = (method: string | null | undefined, etaMinutes: number | null | undefined) =>
+  etaMinutes != null ? etaMinutes <= 15 : instantMethods.includes(method ?? '');
+
+export async function fetchOffers(): Promise<ListingCardData[]> {
+  if (!isLive) {
+    const end = new Date(Date.now() + 5 * 3600 * 1000).toISOString();
+    return mock.offers.map((o) => ({
+      id: o.id, title: o.title, price: o.price, image: o.image, href: o.href, storeName: 'متجر النخبة',
+      storeVerified: true, rating: 4.9, reviews: 128, instant: o.id === 'uc-deal', endsAt: end,
+    }));
+  }
+  const now = new Date().toISOString();
+  const { data, error } = await db().from('promotions')
+    .select('ends_at, listing:listings!inner(id, title, price_usdt, cover_path, status, delivery_method, delivery_eta_minutes, category:categories(slug), store:stores(name, tier, status, rating_weighted, reviews_count))')
+    .eq('placement', 'home_featured').lte('starts_at', now).gt('ends_at', now)
+    .order('ends_at', { ascending: true }).limit(12);
+  if (error) throw error;
+  const seen = new Set<string>();
+  const out: ListingCardData[] = [];
+  for (const p of (data ?? []) as Record<string, any>[]) {
+    const l = p.listing;
+    if (!l || l.status !== 'active' || l.store?.status !== 'active' || seen.has(l.id)) continue;
+    seen.add(l.id);
+    out.push({
+      id: l.id, title: l.title, price: Number(l.price_usdt), image: mediaUrl(l.cover_path, l.category?.slug),
+      href: `/listing/${l.id}`, storeName: l.store?.name ?? '', storeVerified: l.store?.tier !== 'new',
+      rating: Number(l.store?.rating_weighted ?? 0), reviews: l.store?.reviews_count ?? 0,
+      instant: isInstantDelivery(l.delivery_method, l.delivery_eta_minutes), endsAt: p.ends_at,
+    });
+  }
+  return out;
+}
+
 export type ListingDetail = {
   id: string; title: string; price: number; description: string | null; image: Img; categorySlug: string;
   deliveryMethod: string; storeId: string; storeName: string; storeRating: number | null; storeDeals: number;
@@ -136,8 +181,14 @@ const ledgerTitles: Record<string, string> = {
   withdrawal_return: 'سحب مرفوض (رجع الرصيد)', withdrawal_fee: 'رسوم سحب', bond_claim: 'تعويض نزاع', fund_payout: 'تعويض من صندوق الحماية',
 };
 
-export async function fetchWallet(userId: string | undefined) {
-  if (!isLive || !userId) return mock.wallet;
+export type WalletView = { available: number; escrow: number; pending: number; withdrawing: number; ledger: LedgerItem[] };
+export const emptyWallet: WalletView = { available: 0, escrow: 0, pending: 0, withdrawing: 0, ledger: [] };
+
+// Anything tied to an account returns nothing for a guest: demo data is only for the
+// key-less web preview, never shown to a visitor of the real app.
+export async function fetchWallet(userId: string | undefined): Promise<WalletView> {
+  if (!userId) return emptyWallet;
+  if (!isLive) return { ...mock.wallet, pending: 0, withdrawing: 0 };
   const [{ data: w, error }, { data: rows }] = await Promise.all([
     db().from('wallets').select('available, escrow, pending, withdrawing').eq('user_id', userId).maybeSingle(),
     db().from('wallet_ledger').select('id, amount, kind, bucket, created_at').eq('user_id', userId)
@@ -163,8 +214,8 @@ export async function fetchAgents(): Promise<Agent[]> {
 }
 
 export async function fetchDepositAddress(userId: string | undefined): Promise<string | null> {
-  if (!isLive) return mock.usdtAddress;
   if (!userId) return null;
+  if (!isLive) return mock.usdtAddress;
   const { data } = await db().from('deposit_addresses').select('address').eq('user_id', userId).maybeSingle();
   return data?.address ?? null;
 }
@@ -179,7 +230,8 @@ export async function requestAgentTopup(p: { agentId: string; amount: number; me
 }
 
 export async function fetchPayoutDestination(userId: string | undefined) {
-  if (!isLive || !userId) return { method: 'usdt_trc20', destination: 'TQ8f7hK2m9vYp4zR3nW6cB1xT5uJ8aZ4hN', ready: true };
+  if (!userId) return null;
+  if (!isLive) return { method: 'usdt_trc20', destination: 'TQ8f7hK2m9vYp4zR3nW6cB1xT5uJ8aZ4hN', ready: true };
   const { data } = await db().from('payout_destinations').select('method, destination, set_at').eq('user_id', userId).maybeSingle();
   if (!data) return null;
   return { method: data.method, destination: data.destination, ready: Date.now() - new Date(data.set_at).getTime() > 48 * 3600 * 1000 };
@@ -208,7 +260,8 @@ function toRow(o: OrderDb, side: 'buy' | 'sell'): OrderRow & { id: string } {
 }
 
 export async function fetchMyOrders(userId: string | undefined, storeId: string | null | undefined) {
-  if (!isLive || !userId) return mock.myOrders.map((o) => ({ ...o, id: o.number }));
+  if (!userId) return [];
+  if (!isLive) return mock.myOrders.map((o) => ({ ...o, id: o.number }));
   const cols = 'id, number, listing_snapshot, total, status, created_at, buyer_id, store_id';
   const [buy, sell] = await Promise.all([
     db().from('orders').select(cols).eq('buyer_id', userId).order('created_at', { ascending: false }).limit(50),
@@ -226,6 +279,7 @@ export type OrderDetail = {
 };
 
 export async function fetchOrder(number: string, userId: string | undefined): Promise<OrderDetail | null> {
+  if (!userId) return null;
   if (!isLive) {
     const o = mock.order;
     return {
@@ -273,7 +327,8 @@ export async function orderIdByNumber(number: string): Promise<string | null> {
 // Conversations
 // ---------------------------------------------------------------------------
 export async function fetchConversations(userId: string | undefined): Promise<Conversation[]> {
-  if (!isLive || !userId) return mock.conversations;
+  if (!userId) return [];
+  if (!isLive) return mock.conversations;
   const { data, error } = await db().from('conversations')
     .select('id, buyer_id, last_message_at, created_at, store:stores(name, owner_id), buyer:profiles!conversations_buyer_id_fkey(display_name)')
     .order('last_message_at', { ascending: false, nullsFirst: false }).limit(50);
@@ -294,6 +349,7 @@ export async function fetchConversations(userId: string | undefined): Promise<Co
 }
 
 export async function fetchMessages(conversationId: string, userId: string | undefined): Promise<ChatMessage[]> {
+  if (!userId) return [];
   if (!isLive) return mock.chatMessages;
   const { data, error } = await db().from('messages').select('id, sender_id, body, created_at')
     .eq('conversation_id', conversationId).order('id', { ascending: true }).limit(200);
@@ -323,8 +379,12 @@ export async function startConversation(storeId: string, listingId?: string) {
 // ---------------------------------------------------------------------------
 // Seller
 // ---------------------------------------------------------------------------
-export async function fetchSellerStats(userId: string | undefined, storeId: string | null | undefined) {
-  if (!isLive || !userId || !storeId) return mock.sellerStats;
+export type SellerStats = { pending: number; available: number; ordersToday: number; rating: number; toAccept: number };
+export const emptySellerStats: SellerStats = { pending: 0, available: 0, ordersToday: 0, rating: 0, toAccept: 0 };
+
+export async function fetchSellerStats(userId: string | undefined, storeId: string | null | undefined): Promise<SellerStats> {
+  if (!userId || !storeId) return emptySellerStats;
+  if (!isLive) return mock.sellerStats;
   const since = new Date(); since.setHours(0, 0, 0, 0);
   const [{ data: w }, { data: st }, { count: today }, { count: toAccept }] = await Promise.all([
     db().from('wallets').select('available, pending').eq('user_id', userId).maybeSingle(),

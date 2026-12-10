@@ -3,8 +3,7 @@ import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { MenuRow, SignInPrompt, useNeedsSignIn } from '../../src/components/kit';
 import { Card, Label, Num, Pill, Screen, ScreenHeader, money } from '../../src/components/ui';
-import { fetchWallet } from '../../src/data/api';
-import * as mock from '../../src/data/mock';
+import { emptyWallet, fetchWallet } from '../../src/data/api';
 import { ar } from '../../src/i18n/ar';
 import { useAuth } from '../../src/lib/auth';
 import { isLive } from '../../src/lib/supabase';
@@ -14,7 +13,7 @@ import { colors, space } from '../../src/theme';
 export default function MoreScreen() {
   const { session, profile, signOut } = useAuth();
   const needsSignIn = useNeedsSignIn();
-  const { data: wallet } = useQuery(() => fetchWallet(session?.user.id), { ...mock.wallet, pending: 0, withdrawing: 0 }, [session?.user.id]);
+  const { data: wallet } = useQuery(() => fetchWallet(session?.user.id), emptyWallet, [session?.user.id]);
   const isAdmin = !isLive || profile?.role === 'admin';
   const hasStore = !isLive || !!profile?.store_id;
   const year = profile ? new Date(profile.created_at).getFullYear() : 2026;
@@ -26,7 +25,7 @@ export default function MoreScreen() {
         <Card glow style={styles.profile}>
           <Image source={require('../../assets/x/n_accounts.png')} style={styles.avatar} contentFit="contain" />
           <View style={{ flex: 1, gap: 4 }}>
-            <Label size={18} weight="heavy">{profile?.display_name ?? 'محمد'}</Label>
+            <Label size={18} weight="heavy">{profile?.display_name ?? ''}</Label>
             <Label size={12} color={colors.muted}>{`عضو منذ ${year}`}</Label>
             {hasStore && <Pill tone="gold" icon="storefront">صاحب متجر</Pill>}
           </View>

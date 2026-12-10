@@ -3,13 +3,15 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Card, IconButton, Label, Num, Pill, Rating, Screen, SectionTitle, VerifiedBadge, money } from '../../src/components/ui';
-import { fetchTopStores, fetchWallet } from '../../src/data/api';
-import { categoryIcons, categoryOrder, offers, wallet as demoWallet, type CategoryKey } from '../../src/data/mock';
+import { emptyWallet, fetchOffers, fetchTopStores, fetchWallet, type ListingCardData } from '../../src/data/api';
+import { Countdown, ListingCard } from '../../src/components/ListingCard';
+import { categoryIcons, categoryOrder, type CategoryKey } from '../../src/data/mock';
 import { useAuth } from '../../src/lib/auth';
 import { isLive } from '../../src/lib/supabase';
 import { useQuery } from '../../src/lib/useQuery';
 import { ar } from '../../src/i18n/ar';
 import { colors, fonts, radius, space } from '../../src/theme';
+import { textStart } from '../../src/lib/rtl';
 
 function CategoryTile({ k }: { k: CategoryKey }) {
   return (
@@ -27,14 +29,16 @@ function CategoryTile({ k }: { k: CategoryKey }) {
 
 export default function Home() {
   const { session } = useAuth();
-  const { data: wallet } = useQuery(() => fetchWallet(session?.user.id), { ...demoWallet, pending: 0, withdrawing: 0 }, [session?.user.id]);
+  const { data: wallet } = useQuery(() => fetchWallet(session?.user.id), emptyWallet, [session?.user.id]);
   const { data: stores } = useQuery(fetchTopStores, []);
+  const { data: offers } = useQuery(fetchOffers, [] as ListingCardData[]);
   const store = stores[0];
   const showBalance = !isLive || !!session;
   return (
     <Screen>
       <View style={styles.top}>
-        <IconButton icon="menu" label={ar.home.menu} onPress={() => router.push('/more')} />
+        {/* Keeps the logo centred; the menu lives in the «المزيد» tab. */}
+        <View style={styles.topSpacer} />
         <Image source={require('../../assets/x/logo.png')} style={styles.logo} contentFit="contain"
           accessibilityLabel={`${ar.appName} - ${ar.tagline}`} />
         <IconButton icon="notifications-outline" label={ar.home.notifications} />
@@ -80,27 +84,14 @@ export default function Home() {
       </Pressable>
       </>}
 
-      <SectionTitle title={ar.home.offers} leading={<Ionicons name="time-outline" size={18} color={colors.text} />} />
+      {offers.length > 0 && <>
+      <SectionTitle title={ar.home.offers} leading={<Countdown endsAt={offers[0].endsAt} />}
+        action={ar.wallet.seeAll} onAction={() => router.push('/offers')} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -space(4) }}
         contentContainerStyle={{ paddingHorizontal: space(4), gap: space(3) }}>
-        {offers.map((o) => (
-          <Pressable key={o.id} accessibilityRole="button" accessibilityLabel={`${o.title} ${money(o.price)}`}
-            onPress={() => router.push(o.href as never)}>
-            {({ pressed }) => (
-              <Card style={[styles.offer, pressed && { transform: [{ scale: 0.97 }] }]}>
-                <Image source={o.image} style={styles.offerImage} contentFit="cover" accessibilityIgnoresInvertColors />
-                <View style={styles.offerBody}>
-                  <Label size={14} weight="heavy" numberOfLines={1}>{o.title}</Label>
-                  <View style={styles.offerPrice}>
-                    <Num size={15} color={colors.gold}>{money(o.price)}</Num>
-                    {o.was && <Num size={11} color={colors.muted} style={{ textDecorationLine: 'line-through' }}>{money(o.was)}</Num>}
-                  </View>
-                </View>
-              </Card>
-            )}
-          </Pressable>
-        ))}
+        {offers.map((o) => <ListingCard key={o.id} item={o} />)}
       </ScrollView>
+      </>}
     </Screen>
   );
 }
@@ -108,11 +99,12 @@ export default function Home() {
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 72, marginHorizontal: -space(2) },
   logo: { width: 170, height: 62 },
+  topSpacer: { width: 44 },
   search: {
     flexDirection: 'row', alignItems: 'center', gap: space(2), height: 50, borderRadius: radius.pill, marginTop: space(2),
     backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, paddingHorizontal: space(4),
   },
-  searchInput: { flex: 1, color: colors.text, fontFamily: fonts.regular, fontSize: 15, textAlign: 'right', outlineStyle: 'none' } as never,
+  searchInput: { flex: 1, color: colors.text, fontFamily: fonts.regular, fontSize: 15, textAlign: textStart, outlineStyle: 'none' } as never,
   balance: {
     flexDirection: 'row', alignItems: 'center', gap: space(3), alignSelf: 'center', marginTop: space(4),
     paddingHorizontal: space(5), height: 50, borderRadius: radius.md, backgroundColor: colors.surfaceRaised,
@@ -126,8 +118,4 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   store: { flexDirection: 'row', alignItems: 'center', gap: space(3), paddingVertical: space(3) },
   storeImage: { width: 52, height: 52 },
-  offer: { width: 160, padding: 0, overflow: 'hidden' },
-  offerImage: { width: '100%', height: 140 },
-  offerBody: { padding: space(3), gap: space(2) },
-  offerPrice: { flexDirection: 'row', alignItems: 'center', gap: space(2) },
 });

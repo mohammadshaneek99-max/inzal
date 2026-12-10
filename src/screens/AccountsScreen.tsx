@@ -8,6 +8,7 @@ import { Label, Num, Screen, ScreenHeader } from '../components/ui';
 import { rankNames, type AccountListing, type Rank } from '../data/mock';
 import { ar } from '../i18n/ar';
 import { colors, fonts, radius, space } from '../theme';
+import { textStart } from '../lib/rtl';
 
 type Sort = 'new' | 'cheap' | 'expensive';
 const ranks: Rank[] = ['conqueror', 'ace_dominator', 'ace_master', 'ace'];
@@ -64,7 +65,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: space(2), height: 50, borderRadius: radius.pill,
     backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, paddingHorizontal: space(4),
   },
-  input: { flex: 1, color: colors.text, fontFamily: fonts.regular, fontSize: 15, textAlign: 'right', outlineStyle: 'none' } as never,
+  input: { flex: 1, color: colors.text, fontFamily: fonts.regular, fontSize: 15, textAlign: textStart, outlineStyle: 'none' } as never,
   chipsRow: { marginTop: space(3), marginHorizontal: -space(4) },
   bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space(4), marginBottom: space(3) },
   count: { flexDirection: 'row', alignItems: 'center', gap: 6 },

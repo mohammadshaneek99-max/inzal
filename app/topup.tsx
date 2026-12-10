@@ -3,7 +3,7 @@ import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Chip, Field } from '../src/components/kit';
+import { Chip, Field, requireAuth } from '../src/components/kit';
 import { Button, Card, Label, Num, Screen, ScreenHeader } from '../src/components/ui';
 import { fetchAgents, fetchDepositAddress, requestAgentTopup, type Agent } from '../src/data/api';
 import { ar } from '../src/i18n/ar';
@@ -12,6 +12,7 @@ import { errorText } from '../src/lib/errors';
 import { isLive } from '../src/lib/supabase';
 import { useQuery } from '../src/lib/useQuery';
 import { colors, radius, space } from '../src/theme';
+import { textEnd } from '../src/lib/rtl';
 
 type Method = 'usdt' | 'agents';
 
@@ -65,7 +66,7 @@ function AgentForm({ agent, onDone }: { agent: Agent; onDone: (ref: string) => v
   );
 }
 
-export default function Topup() {
+function Topup() {
   const { session } = useAuth();
   const [method, setMethod] = useState<Method>('agents');
   const [copied, setCopied] = useState(false);
@@ -96,7 +97,7 @@ export default function Topup() {
           <Card style={styles.addressCard}>
             <Label size={15} weight="heavy">{ar.topup.address}</Label>
             <View style={styles.addressRow}>
-              <Num size={15} color={colors.textSoft} style={{ flex: 1, textAlign: 'left' }}>{`${address.slice(0, 12)}...`}</Num>
+              <Num size={15} color={colors.textSoft} style={{ flex: 1, textAlign: textEnd }}>{`${address.slice(0, 12)}...`}</Num>
               <Pressable accessibilityRole="button" accessibilityLabel={ar.topup.copy} onPress={copy} style={styles.copyBtn}>
                 <Ionicons name={copied ? 'checkmark' : 'copy-outline'} size={20} color={colors.text} />
               </Pressable>
@@ -178,3 +179,5 @@ const styles = StyleSheet.create({
   instructions: { flexDirection: 'row', gap: space(2), alignItems: 'flex-start' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space(2) },
 });
+
+export default requireAuth(Topup, 'شحن الرصيد');

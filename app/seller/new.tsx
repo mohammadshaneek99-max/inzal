@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { Chip, Field } from '../../src/components/kit';
+import { Chip, Field, requireAuth } from '../../src/components/kit';
 import { Button, Card, Label, Screen, ScreenHeader } from '../../src/components/ui';
 import { categoryIcons, categoryOrder, rankNames, type CategoryKey, type Rank } from '../../src/data/mock';
 import { createListing } from '../../src/data/api';
@@ -15,7 +15,7 @@ import { colors, radius, space } from '../../src/theme';
 
 const ranks = Object.keys(rankNames) as Rank[];
 
-export default function NewListing() {
+function NewListing() {
   const [cat, setCat] = useState<CategoryKey>('accounts');
   const [rank, setRank] = useState<Rank>('conqueror');
   const { profile } = useAuth();
@@ -106,3 +106,5 @@ const styles = StyleSheet.create({
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space(2) },
   two: { flexDirection: 'row', gap: space(3) },
 });
+
+export default requireAuth(NewListing, 'منتج جديد');

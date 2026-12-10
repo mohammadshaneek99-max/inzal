@@ -1,10 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Field } from '../src/components/kit';
+import { Field, requireAuth } from '../src/components/kit';
 import { Button, Card, Label, Num, Screen, ScreenHeader, money } from '../src/components/ui';
-import { fetchPayoutDestination, fetchWallet, requestWithdrawal, setPayoutDestination } from '../src/data/api';
-import * as mock from '../src/data/mock';
+import { emptyWallet, fetchPayoutDestination, fetchWallet, requestWithdrawal, setPayoutDestination } from '../src/data/api';
 import { ar } from '../src/i18n/ar';
 import { useAuth } from '../src/lib/auth';
 import { errorText } from '../src/lib/errors';
@@ -12,10 +11,10 @@ import { isLive } from '../src/lib/supabase';
 import { useQuery } from '../src/lib/useQuery';
 import { colors, radius, space } from '../src/theme';
 
-export default function WithdrawScreen() {
+function WithdrawScreen() {
   const { session, profile } = useAuth();
   const uid = session?.user.id;
-  const { data: wallet } = useQuery(() => fetchWallet(uid), { ...mock.wallet, available: mock.sellerStats.available, pending: 0, withdrawing: 0 }, [uid]);
+  const { data: wallet } = useQuery(() => fetchWallet(uid), emptyWallet, [uid]);
   const { data: dest, reload: reloadDest } = useQuery(() => fetchPayoutDestination(uid), null as Awaited<ReturnType<typeof fetchPayoutDestination>>, [uid]);
   const [amount, setAmount] = useState('100');
   const [address, setAddress] = useState('');
@@ -92,3 +91,5 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   divider: { height: 1, backgroundColor: colors.line },
 });
+
+export default requireAuth(WithdrawScreen, 'سحب الرصيد');

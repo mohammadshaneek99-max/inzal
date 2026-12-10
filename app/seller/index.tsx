@@ -3,10 +3,9 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Switch, View } from 'react-native';
-import { OrderCard } from '../../src/components/kit';
+import { OrderCard, requireAuth } from '../../src/components/kit';
 import { Button, Card, Label, Num, Screen, ScreenHeader, SectionTitle, money } from '../../src/components/ui';
-import { acceptOrder, declineOrder, fetchMyOrders, fetchSellerStats } from '../../src/data/api';
-import * as mock from '../../src/data/mock';
+import { acceptOrder, declineOrder, emptySellerStats, fetchMyOrders, fetchSellerStats } from '../../src/data/api';
 import { useAuth } from '../../src/lib/auth';
 import { errorText } from '../../src/lib/errors';
 import { isLive } from '../../src/lib/supabase';
@@ -14,12 +13,12 @@ import { useQuery } from '../../src/lib/useQuery';
 import { ar } from '../../src/i18n/ar';
 import { colors, radius, space } from '../../src/theme';
 
-export default function SellerDashboard() {
+function SellerDashboard() {
   const [online, setOnline] = useState(true);
   const { session, profile } = useAuth();
   const uid = session?.user.id;
   const storeId = profile?.store_id;
-  const { data: sellerStats, reload: reloadStats } = useQuery(() => fetchSellerStats(uid, storeId), mock.sellerStats, [uid, storeId]);
+  const { data: sellerStats, reload: reloadStats } = useQuery(() => fetchSellerStats(uid, storeId), emptySellerStats, [uid, storeId]);
   const { data: myOrders, reload } = useQuery(() => fetchMyOrders(uid, storeId), [] as Awaited<ReturnType<typeof fetchMyOrders>>, [uid, storeId]);
   const [error, setError] = useState<string | null>(null);
   const toAccept = myOrders.filter((o) => o.side === 'sell' && o.status === 'paid');
@@ -105,3 +104,5 @@ const styles = StyleSheet.create({
   img: { width: 64, height: 64, borderRadius: radius.md },
   small: { height: 34, paddingHorizontal: space(4), borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
 });
+
+export default requireAuth(SellerDashboard, 'لوحة متجري');

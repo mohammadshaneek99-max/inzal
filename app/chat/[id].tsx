@@ -4,13 +4,15 @@ import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Label, Num, Screen, ScreenHeader } from '../../src/components/ui';
 import { fetchConversations, fetchMessages, sendMessage, subscribeMessages } from '../../src/data/api';
-import { conversations as demoConversations, type ChatMessage } from '../../src/data/mock';
+import { type ChatMessage, type Conversation } from '../../src/data/mock';
 import { useAuth } from '../../src/lib/auth';
 import { errorText } from '../../src/lib/errors';
 import { isLive } from '../../src/lib/supabase';
 import { useQuery } from '../../src/lib/useQuery';
 import { ar } from '../../src/i18n/ar';
 import { colors, fonts, radius, space } from '../../src/theme';
+import { textStart } from '../../src/lib/rtl';
+import { requireAuth } from '../../src/components/kit';
 
 function Bubble({ m }: { m: ChatMessage }) {
   if (m.system) {
@@ -24,17 +26,17 @@ function Bubble({ m }: { m: ChatMessage }) {
   return (
     <View style={[styles.bubble, m.mine ? styles.mine : styles.theirs]}>
       <Label size={15}>{m.body}</Label>
-      <Label size={11} color={m.mine ? '#DDD3FF' : colors.muted} align={m.mine ? 'left' : 'right'}>{m.at}</Label>
+      <Label size={11} color={m.mine ? '#DDD3FF' : colors.muted} align={m.mine ? 'end' : 'start'}>{m.at}</Label>
     </View>
   );
 }
 
-export default function ChatScreen() {
+function ChatScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { session } = useAuth();
   const uid = session?.user.id;
-  const { data: convos } = useQuery(() => fetchConversations(uid), demoConversations, [uid]);
-  const convo = convos.find((c) => c.id === id) ?? (isLive ? { ...demoConversations[0], id, name: '', order: undefined } : demoConversations[0]);
+  const { data: convos } = useQuery(() => fetchConversations(uid), [] as Conversation[], [uid]);
+  const convo = convos.find((c) => c.id === id) ?? { id, name: '', last: '', when: '', unread: 0, online: false, image: require('../../assets/x/shop.png') } as Conversation;
   const { data: messages, reload } = useQuery(() => fetchMessages(id, uid), [] as ChatMessage[], [id, uid]);
   const [local, setLocal] = useState<ChatMessage[]>([]);
   const [text, setText] = useState('');
@@ -117,7 +119,9 @@ const styles = StyleSheet.create({
   iconBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   input: {
     flex: 1, height: 44, borderRadius: radius.pill, paddingHorizontal: space(4), backgroundColor: colors.surface,
-    color: colors.text, fontFamily: fonts.regular, fontSize: 15, textAlign: 'right', outlineStyle: 'none',
+    color: colors.text, fontFamily: fonts.regular, fontSize: 15, textAlign: textStart, outlineStyle: 'none',
   } as never,
   sendBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
 });
+
+export default requireAuth(ChatScreen, 'المحادثة');

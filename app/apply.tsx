@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { View } from 'react-native';
-import { Chip, Field } from '../src/components/kit';
+import { Chip, Field, requireAuth } from '../src/components/kit';
 import { Button, Card, Label, Screen, ScreenHeader } from '../src/components/ui';
 import { errorText } from '../src/lib/errors';
 import { isLive, supabase } from '../src/lib/supabase';
@@ -13,7 +13,7 @@ const kinds = [
   { key: 'service', label: 'خدمات ورفع كونكر' }, { key: 'clan', label: 'كلانات' },
 ];
 
-export default function ApplyScreen() {
+function ApplyScreen() {
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
   const [links, setLinks] = useState('');
@@ -71,3 +71,5 @@ export default function ApplyScreen() {
     </Screen>
   );
 }
+
+export default requireAuth(ApplyScreen, 'افتح متجرك');

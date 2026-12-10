@@ -1,16 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { Button, Card, Label, Num, Screen, ScreenHeader, SectionTitle, money } from '../../src/components/ui';
-import { fetchWallet } from '../../src/data/api';
+import { emptyWallet, fetchWallet } from '../../src/data/api';
 import { type LedgerItem } from '../../src/data/mock';
 import { EmptyState, SignInPrompt, useNeedsSignIn } from '../../src/components/kit';
 import { useAuth } from '../../src/lib/auth';
 import { useQuery } from '../../src/lib/useQuery';
-import * as mock from '../../src/data/mock';
 import { ar } from '../../src/i18n/ar';
-import { colors, radius, space } from '../../src/theme';
+import { colors, fonts, radius, space } from '../../src/theme';
 
 function LedgerRow({ item }: { item: LedgerItem }) {
   const income = item.amount > 0;
@@ -32,7 +31,7 @@ function LedgerRow({ item }: { item: LedgerItem }) {
 export default function WalletScreen() {
   const { session } = useAuth();
   const needsSignIn = useNeedsSignIn();
-  const { data: wallet } = useQuery(() => fetchWallet(session?.user.id), { ...mock.wallet, pending: 0, withdrawing: 0 }, [session?.user.id]);
+  const { data: wallet } = useQuery(() => fetchWallet(session?.user.id), emptyWallet, [session?.user.id]);
   if (needsSignIn) {
     return <Screen><ScreenHeader title={ar.wallet.title} back={false} /><SignInPrompt text="سجّل دخولك عشان تشوف محفظتك" /></Screen>;
   }
@@ -44,8 +43,10 @@ export default function WalletScreen() {
         <Num size={38} color={colors.gold}>{money(wallet.available)}</Num>
         <View style={styles.escrow} accessibilityLabel={`${ar.wallet.escrow} ${money(wallet.escrow)}. ${ar.wallet.escrowHint}`}>
           <Ionicons name="information-circle-outline" size={15} color={colors.muted} />
-          <Label size={13} color={colors.textSoft}>{`${ar.wallet.escrow}:`}</Label>
-          <Num size={13} color={colors.textSoft}>{money(wallet.escrow)}</Num>
+          {/* One paragraph, so the colon sits right after the Arabic label and the amount follows it. */}
+          <Label size={13} color={colors.textSoft}>
+            {`${ar.wallet.escrow}: `}<Text style={{ fontFamily: fonts.number }}>{money(wallet.escrow)}</Text>
+          </Label>
         </View>
       </Card>
 

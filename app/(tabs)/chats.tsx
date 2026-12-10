@@ -16,8 +16,8 @@ export default function ChatsScreen() {
   return (
     <Screen>
       <ScreenHeader title={ar.chats.title} back={false} />
-      {needsSignIn && <SignInPrompt text="سجّل دخولك عشان تشوف محادثاتك" />}
-      {!needsSignIn && conversations.length === 0 && <EmptyState text="ما في محادثات لسا" icon="chatbubbles-outline" />}
+      {needsSignIn ? <SignInPrompt text="سجّل دخولك عشان تشوف محادثاتك" /> : <>
+      {conversations.length === 0 && <EmptyState text="ما في محادثات لسا" icon="chatbubbles-outline" />}
       <View style={{ gap: space(2) }}>
         {conversations.map((c) => (
           <Pressable key={c.id} accessibilityRole="button" accessibilityLabel={`${c.name}: ${c.last}`} onPress={() => router.push(`/chat/${c.id}`)}>
@@ -43,6 +43,7 @@ export default function ChatsScreen() {
           </Pressable>
         ))}
       </View>
+      </>}
     </Screen>
   );
 }
