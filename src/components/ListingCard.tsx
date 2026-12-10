@@ -66,7 +66,12 @@ export function ListingCard({ item, width = 172, subtitle, extra }: { item: List
       {({ pressed }) => (
         <Card style={[styles.card, pressed && { transform: [{ scale: 0.97 }] }]}>
           <View>
-            <Image source={item.image} style={styles.image} contentFit="cover" accessibilityIgnoresInvertColors />
+            {/* Seller screenshots are usually 16:9; show the whole shot, never cropped, over a dimmed blur of itself. */}
+            <View style={styles.image}>
+              <Image source={item.image} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={18} accessibilityIgnoresInvertColors />
+              <View style={[StyleSheet.absoluteFill, styles.imageDim]} />
+              <Image source={item.image} style={StyleSheet.absoluteFill} contentFit="contain" accessibilityIgnoresInvertColors />
+            </View>
             <View style={styles.overlay}><Countdown endsAt={item.endsAt} compact /></View>
           </View>
           <View style={styles.body}>
@@ -98,7 +103,8 @@ export function ListingCard({ item, width = 172, subtitle, extra }: { item: List
 
 const styles = StyleSheet.create({
   card: { padding: 0, overflow: 'hidden' },
-  image: { width: '100%', height: 132 },
+  image: { width: '100%', aspectRatio: 16 / 9, backgroundColor: '#0E0A24', overflow: 'hidden' },
+  imageDim: { backgroundColor: 'rgba(10,7,28,0.55)' },
   overlay: { position: 'absolute', top: space(2), start: space(2) },
   body: { padding: space(3), gap: 6 },
   // Two lines of 14pt text (line height 20) so every card keeps the same height.

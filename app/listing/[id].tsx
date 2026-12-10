@@ -63,8 +63,13 @@ function Gallery({ media }: { media: ListingDetail['media'] }) {
       <View style={styles.gallery}>
         <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={onScroll}>
           {media.map((m, i) => (
-            <Image key={`i${i}`} source={m.source as never} style={{ width, height: 260 }} contentFit="cover"
-              accessibilityLabel={`صورة ${i + 1} من ${media.length}`} />
+            // Whole screenshot, never cropped: 16:9 frame, contain, over a dimmed blur of the same shot.
+            <View key={`i${i}`} style={{ width, height: Math.round(width * 9 / 16), backgroundColor: '#0E0A24' }}>
+              <Image source={m.source as never} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={22} />
+              <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(10,7,28,0.55)' }]} />
+              <Image source={m.source as never} style={StyleSheet.absoluteFill} contentFit="contain"
+                accessibilityLabel={`صورة ${i + 1} من ${media.length}`} />
+            </View>
           ))}
         </ScrollView>
         {media.length > 1 && (
@@ -328,7 +333,7 @@ function ListingScreen() {
 export default ListingScreen;
 
 const styles = StyleSheet.create({
-  gallery: { height: 260, borderRadius: radius.xl, overflow: 'hidden', borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface },
+  gallery: { borderRadius: radius.xl, overflow: 'hidden', borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface },
   videoTag: {
     position: 'absolute', top: space(3), start: space(3), flexDirection: 'row', alignItems: 'center', gap: 4,
     backgroundColor: 'rgba(0,0,0,0.55)', paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.pill,
