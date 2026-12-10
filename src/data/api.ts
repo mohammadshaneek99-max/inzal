@@ -333,7 +333,11 @@ export async function fetchMyOrders(userId: string | undefined, storeId: string 
 
 export type OrderDetail = {
   id: string; number: string; title: string; subtitle: string; total: number; status: OrderStatus; isBuyer: boolean;
-  image: Img; conversationId: string | null; deadline: string | null;
+  image: Img; conversationId: string | null; listingId: string | null; deliveryMethod: string;
+  /** The running clock for the current stage: the seller's accept window, or the buyer's inspection window. */
+  deadline: string | null;
+  inspectionHours: number | null; accepted: boolean; disputeUntil: string | null; disputeReason: string | null;
+  sellerResponse: string | null; resolutionNote: string | null; refunded: number; inspectedAt: string | null;
   timeline: { key: 'paid' | 'accepted' | 'delivered' | 'completed'; at: string | null; done: boolean }[];
 };
 
@@ -343,8 +347,10 @@ export async function fetchOrder(number: string, userId: string | undefined): Pr
     const o = mock.order;
     return {
       id: o.number, number: o.number, title: o.title, subtitle: o.subtitle, total: o.total, status: 'delivered', isBuyer: true,
-      image: require('../../assets/x/chest-sm.png'), conversationId: 'c1',
-      deadline: new Date(Date.now() + o.autoConfirmSeconds * 1000).toISOString(), timeline: [...o.timeline],
+      image: require('../../assets/x/chest-sm.png'), conversationId: 'c1', listingId: null, deliveryMethod: 'account_handover',
+      deadline: new Date(Date.now() + o.autoConfirmSeconds * 1000).toISOString(), inspectionHours: 24, accepted: true,
+      disputeUntil: null, disputeReason: null, sellerResponse: null, resolutionNote: null, refunded: 0, inspectedAt: null,
+      timeline: [...o.timeline],
     };
   }
   const { data, error } = await db().from('orders').select('*').eq('number', number).maybeSingle();
@@ -352,10 +358,15 @@ export async function fetchOrder(number: string, userId: string | undefined): Pr
   if (!data) return null;
   const o = data as OrderDb;
   const deadline = o.status === 'paid' ? o.accept_deadline : o.status === 'delivered' ? o.auto_complete_at : null;
+  const inspectionHours = o.delivered_at && o.auto_complete_at
+    ? Math.round((new Date(o.auto_complete_at).getTime() - new Date(o.delivered_at).getTime()) / 3_600_000) : null;
   return {
     id: o.id, number: o.number, title: o.listing_snapshot?.title ?? 'طلب', subtitle: o.listing_snapshot?.store_name ?? '',
     total: Number(o.total), status: o.status, isBuyer: o.buyer_id === userId,
-    image: mediaUrl(null, o.listing_snapshot?.category), conversationId: o.conversation_id, deadline,
+    image: mediaUrl(null, o.listing_snapshot?.category), conversationId: o.conversation_id, listingId: o.listing_id,
+    deliveryMethod: o.delivery_method, deadline, inspectionHours, accepted: !!o.accepted_at,
+    disputeUntil: o.dispute_until, disputeReason: o.dispute_reason, sellerResponse: o.seller_response,
+    resolutionNote: o.resolution_note, refunded: Number(o.refunded_amount ?? 0), inspectedAt: o.inspected_at,
     timeline: [
       { key: 'paid', at: clock(o.created_at), done: true },
       { key: 'accepted', at: clock(o.accepted_at), done: !!o.accepted_at },
@@ -369,12 +380,13 @@ async function rpc(name: string, args: Record<string, unknown>) {
   const { error } = await db().rpc(name, args);
   if (error) throw error;
 }
-export const confirmOrder = (id: string) => rpc('buyer_confirm_order', { p_order_id: id });
+export const confirmOrder = (id: string, checklist: string[]) => rpc('buyer_confirm_order', { p_order_id: id, p_checklist: checklist });
 export const cancelOrder = (id: string) => rpc('buyer_cancel_order', { p_order_id: id });
 export const acceptOrder = (id: string) => rpc('seller_accept_order', { p_order_id: id });
 export const declineOrder = (id: string) => rpc('seller_decline_order', { p_order_id: id });
 export const markDelivered = (id: string, proof: string[]) => rpc('seller_mark_delivered', { p_order_id: id, p_proof_paths: proof });
 export const openDispute = (id: string, reason: string) => rpc('open_dispute', { p_order_id: id, p_reason: reason, p_evidence_paths: [] });
+export const respondDispute = (id: string, response: string) => rpc('seller_respond_dispute', { p_order_id: id, p_response: response, p_evidence_paths: [] });
 
 export async function orderIdByNumber(number: string): Promise<string | null> {
   if (!isLive) return number;
@@ -394,15 +406,19 @@ export async function fetchConversations(userId: string | undefined): Promise<Co
   if (error) throw error;
   const ids = (data ?? []).map((c) => c.id);
   const lastByConv: Record<string, string> = {};
+  const orderByConv: Record<string, string> = {};
   if (ids.length) {
     const { data: msgs } = await db().from('messages').select('conversation_id, body, id').in('conversation_id', ids).order('id', { ascending: false }).limit(200);
     for (const m of msgs ?? []) if (!lastByConv[m.conversation_id]) lastByConv[m.conversation_id] = m.body ?? '📷';
+    const { data: ords } = await db().from('orders').select('conversation_id, number, created_at').in('conversation_id', ids)
+      .order('created_at', { ascending: false });
+    for (const o of ords ?? []) if (!orderByConv[o.conversation_id]) orderByConv[o.conversation_id] = o.number;
   }
   return (data ?? []).map((c: Record<string, any>) => {
     const iAmBuyer = c.buyer_id === userId;
     return {
       id: c.id, name: iAmBuyer ? c.store?.name : c.buyer?.display_name ?? 'مشتري', last: lastByConv[c.id] ?? '',
-      when: ago(c.last_message_at ?? c.created_at), unread: 0, online: false, image: storeArt,
+      when: ago(c.last_message_at ?? c.created_at), unread: 0, online: false, image: storeArt, order: orderByConv[c.id],
     };
   });
 }
@@ -410,10 +426,13 @@ export async function fetchConversations(userId: string | undefined): Promise<Co
 export async function fetchMessages(conversationId: string, userId: string | undefined): Promise<ChatMessage[]> {
   if (!userId) return [];
   if (!isLive) return mock.chatMessages;
-  const { data, error } = await db().from('messages').select('id, sender_id, body, created_at')
+  const { data, error } = await db().from('messages').select('id, sender_id, body, created_at, kind')
     .eq('conversation_id', conversationId).order('id', { ascending: true }).limit(200);
   if (error) throw error;
-  return (data ?? []).map((m) => ({ id: String(m.id), mine: m.sender_id === userId, body: m.body ?? '📷', at: clock(m.created_at) ?? '' }));
+  return (data ?? []).map((m) => ({
+    id: String(m.id), mine: m.sender_id === userId, body: m.body ?? '📷', at: clock(m.created_at) ?? '',
+    system: m.kind === 'system', support: m.kind === 'support',
+  }));
 }
 
 export async function sendMessage(conversationId: string, body: string) {
@@ -496,13 +515,13 @@ export async function fetchAdminQueues() {
   const [t, w, d, l] = await Promise.all([
     db().from('topups').select('id, reference, amount, local_method, transfer_ref, sender_name, created_at').eq('status', 'pending').order('created_at'),
     db().from('withdrawals').select('id, reference, amount, destination, created_at, user:profiles(display_name)').eq('status', 'pending').order('created_at'),
-    db().from('orders').select('id, number, dispute_reason, total, disputed_at').eq('status', 'disputed').order('disputed_at'),
+    db().from('orders').select('id, number, dispute_reason, total, disputed_at, conversation_id').eq('status', 'disputed').order('disputed_at'),
     db().from('orders').select('id, number, total, listing_snapshot, created_at').gte('total', 1000).in('status', ['paid', 'accepted', 'delivered']).order('created_at', { ascending: false }),
   ]);
   return {
     topups: (t.data ?? []).map((x: Record<string, any>) => ({ id: x.id, user: x.sender_name ?? '', method: x.local_method ?? '', amount: Number(x.amount), ref: x.transfer_ref ?? x.reference, when: ago(x.created_at) })),
     withdrawals: (w.data ?? []).map((x: Record<string, any>) => ({ id: x.id, user: x.user?.display_name ?? '', amount: Number(x.amount), address: `${String(x.destination).slice(0, 6)}...${String(x.destination).slice(-5)}`, when: ago(x.created_at) })),
-    disputes: (d.data ?? []).map((x: Record<string, any>) => ({ id: x.id, order: x.number, reason: x.dispute_reason ?? '', amount: Number(x.total), when: ago(x.disputed_at) })),
+    disputes: (d.data ?? []).map((x: Record<string, any>) => ({ id: x.id, order: x.number, reason: x.dispute_reason ?? '', amount: Number(x.total), when: ago(x.disputed_at), conversationId: (x.conversation_id ?? null) as string | null })),
     largeOrders: (l.data ?? []).map((x: Record<string, any>) => ({ id: x.id, order: x.number, amount: Number(x.total), title: x.listing_snapshot?.title ?? '', when: ago(x.created_at) })),
   };
 }

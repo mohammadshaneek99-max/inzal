@@ -107,7 +107,7 @@ export const conversations: Conversation[] = [
   { id: 'c2', name: 'متجر الأسطورة', last: 'البدلات كلها موجودة بالحساب', when: 'أمس', unread: 0, online: false, image: require('../../assets/x/chest-sm.png') },
   { id: 'c3', name: 'دعم إنزال', last: 'أهلًا، كيف بنقدر نساعدك؟', when: 'الإثنين', unread: 0, online: true, image: require('../../assets/icon.png') },
 ];
-export type ChatMessage = { id: string; mine: boolean; body: string; at: string; system?: boolean };
+export type ChatMessage = { id: string; mine: boolean; body: string; at: string; system?: boolean; support?: boolean };
 export const chatMessages: ChatMessage[] = [
   { id: 'm0', mine: false, system: true, body: 'تم إنشاء الطلب INZ-482915 والمبلغ محجوز بأمان', at: '10:24 م' },
   { id: 'm1', mine: false, body: 'أهلًا، استلمت طلبك، بجهز الحساب هسه', at: '10:30 م' },
@@ -125,6 +125,6 @@ export const adminQueues = {
     { id: 't2', user: 'Sniper_JO', method: 'زين كاش', amount: 25, ref: 'ZC-1102', when: 'قبل 12 دقيقة' },
   ],
   withdrawals: [{ id: 'w1', user: 'متجر النخبة', amount: 420, address: 'TQ8f...zMv2Q', when: 'قبل ساعة' }],
-  disputes: [{ id: 'd1', order: 'INZ-481207', reason: 'الحساب انرجع بعد يومين', amount: 210, when: 'أمس' }],
+  disputes: [{ id: 'd1', order: 'INZ-481207', reason: 'الحساب انرجع بعد يومين', amount: 210, when: 'أمس', conversationId: 'c1' as string | null }],
   largeOrders: [{ id: 'l1', order: 'INZ-482950', amount: 1250, title: 'حساب سيارات تعاون', when: 'قبل 20 دقيقة' }],
 };

@@ -98,6 +98,7 @@ function AdminScreen() {
         ))}
         {tab === 'disputes' && q.disputes.map((d) => (
           <Row key={d.id} title={d.order} sub={`${d.reason} • ${d.when}`} amount={d.amount}>
+            {d.conversationId && <Act label="ادخل المحادثة كدعم" tone="plain" onPress={() => router.push(`/chat/${d.conversationId}`)} />}
             <Act label="رجّع المبلغ للمشتري" tone="ok" onPress={() => act(() => resolveDispute(d.id, d.amount, 'قرار الإدارة: استرجاع كامل'))} />
             <Act label="الحق مع البائع" tone="no" onPress={() => act(() => resolveDispute(d.id, 0, 'قرار الإدارة: الحق مع البائع'))} />
           </Row>

@@ -23,6 +23,18 @@ function Bubble({ m }: { m: ChatMessage }) {
       </View>
     );
   }
+  if (m.support && !m.mine) {
+    return (
+      <View style={[styles.bubble, styles.theirs, styles.support]}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          <Ionicons name="shield-checkmark" size={13} color={colors.gold} />
+          <Label size={12} weight="heavy" color={colors.gold}>دعم إنزال</Label>
+        </View>
+        <Label size={15}>{m.body}</Label>
+        <Label size={11} color={colors.muted} align="start">{m.at}</Label>
+      </View>
+    );
+  }
   return (
     <View style={[styles.bubble, m.mine ? styles.mine : styles.theirs]}>
       <Label size={15}>{m.body}</Label>
@@ -112,6 +124,7 @@ const styles = StyleSheet.create({
   bubble: { maxWidth: '80%', paddingHorizontal: space(3), paddingVertical: space(2), borderRadius: radius.lg, gap: 2 },
   mine: { alignSelf: 'flex-end', backgroundColor: colors.primary, borderBottomEndRadius: 4 },
   theirs: { alignSelf: 'flex-start', backgroundColor: colors.surfaceRaised, borderBottomStartRadius: 4, borderWidth: 1, borderColor: colors.line },
+  support: { borderColor: colors.gold + '88', backgroundColor: colors.goldSoft },
   composer: {
     flexDirection: 'row', alignItems: 'center', gap: space(2), paddingHorizontal: space(3), paddingVertical: space(2),
     borderTopWidth: 1, borderColor: colors.line, backgroundColor: '#100B24',

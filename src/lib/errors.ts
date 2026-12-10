@@ -15,6 +15,7 @@ const messages: Record<string, string> = {
   order_not_found: 'الطلب مش موجود.',
   proof_required: 'ارفع إثبات التسليم أول.',
   dispute_closed: 'انتهت مدة فتح النزاع على هالطلب.',
+  checklist_required: 'أشّر على كل بنود الفحص قبل تأكيد الاستلام.',
   reason_required: 'اشرح المشكلة بـ 10 أحرف على الأقل.',
   invalid_decision: 'القرار مش صحيح.',
   below_minimum: 'الحد الأدنى للسحب $50.',
