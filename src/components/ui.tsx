@@ -111,7 +111,7 @@ export function SectionTitle({ title, leading, action, onAction }: {
   return (
     <View style={styles.section}>
       <View style={styles.sectionTitle}>
-        <Label size={17} weight="heavy">{title}</Label>
+        <Label size={18} weight="heavy">{title}</Label>
         {leading}
       </View>
       {action && (
