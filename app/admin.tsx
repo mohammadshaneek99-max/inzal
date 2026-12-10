@@ -85,7 +85,7 @@ function VerificationCard({ v, onDecide }: { v: Verification; onDecide: (approve
       {v.legalName && <Label size={13} color={colors.textSoft}>{`الاسم على الهوية: ${v.legalName}`}</Label>}
       <Label size={13} color={v.country === 'JO' ? colors.textSoft : colors.warn}>{`بلد المتجر: ${countryName(v.country)}${v.country === 'JO' ? '' : ' (دولي)'}`}</Label>
       <View style={{ flexDirection: 'row', gap: space(2) }}>
-        {urls.map((u, i) => <Image key={u} source={{ uri: u }} style={styles.doc} contentFit="cover" accessibilityLabel={i === 0 ? 'صورة الهوية' : 'سيلفي مع الهوية'} />)}
+        {urls.map((u, i) => u ? <Image key={u} source={{ uri: u }} style={styles.doc} contentFit="cover" accessibilityLabel={i === 0 ? 'صورة الهوية' : 'سيلفي مع الهوية'} /> : null)}
       </View>
       {v.videoPath
         ? <Act label="شغّل فيديو التحقق" tone="plain" onPress={playVideo} />

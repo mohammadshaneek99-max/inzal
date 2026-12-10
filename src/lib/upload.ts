@@ -66,12 +66,21 @@ export async function uploadFile(bucket: string, folder: string, file: Picked): 
   return path;
 }
 
-/** Short-lived links for files in private buckets (chat media, evidence). */
+/**
+ * How long a private file link stays valid. Identity documents and KYC videos get the shortest
+ * life; chat photos and delivery proofs last long enough to read a conversation.
+ */
+const SIGNED_URL_SECONDS: Record<string, number> = { verification: 300, evidence: 600, 'chat-media': 900 };
+
+/**
+ * Short-lived links for files in private buckets. The result lines up with `paths`: a file that
+ * could not be signed gives an empty string instead of shifting the others out of place.
+ */
 export async function signedUrls(bucket: string, paths: string[]): Promise<string[]> {
   if (!supabase || paths.length === 0) return [];
-  const { data, error } = await supabase.storage.from(bucket).createSignedUrls(paths, 3600);
-  if (error) return [];
-  return (data ?? []).map((d) => d.signedUrl).filter(Boolean) as string[];
+  const { data, error } = await supabase.storage.from(bucket).createSignedUrls(paths, SIGNED_URL_SECONDS[bucket] ?? 300);
+  if (error || !data) return paths.map(() => '');
+  return paths.map((_, i) => data[i]?.signedUrl ?? '');
 }
 
 export function publicUrl(bucket: string, path: string) {

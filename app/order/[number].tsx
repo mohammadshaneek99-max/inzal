@@ -195,9 +195,9 @@ function OrderScreen() {
             {o.deliveredAt && <Label size={11} color={colors.muted}>{new Date(o.deliveredAt).toLocaleString('ar-JO', { hour: 'numeric', minute: '2-digit', day: 'numeric', month: 'short' })}</Label>}
           </View>
           {o.deliveryNote && <Label size={14} color={colors.textSoft}>{o.deliveryNote}</Label>}
-          {proofUrls.length > 0 && (
+          {proofUrls.some(Boolean) && (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
-              {proofUrls.map((u) => <Image key={u} source={{ uri: u }} style={styles.proof} contentFit="cover" accessibilityLabel="صورة إثبات التسليم" />)}
+              {proofUrls.filter(Boolean).map((u) => <Image key={u} source={{ uri: u }} style={styles.proof} contentFit="cover" accessibilityLabel="صورة إثبات التسليم" />)}
             </View>
           )}
         </Card>

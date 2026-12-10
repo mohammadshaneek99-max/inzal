@@ -19,10 +19,10 @@ import { pickMedia, signedUrls, uploadFile } from '../../src/lib/upload';
 /** Chat photos live in a private bucket; members get short-lived links. */
 function Attachments({ paths }: { paths: string[] }) {
   const { data: urls } = useQuery(() => signedUrls('chat-media', paths), [] as string[], [paths.join('|')]);
-  if (!urls.length) return null;
+  if (!urls.some(Boolean)) return null;
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
-      {urls.map((u) => <Image key={u} source={{ uri: u }} style={{ width: 160, height: 160, borderRadius: radius.md }} contentFit="cover" />)}
+      {urls.filter(Boolean).map((u) => <Image key={u} source={{ uri: u }} style={{ width: 160, height: 160, borderRadius: radius.md }} contentFit="cover" />)}
     </View>
   );
 }

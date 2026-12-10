@@ -59,10 +59,10 @@ function AdminDisputeScreen() {
         <Section title="رد البائع"><Label size={14} color={colors.textSoft}>{d.sellerResponse ?? 'ما رد لسا'}</Label></Section>
         <Section title="ملاحظة وإثبات التسليم">
           <Label size={14} color={colors.textSoft}>{d.deliveryNote ?? '—'}</Label>
-          {proofs.length > 0 && <View style={styles.images}>{proofs.map((u) => <Image key={u} source={{ uri: u }} style={styles.img} contentFit="cover" />)}</View>}
+          {proofs.some(Boolean) && <View style={styles.images}>{proofs.filter(Boolean).map((u) => <Image key={u} source={{ uri: u }} style={styles.img} contentFit="cover" />)}</View>}
         </Section>
-        {evidence.length > 0 && (
-          <Section title="أدلة النزاع"><View style={styles.images}>{evidence.map((u) => <Image key={u} source={{ uri: u }} style={styles.img} contentFit="cover" />)}</View></Section>
+        {evidence.some(Boolean) && (
+          <Section title="أدلة النزاع"><View style={styles.images}>{evidence.filter(Boolean).map((u) => <Image key={u} source={{ uri: u }} style={styles.img} contentFit="cover" />)}</View></Section>
         )}
         {d.conversationId && <Button label="ادخل محادثة الطلب كـ «دعم إنزال»" icon="chatbubbles" variant="outline" onPress={() => router.push(`/chat/${d.conversationId}`)} />}
 
