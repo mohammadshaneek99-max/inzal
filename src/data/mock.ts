@@ -5,7 +5,7 @@ type ImageSourcePropType = number;
 export type CategoryKey = 'accounts' | 'uc' | 'popularity' | 'skins' | 'services' | 'metro' | 'passes' | 'more';
 
 export const categoryIcons: Record<CategoryKey, ImageSourcePropType> = {
-  accounts: require('../../assets/img/l3.webp'),
+  accounts: require('../../assets/ic/acc.webp'),
   uc: require('../../assets/ic/uc.webp'),
   popularity: require('../../assets/ic/pop.webp'),
   skins: require('../../assets/ic/skins.webp'),
