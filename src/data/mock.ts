@@ -87,3 +87,57 @@ export const conquerorModes = [
   { id: 'classic', title: 'كونكر الكلاسيكي', sub: 'الوضع العادي، من أي رتبة لحد الكونكر', from: 79.99 },
   { id: 'ultimate', title: 'كونكر Ultimate Royale', sub: 'رفع رتبة الألتيميت رويال لحد الأسطوري', from: 99.99 },
 ];
+
+export type Rank = 'conqueror' | 'ace_dominator' | 'ace_master' | 'ace' | 'crown' | 'diamond';
+export const rankNames: Record<Rank, string> = {
+  conqueror: 'كونكر', ace_dominator: 'إيس دومينيتر', ace_master: 'إيس ماستر', ace: 'إيس', crown: 'كراون', diamond: 'دايموند',
+};
+
+export type AccountListing = {
+  id: string; title: string; price: number; level: number; collection: number; rank: Rank;
+  xSuits: number; upgradedGuns: number; popularity: number; image: ImageSourcePropType; store: string; verified: boolean;
+};
+export const accountListings: AccountListing[] = [
+  { id: 'acc-7741', title: 'حساب مميز', price: 89.99, level: 75, collection: 98, rank: 'conqueror', xSuits: 3, upgradedGuns: 18, popularity: 22_000_000, image: require('../../assets/x/chest-hero.png'), store: 'متجر النخبة', verified: true },
+  { id: 'acc-7742', title: 'حساب بدلات X نادرة', price: 640, level: 82, collection: 140, rank: 'ace_dominator', xSuits: 7, upgradedGuns: 31, popularity: 5_400_000, image: require('../../assets/p/xsuits.webp'), store: 'متجر الأسطورة', verified: true },
+  { id: 'acc-7743', title: 'حساب أسلحة مطورة', price: 215, level: 70, collection: 88, rank: 'ace_master', xSuits: 1, upgradedGuns: 24, popularity: 900_000, image: require('../../assets/p/karambit.webp'), store: 'متجر الصقر', verified: false },
+  { id: 'acc-7744', title: 'حساب سيارات تعاون', price: 1250, level: 88, collection: 170, rank: 'conqueror', xSuits: 9, upgradedGuns: 40, popularity: 31_000_000, image: require('../../assets/p/coop.webp'), store: 'متجر النخبة', verified: true },
+];
+
+export type OrderStatus = 'paid' | 'accepted' | 'delivered' | 'completed' | 'disputed' | 'refunded' | 'cancelled';
+export type OrderRow = { number: string; title: string; total: number; status: OrderStatus; when: string; image: ImageSourcePropType; side: 'buy' | 'sell' };
+export const myOrders: OrderRow[] = [
+  { number: 'INZ-482915', title: 'حساب مميز', total: 89.99, status: 'delivered', when: 'اليوم 11:05 م', image: require('../../assets/x/chest-sm.png'), side: 'buy' },
+  { number: 'INZ-482771', title: 'مروحية ذهبية 225,000', total: 86.99, status: 'completed', when: 'أمس', image: require('../../assets/p/heli.webp'), side: 'buy' },
+  { number: 'INZ-481940', title: 'شدات 660', total: 9.5, status: 'refunded', when: 'قبل 3 أيام', image: require('../../assets/x/promo.png'), side: 'buy' },
+  { number: 'INZ-482990', title: 'رفع كونكر كلاسيكي', total: 79.99, status: 'paid', when: 'قبل 5 دقائق', image: require('../../assets/x/n_conqueror.png'), side: 'sell' },
+  { number: 'INZ-482904', title: 'مخلب الميترو', total: 39.99, status: 'accepted', when: 'اليوم 9:40 م', image: require('../../assets/p/karambit.webp'), side: 'sell' },
+];
+
+export type Conversation = { id: string; name: string; last: string; when: string; unread: number; online: boolean; order?: string; image: ImageSourcePropType };
+export const conversations: Conversation[] = [
+  { id: 'c1', name: 'متجر النخبة', last: 'تم التسليم، تأكد من الحساب وأكّد الطلب', when: '11:06 م', unread: 2, online: true, order: 'INZ-482915', image: require('../../assets/x/shop.png') },
+  { id: 'c2', name: 'متجر الأسطورة', last: 'البدلات كلها موجودة بالحساب', when: 'أمس', unread: 0, online: false, image: require('../../assets/x/chest-sm.png') },
+  { id: 'c3', name: 'دعم إنزال', last: 'أهلًا، كيف بنقدر نساعدك؟', when: 'الإثنين', unread: 0, online: true, image: require('../../assets/icon.png') },
+];
+export type ChatMessage = { id: string; mine: boolean; body: string; at: string; system?: boolean };
+export const chatMessages: ChatMessage[] = [
+  { id: 'm0', mine: false, system: true, body: 'تم إنشاء الطلب INZ-482915 والمبلغ محجوز بأمان', at: '10:24 م' },
+  { id: 'm1', mine: false, body: 'أهلًا، استلمت طلبك، بجهز الحساب هسه', at: '10:30 م' },
+  { id: 'm2', mine: true, body: 'تمام، الربط على بريد وهاتف صح؟', at: '10:31 م' },
+  { id: 'm3', mine: false, body: 'أيوا، رح أبعثلك بيانات الدخول هون بالمحادثة', at: '10:33 م' },
+  { id: 'm4', mine: false, system: true, body: 'البائع سلّم الطلب. افحص الحساب وأكّد الاستلام', at: '11:05 م' },
+  { id: 'm5', mine: false, body: 'تم التسليم، تأكد من الحساب وأكّد الطلب', at: '11:06 م' },
+];
+
+export const sellerStats = { pending: 312.4, available: 1840.25, ordersToday: 7, rating: 4.9, toAccept: 2 };
+
+export const adminQueues = {
+  topups: [
+    { id: 't1', user: 'أبو خالد', method: 'كليك', amount: 50, ref: 'CLQ-88213', when: 'قبل 4 دقائق' },
+    { id: 't2', user: 'Sniper_JO', method: 'زين كاش', amount: 25, ref: 'ZC-1102', when: 'قبل 12 دقيقة' },
+  ],
+  withdrawals: [{ id: 'w1', user: 'متجر النخبة', amount: 420, address: 'TQ8f...zMv2Q', when: 'قبل ساعة' }],
+  disputes: [{ id: 'd1', order: 'INZ-481207', reason: 'الحساب انرجع بعد يومين', amount: 210, when: 'أمس' }],
+  largeOrders: [{ id: 'l1', order: 'INZ-482950', amount: 1250, title: 'حساب سيارات تعاون', when: 'قبل 20 دقيقة' }],
+};

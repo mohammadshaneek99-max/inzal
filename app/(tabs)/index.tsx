@@ -10,7 +10,7 @@ import { colors, fonts, radius, space } from '../../src/theme';
 function CategoryTile({ k }: { k: CategoryKey }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={ar.categories[k]} style={styles.tileWrap}
-      onPress={() => router.push(k === 'accounts' ? '/listing/acc-7741' : `/category/${k}`)}>
+      onPress={() => router.push(`/category/${k}`)}>
       {({ pressed }) => (
         <Card style={[styles.tile, pressed && { transform: [{ scale: 0.96 }] }]}>
           <Image source={categoryIcons[k]} style={styles.tileIcon} contentFit="contain" accessibilityIgnoresInvertColors />

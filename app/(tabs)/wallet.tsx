@@ -40,7 +40,7 @@ export default function WalletScreen() {
 
       <View style={styles.actions}>
         <Button label={ar.wallet.topup} icon="add" style={{ flex: 1 }} onPress={() => router.push('/topup')} />
-        <Button label={ar.wallet.withdraw} icon="arrow-up-circle-outline" variant="outline" style={{ flex: 1 }} />
+        <Button label={ar.wallet.withdraw} icon="arrow-up-circle-outline" variant="outline" style={{ flex: 1 }} onPress={() => router.push('/withdraw')} />
       </View>
 
       <SectionTitle title={ar.wallet.recent} action={ar.wallet.seeAll} />

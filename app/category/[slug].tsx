@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Button, Card, Label, Num, Screen, ScreenHeader, money } from '../../src/components/ui';
 import { categoryIcons, conquerorModes, order, popularityPacks } from '../../src/data/mock';
 import { ar } from '../../src/i18n/ar';
+import { AccountsScreen } from '../../src/screens/AccountsScreen';
 import { colors, radius, space } from '../../src/theme';
 
 const points = (n: number) => n.toLocaleString('en-US');
@@ -15,6 +16,7 @@ export default function CategoryScreen() {
   const title = slug === 'popularity' ? ar.popularity.title : ar.categories[slug as keyof typeof ar.categories] ?? '';
 
   if (slug === 'conqueror') return <ConquerorScreen />;
+  if (slug === 'accounts') return <AccountsScreen />;
 
   return (
     <Screen>

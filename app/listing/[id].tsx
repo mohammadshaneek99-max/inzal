@@ -1,10 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Button, Card, Label, Num, Rating, Screen, ScreenHeader, VerifiedBadge, money, type IconName } from '../../src/components/ui';
-import { listing, order } from '../../src/data/mock';
+import { accountListings, listing, order, rankNames } from '../../src/data/mock';
 import { ar } from '../../src/i18n/ar';
 import { colors, radius, space } from '../../src/theme';
 
@@ -21,7 +21,10 @@ function Spec({ icon, label, value }: { icon: IconName; label: string; value: st
 }
 
 export default function ListingScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const a = accountListings.find((x) => x.id === id) ?? accountListings[0];
   const store = listing.store;
+  const short = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n.toLocaleString('en-US'));
   return (
     <Screen
       footer={
@@ -33,22 +36,26 @@ export default function ListingScreen() {
           </View>
         </View>
       }>
-      <ScreenHeader title={listing.title} />
+      <ScreenHeader title={a.title} />
 
       <View style={styles.hero}>
-        <Image source={require('../../assets/x/chest-hero.png')} style={StyleSheet.absoluteFill} contentFit="cover" />
+        <Image source={a.image} style={StyleSheet.absoluteFill} contentFit="cover" />
         <LinearGradient colors={['transparent', 'rgba(13,9,32,0.9)']} style={styles.heroShade} />
-        <Num size={30} color={colors.gold} style={styles.heroPrice}>{money(listing.price)}</Num>
+        <Num size={30} color={colors.gold} style={styles.heroPrice}>{money(a.price)}</Num>
       </View>
 
       <View style={styles.specs}>
-        <Spec icon="bar-chart" label={ar.listing.level} value={String(listing.level)} />
-        <Spec icon="shirt" label={ar.listing.outfits} value={String(listing.outfits)} />
+        <Spec icon="trophy" label="أعلى رتبة" value={rankNames[a.rank]} />
+        <Spec icon="bar-chart" label={ar.listing.level} value={String(a.level)} />
+        <Spec icon="albums" label="مستوى الكولكشن" value={String(a.collection)} />
+        <Spec icon="sparkles" label="بدلات X" value={String(a.xSuits)} />
+        <Spec icon="flash" label={ar.listing.upgradedGuns} value={String(a.upgradedGuns)} />
+        <Spec icon="flame" label="الشعبية" value={short(a.popularity)} />
         <Spec icon="link" label={ar.listing.binding} value={listing.binding} />
-        <Spec icon="flash" label={ar.listing.upgradedGuns} value={String(listing.upgradedGuns)} />
+        <Spec icon="shirt" label={ar.listing.outfits} value={String(listing.outfits)} />
       </View>
 
-      <Pressable accessibilityRole="button" accessibilityLabel={store.name}>
+      <Pressable accessibilityRole="button" accessibilityLabel={store.name} onPress={() => router.push(`/store/${store.id}`)}>
         <Card style={styles.store}>
           <Image source={store.image} style={{ width: 50, height: 50 }} contentFit="contain" />
           <View style={{ flex: 1, gap: 4 }}>

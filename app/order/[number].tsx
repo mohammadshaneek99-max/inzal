@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Button, Card, Label, Num, Pill, Screen, ScreenHeader, money } from '../../src/components/ui';
@@ -89,8 +89,11 @@ export default function OrderScreen() {
       </Card>
 
       <View style={{ gap: space(3), marginTop: space(4) }}>
-        <Button label={ar.order.contact} icon="chatbubble-ellipses" variant="outline" />
+        <Button label={ar.order.contact} icon="chatbubble-ellipses" variant="outline" onPress={() => router.push('/chat/c1')} />
         <Button label={ar.order.confirm} icon="checkmark" />
+        <Pressable accessibilityRole="button" onPress={() => router.push(`/dispute/${orderNumber}`)} style={{ paddingVertical: space(2) }}>
+          <Label size={14} weight="bold" color={colors.danger} align="center">عندي مشكلة بالطلب</Label>
+        </Pressable>
       </View>
     </Screen>
   );

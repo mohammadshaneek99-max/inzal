@@ -1,0 +1,101 @@
+import { Ionicons } from '@expo/vector-icons';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Label, Num, Screen, ScreenHeader } from '../../src/components/ui';
+import { chatMessages, conversations, type ChatMessage } from '../../src/data/mock';
+import { ar } from '../../src/i18n/ar';
+import { colors, fonts, radius, space } from '../../src/theme';
+
+function Bubble({ m }: { m: ChatMessage }) {
+  if (m.system) {
+    return (
+      <View style={styles.system}>
+        <Ionicons name="shield-checkmark" size={14} color={colors.gold} />
+        <Label size={12} color={colors.textSoft} align="center">{m.body}</Label>
+      </View>
+    );
+  }
+  return (
+    <View style={[styles.bubble, m.mine ? styles.mine : styles.theirs]}>
+      <Label size={15}>{m.body}</Label>
+      <Label size={11} color={m.mine ? '#DDD3FF' : colors.muted} align={m.mine ? 'left' : 'right'}>{m.at}</Label>
+    </View>
+  );
+}
+
+export default function ChatScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const convo = conversations.find((c) => c.id === id) ?? conversations[0];
+  const [messages, setMessages] = useState(chatMessages);
+  const [text, setText] = useState('');
+
+  const send = () => {
+    const body = text.trim();
+    if (!body) return;
+    setMessages((m) => [...m, { id: String(Date.now()), mine: true, body, at: 'الآن' }]);
+    setText('');
+  };
+
+  return (
+    <Screen scroll={false}>
+      <View style={{ paddingHorizontal: space(4) }}><ScreenHeader title={convo.name} /></View>
+      {convo.order && (
+        <Pressable accessibilityRole="button" accessibilityLabel={ar.chats.open} onPress={() => router.push(`/order/${convo.order}`)} style={styles.orderBar}>
+          <Ionicons name="receipt-outline" size={18} color="#C4B5FD" />
+          <Label size={13} color={colors.textSoft}>{ar.chats.order}</Label>
+          <Num size={13}>{convo.order}</Num>
+          <View style={{ flex: 1 }} />
+          <Label size={13} weight="bold" color={colors.primaryBright}>{ar.chats.open}</Label>
+        </Pressable>
+      )}
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView contentContainerStyle={{ padding: space(4), gap: space(2) }}>
+          <View style={styles.safety}>
+            <Ionicons name="lock-closed" size={16} color={colors.warn} />
+            <Label size={12} color={colors.textSoft} style={{ flex: 1 }}>{ar.chats.safety}</Label>
+          </View>
+          {messages.map((m) => <Bubble key={m.id} m={m} />)}
+        </ScrollView>
+        <View style={styles.composer}>
+          <Pressable accessibilityRole="button" accessibilityLabel="أرفق صورة" style={styles.iconBtn}>
+            <Ionicons name="image-outline" size={22} color={colors.textSoft} />
+          </Pressable>
+          <TextInput value={text} onChangeText={setText} placeholder={ar.chats.placeholder} placeholderTextColor={colors.muted}
+            style={styles.input} onSubmitEditing={send} accessibilityLabel={ar.chats.placeholder} />
+          <Pressable accessibilityRole="button" accessibilityLabel={ar.chats.send} onPress={send} style={styles.sendBtn}>
+            <Ionicons name="send" size={18} color={colors.text} style={{ transform: [{ scaleX: -1 }] }} />
+          </Pressable>
+        </View>
+      </KeyboardAvoidingView>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  orderBar: {
+    flexDirection: 'row', alignItems: 'center', gap: space(2), marginHorizontal: space(4), padding: space(3),
+    borderRadius: radius.md, backgroundColor: colors.primarySoft, borderWidth: 1, borderColor: colors.lineStrong,
+  },
+  safety: {
+    flexDirection: 'row', alignItems: 'center', gap: space(2), padding: space(3), borderRadius: radius.md,
+    backgroundColor: colors.warnSoft, borderWidth: 1, borderColor: 'rgba(245,165,36,0.3)', marginBottom: space(2),
+  },
+  system: {
+    alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: space(3), paddingVertical: space(2),
+    borderRadius: radius.pill, backgroundColor: colors.surfaceRaised, marginVertical: space(1), maxWidth: '90%',
+  },
+  bubble: { maxWidth: '80%', paddingHorizontal: space(3), paddingVertical: space(2), borderRadius: radius.lg, gap: 2 },
+  mine: { alignSelf: 'flex-end', backgroundColor: colors.primary, borderBottomEndRadius: 4 },
+  theirs: { alignSelf: 'flex-start', backgroundColor: colors.surfaceRaised, borderBottomStartRadius: 4, borderWidth: 1, borderColor: colors.line },
+  composer: {
+    flexDirection: 'row', alignItems: 'center', gap: space(2), paddingHorizontal: space(3), paddingVertical: space(2),
+    borderTopWidth: 1, borderColor: colors.line, backgroundColor: '#100B24',
+  },
+  iconBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  input: {
+    flex: 1, height: 44, borderRadius: radius.pill, paddingHorizontal: space(4), backgroundColor: colors.surface,
+    color: colors.text, fontFamily: fonts.regular, fontSize: 15, textAlign: 'right', outlineStyle: 'none',
+  } as never,
+  sendBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+});

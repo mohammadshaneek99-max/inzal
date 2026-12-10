@@ -1,0 +1,163 @@
+import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
+import { router } from 'expo-router';
+import { Pressable, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import { type AccountListing, type OrderRow, type OrderStatus, rankNames } from '../data/mock';
+import { ar } from '../i18n/ar';
+import { colors, fonts, radius, space } from '../theme';
+import { Card, Label, Num, VerifiedBadge, money, type IconName } from './ui';
+
+const statusTone: Record<OrderStatus, { fg: string; bg: string; icon: IconName }> = {
+  paid: { fg: colors.warn, bg: colors.warnSoft, icon: 'hourglass-outline' },
+  accepted: { fg: '#A78BFA', bg: colors.primarySoft, icon: 'sync-outline' },
+  delivered: { fg: colors.success, bg: colors.successSoft, icon: 'checkmark' },
+  completed: { fg: colors.success, bg: colors.successSoft, icon: 'checkmark-done' },
+  disputed: { fg: colors.danger, bg: colors.dangerSoft, icon: 'alert-circle-outline' },
+  refunded: { fg: colors.muted, bg: 'rgba(143,135,181,0.14)', icon: 'return-down-back' },
+  cancelled: { fg: colors.muted, bg: 'rgba(143,135,181,0.14)', icon: 'close' },
+};
+
+export function StatusPill({ status }: { status: OrderStatus }) {
+  const t = statusTone[status];
+  return (
+    <View style={[styles.pill, { backgroundColor: t.bg, borderColor: t.fg + '66' }]}>
+      <Label size={12} weight="bold" color={t.fg}>{ar.status[status]}</Label>
+      <Ionicons name={t.icon} size={13} color={t.fg} />
+    </View>
+  );
+}
+
+export function Field({ label, icon, ...props }: TextInputProps & { label?: string; icon?: IconName }) {
+  return (
+    <View style={{ gap: space(2) }}>
+      {label && <Label size={14} weight="bold" color={colors.textSoft}>{label}</Label>}
+      <View style={styles.field}>
+        {icon && <Ionicons name={icon} size={20} color={colors.muted} />}
+        <TextInput placeholderTextColor={colors.muted} {...props}
+          style={[styles.input, props.multiline && { minHeight: 96, textAlignVertical: 'top', paddingTop: space(3) }]} />
+      </View>
+    </View>
+  );
+}
+
+export function Segmented<T extends string>({ value, options, onChange }: {
+  value: T; options: { key: T; label: string; badge?: number }[]; onChange: (v: T) => void;
+}) {
+  return (
+    <View style={styles.seg}>
+      {options.map((o) => {
+        const on = o.key === value;
+        return (
+          <Pressable key={o.key} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => onChange(o.key)}
+            style={[styles.segItem, on && styles.segOn]}>
+            <Label size={15} weight="bold" color={on ? colors.text : colors.muted} align="center">{o.label}</Label>
+            {!!o.badge && <View style={styles.badge}><Num size={11}>{o.badge}</Num></View>}
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+export function OrderCard({ o }: { o: OrderRow }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${o.title} ${o.number}`} onPress={() => router.push(`/order/${o.number}`)}>
+      {({ pressed }) => (
+        <Card style={[styles.order, pressed && { transform: [{ scale: 0.98 }] }]}>
+          <Image source={o.image} style={styles.orderImage} contentFit="cover" />
+          <View style={{ flex: 1, gap: 4 }}>
+            <Label size={15} weight="heavy" numberOfLines={1}>{o.title}</Label>
+            <View style={styles.row}>
+              <Num size={12} color={colors.muted}>{o.number}</Num>
+              <Label size={12} color={colors.muted}>{`• ${o.when}`}</Label>
+            </View>
+            <View style={[styles.row, { justifyContent: 'space-between' }]}>
+              <StatusPill status={o.status} />
+              <Num size={16} color={colors.gold}>{money(o.total)}</Num>
+            </View>
+          </View>
+        </Card>
+      )}
+    </Pressable>
+  );
+}
+
+export function AccountCard({ a }: { a: AccountListing }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${a.title} ${money(a.price)}`} onPress={() => router.push(`/listing/${a.id}`)}
+      style={{ width: '48.5%' }}>
+      {({ pressed }) => (
+        <Card style={[styles.acc, pressed && { transform: [{ scale: 0.97 }] }]}>
+          <View style={styles.accImageWrap}>
+            <Image source={a.image} style={StyleSheet.absoluteFill} contentFit="cover" />
+            <View style={styles.rankTag}><Label size={11} weight="bold" color={colors.gold}>{rankNames[a.rank]}</Label></View>
+          </View>
+          <View style={{ padding: space(3), gap: 4 }}>
+            <Label size={14} weight="heavy" numberOfLines={1}>{a.title}</Label>
+            <View style={styles.row}>
+              <Label size={12} color={colors.muted}>{`${ar.accounts.level} ${a.level} • ${ar.accounts.collection} ${a.collection}`}</Label>
+            </View>
+            <View style={styles.row}>
+              <Label size={12} color={colors.textSoft} numberOfLines={1} style={{ flexShrink: 1 }}>{a.store}</Label>
+              {a.verified && <VerifiedBadge size={13} />}
+            </View>
+            <Num size={17} color={colors.gold}>{money(a.price)}</Num>
+          </View>
+        </Card>
+      )}
+    </Pressable>
+  );
+}
+
+export function Chip({ label, active, onPress, icon }: { label: string; active?: boolean; onPress?: () => void; icon?: IconName }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityState={{ selected: !!active }} onPress={onPress}
+      style={[styles.chip, active && styles.chipOn]}>
+      {icon && <Ionicons name={icon} size={15} color={active ? colors.text : colors.textSoft} />}
+      <Label size={13} weight="bold" color={active ? colors.text : colors.textSoft}>{label}</Label>
+    </Pressable>
+  );
+}
+
+export function MenuRow({ icon, label, onPress, tone, trailing }: {
+  icon: IconName; label: string; onPress?: () => void; tone?: 'danger' | 'gold'; trailing?: string;
+}) {
+  const c = tone === 'danger' ? colors.danger : tone === 'gold' ? colors.gold : '#A78BFA';
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.menuRow}>
+      <View style={[styles.menuIcon, { backgroundColor: c + '22' }]}><Ionicons name={icon} size={20} color={c} /></View>
+      <Label size={15} weight="bold" color={tone === 'danger' ? colors.danger : colors.text} style={{ flex: 1 }}>{label}</Label>
+      {trailing && <Label size={13} color={colors.muted}>{trailing}</Label>}
+      <Ionicons name="chevron-back" size={18} color={colors.muted} />
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 3, alignSelf: 'flex-start' },
+  field: {
+    flexDirection: 'row', alignItems: 'center', gap: space(2), minHeight: 52, borderRadius: radius.md, paddingHorizontal: space(4),
+    backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line,
+  },
+  input: { flex: 1, color: colors.text, fontFamily: fonts.regular, fontSize: 15, textAlign: 'right', outlineStyle: 'none' } as never,
+  seg: { flexDirection: 'row', backgroundColor: colors.surface, borderRadius: radius.md, padding: 4, borderWidth: 1, borderColor: colors.line },
+  segItem: { flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, height: 42, borderRadius: radius.sm },
+  segOn: { backgroundColor: colors.primary },
+  badge: { minWidth: 20, height: 20, borderRadius: 10, backgroundColor: colors.danger, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  order: { flexDirection: 'row', alignItems: 'center', gap: space(3), padding: space(3) },
+  orderImage: { width: 72, height: 72, borderRadius: radius.md },
+  acc: { padding: 0, overflow: 'hidden' },
+  accImageWrap: { height: 120, backgroundColor: colors.surfaceRaised },
+  rankTag: {
+    position: 'absolute', top: space(2), start: space(2), paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill,
+    backgroundColor: 'rgba(13,9,32,0.8)', borderWidth: 1, borderColor: 'rgba(247,183,49,0.5)',
+  },
+  chip: {
+    flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: space(3), borderRadius: radius.pill,
+    backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line,
+  },
+  chipOn: { backgroundColor: colors.primary, borderColor: colors.primaryBright },
+  menuRow: { flexDirection: 'row', alignItems: 'center', gap: space(3), paddingVertical: space(3) },
+  menuIcon: { width: 38, height: 38, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
+});

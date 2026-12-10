@@ -77,5 +77,51 @@ export const ar = {
     from: 'يبدأ من',
     note: 'الرفع بيصير عن طريق بايع موثّق، وفلوسك محجوزة لحد ما توصل الرتبة.',
   },
+  status: {
+    paid: 'بانتظار البائع', accepted: 'قيد التنفيذ', delivered: 'تم التسليم', completed: 'مكتمل',
+    disputed: 'في نزاع', refunded: 'مسترجع', cancelled: 'ملغي',
+  },
+  orders: { title: 'طلباتي', buying: 'مشترياتي', selling: 'مبيعاتي', empty: 'ما في طلبات لسا' },
+  chats: {
+    title: 'المحادثات', placeholder: 'اكتب رسالة...', send: 'إرسال',
+    safety: 'لا تتفق مع أي حد برا إنزال. أرقام التلفون والحسابات بتنخفى تلقائيًا، وفلوسك محمية بس جوّا التطبيق.',
+    order: 'طلب', open: 'افتح الطلب',
+  },
+  more: {
+    title: 'المزيد', myStore: 'لوحة متجري', openStore: 'افتح متجرك', verify: 'توثيق الهوية', favorites: 'المفضلة',
+    support: 'الدعم والمساعدة', terms: 'الشروط والخصوصية', admin: 'لوحة الإدارة', logout: 'تسجيل الخروج', member: 'عضو منذ 2026',
+  },
+  accounts: {
+    title: 'حسابات', sort: 'ترتيب', filters: 'فلترة', results: 'حساب', collection: 'كولكشن', level: 'مستوى',
+    allRanks: 'كل الرتب', priceUnder: 'أقل من', xsuits: 'بدلات X', guns: 'أسلحة مطورة',
+  },
+  store: { listings: 'المعروضات', deals: 'صفقة', rating: 'تقييم', response: 'سرعة الرد', minutes: 'دقائق', follow: 'متابعة', chat: 'مراسلة' },
+  withdraw: {
+    title: 'سحب الرصيد', available: 'المتاح للسحب', amount: 'المبلغ', min: 'الحد الأدنى للسحب $50', address: 'عنوان USDT (TRC20)',
+    addressHint: 'أي تغيير بالعنوان بيتفعّل بعد 48 ساعة لحمايتك', fee: 'الرسوم', receive: 'رح يوصلك', submit: 'اطلب السحب',
+    note: 'طلبات السحب بتتراجع يدويًا وبتتحوّل خلال 24 ساعة.',
+  },
+  dispute: {
+    title: 'فتح نزاع', reason: 'شو المشكلة؟', details: 'اشرح بالتفصيل (10 أحرف على الأقل)', proof: 'أرفق صور أو فيديو',
+    submit: 'افتح النزاع', note: 'المبلغ بضل محجوز لحد ما الإدارة تحكم بالنزاع.',
+    reasons: ['ما استلمت الطلب', 'الطلب مختلف عن الوصف', 'الحساب انرجع', 'مشكلة ثانية'],
+  },
+  seller: {
+    title: 'لوحة متجري', pending: 'أرباح محجوزة', available: 'متاح للسحب', today: 'طلبات اليوم', toAccept: 'طلبات بانتظار قبولك',
+    add: 'أضف منتج', listings: 'منتجاتي', orders: 'طلبات المتجر', online: 'متصل الآن', accept: 'اقبل', decline: 'ارفض',
+  },
+  newListing: {
+    title: 'منتج جديد', category: 'القسم', name: 'اسم المنتج', price: 'السعر بالدولار', description: 'الوصف', photos: 'صور المنتج',
+    addPhotos: 'أضف صور (لحد 8)', publish: 'انشر المنتج', specs: 'مواصفات الحساب', rank: 'أعلى رتبة', delivery: 'طريقة التسليم',
+  },
+  admin: {
+    title: 'لوحة الإدارة', topups: 'طلبات شحن', withdrawals: 'طلبات سحب', disputes: 'نزاعات', large: 'طلبات فوق $1000',
+    approve: 'اعتمد', reject: 'ارفض', pay: 'تم التحويل', review: 'راجع', ref: 'رقم التحويل',
+  },
+  auth: {
+    welcome: 'أهلًا فيك بإنزال', sub: 'سجّل دخولك عشان تشتري وتبيع بأمان', email: 'البريد الإلكتروني', password: 'كلمة السر',
+    login: 'تسجيل الدخول', signup: 'إنشاء حساب جديد', apple: 'المتابعة مع Apple', google: 'المتابعة مع Google', or: 'أو',
+    haveAccount: 'عندك حساب؟ سجّل دخول', noAccount: 'ما عندك حساب؟ أنشئ واحد', name: 'الاسم',
+  },
   verified: 'موثّق',
 } as const;

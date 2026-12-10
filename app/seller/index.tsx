@@ -1,0 +1,89 @@
+import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Switch, View } from 'react-native';
+import { OrderCard } from '../../src/components/kit';
+import { Button, Card, Label, Num, Screen, ScreenHeader, SectionTitle, money } from '../../src/components/ui';
+import { myOrders, sellerStats } from '../../src/data/mock';
+import { ar } from '../../src/i18n/ar';
+import { colors, radius, space } from '../../src/theme';
+
+export default function SellerDashboard() {
+  const [online, setOnline] = useState(true);
+  const toAccept = myOrders.filter((o) => o.side === 'sell' && o.status === 'paid');
+  const active = myOrders.filter((o) => o.side === 'sell' && o.status !== 'paid');
+
+  return (
+    <Screen>
+      <ScreenHeader title={ar.seller.title} />
+      <Card style={styles.online}>
+        <View style={[styles.dot, { backgroundColor: online ? colors.success : colors.muted }]} />
+        <Label size={15} weight="bold" style={{ flex: 1 }}>{ar.seller.online}</Label>
+        <Switch value={online} onValueChange={setOnline} trackColor={{ true: colors.success, false: colors.surfaceHigh }} thumbColor="#fff" />
+      </Card>
+
+      <View style={styles.cards}>
+        <Card glow style={styles.money}>
+          <Label size={12} color={colors.muted}>{ar.seller.available}</Label>
+          <Num size={22} color={colors.gold}>{money(sellerStats.available)}</Num>
+          <Pressable accessibilityRole="button" onPress={() => router.push('/withdraw')} style={styles.link}>
+            <Label size={13} weight="bold" color={colors.primaryBright}>{ar.wallet.withdraw}</Label>
+            <Ionicons name="chevron-back" size={14} color={colors.primaryBright} />
+          </Pressable>
+        </Card>
+        <Card style={styles.money}>
+          <Label size={12} color={colors.muted}>{ar.seller.pending}</Label>
+          <Num size={22}>{money(sellerStats.pending)}</Num>
+          <Label size={11} color={colors.muted}>بتنفك بعد فترة الضمان</Label>
+        </Card>
+      </View>
+
+      <View style={styles.kpis}>
+        <Card style={styles.kpi}><Num size={20}>{sellerStats.ordersToday}</Num><Label size={12} color={colors.muted} align="center">{ar.seller.today}</Label></Card>
+        <Card style={styles.kpi}><Num size={20} color={colors.gold}>{sellerStats.rating.toFixed(1)}</Num><Label size={12} color={colors.muted} align="center">{ar.store.rating}</Label></Card>
+        <Card style={styles.kpi}><Num size={20} color={colors.warn}>{toAccept.length}</Num><Label size={12} color={colors.muted} align="center">{ar.seller.toAccept}</Label></Card>
+      </View>
+
+      <Button label={ar.seller.add} icon="add-circle" variant="gold" style={{ marginTop: space(4) }} onPress={() => router.push('/seller/new')} />
+
+      <SectionTitle title={ar.seller.toAccept} />
+      <View style={{ gap: space(3) }}>
+        {toAccept.map((o) => (
+          <Card key={o.number} style={styles.accept}>
+            <Image source={o.image} style={styles.img} contentFit="cover" />
+            <View style={{ flex: 1, gap: 2 }}>
+              <Label size={15} weight="heavy">{o.title}</Label>
+              <Num size={12} color={colors.muted}>{o.number}</Num>
+              <Num size={16} color={colors.gold}>{money(o.total)}</Num>
+            </View>
+            <View style={{ gap: space(2) }}>
+              <Pressable accessibilityRole="button" style={[styles.small, { backgroundColor: colors.success }]}>
+                <Label size={13} weight="bold">{ar.seller.accept}</Label>
+              </Pressable>
+              <Pressable accessibilityRole="button" style={[styles.small, { borderWidth: 1, borderColor: colors.danger }]}>
+                <Label size={13} weight="bold" color={colors.danger}>{ar.seller.decline}</Label>
+              </Pressable>
+            </View>
+          </Card>
+        ))}
+      </View>
+
+      <SectionTitle title={ar.seller.orders} />
+      <View style={{ gap: space(3) }}>{active.map((o) => <OrderCard key={o.number} o={o} />)}</View>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  online: { flexDirection: 'row', alignItems: 'center', gap: space(3), paddingVertical: space(3) },
+  dot: { width: 10, height: 10, borderRadius: 5 },
+  cards: { flexDirection: 'row', gap: space(3), marginTop: space(3) },
+  money: { flex: 1, gap: space(1) },
+  link: { flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: space(1) },
+  kpis: { flexDirection: 'row', gap: space(2), marginTop: space(3) },
+  kpi: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: space(3), paddingHorizontal: space(1) },
+  accept: { flexDirection: 'row', alignItems: 'center', gap: space(3), padding: space(3), borderColor: 'rgba(245,165,36,0.4)' },
+  img: { width: 64, height: 64, borderRadius: radius.md },
+  small: { height: 34, paddingHorizontal: space(4), borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
+});
