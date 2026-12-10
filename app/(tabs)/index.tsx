@@ -13,7 +13,7 @@ function CategoryTile({ k }: { k: CategoryKey }) {
       onPress={() => router.push(k === 'accounts' ? '/listing/acc-7741' : `/category/${k}`)}>
       {({ pressed }) => (
         <Card style={[styles.tile, pressed && { transform: [{ scale: 0.96 }] }]}>
-          <Image source={categoryIcons[k]} style={k === 'uc' ? styles.tileIconWide : styles.tileIcon} contentFit="contain" accessibilityIgnoresInvertColors />
+          <Image source={categoryIcons[k]} style={k === 'uc' || k === 'cars' ? styles.tileIconWide : styles.tileIcon} contentFit="contain" accessibilityIgnoresInvertColors />
           <Label size={14} weight="bold" align="center" numberOfLines={1}>{ar.categories[k]}</Label>
         </Card>
       )}
@@ -107,7 +107,7 @@ const styles = StyleSheet.create({
   tileWrap: { width: '25%', padding: space(1) },
   tile: { alignItems: 'center', gap: space(1), paddingVertical: space(3), paddingHorizontal: 2, borderRadius: radius.md },
   tileIcon: { width: 50, height: 50 },
-  tileIconWide: { width: 62, height: 50 },
+  tileIconWide: { width: 72, height: 50 },
   liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.success },
   row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   store: { flexDirection: 'row', alignItems: 'center', gap: space(3), paddingVertical: space(3) },

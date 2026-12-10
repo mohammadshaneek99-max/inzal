@@ -65,7 +65,7 @@ export const ar = {
     accounts: 'حسابات',
     uc: 'شدات',
     popularity: 'شعبية',
-    skins: 'سكنات',
+    cars: 'سيارات',
     services: 'خدمات',
     conqueror: 'رفع كونكر',
     metro: 'مترو رويال',
