@@ -3,7 +3,7 @@ name: iOS IPA (unsigned)
 on:
   workflow_dispatch:
   push:
-    tags: ['v*']
+    branches: [main]
 
 jobs:
   build:
