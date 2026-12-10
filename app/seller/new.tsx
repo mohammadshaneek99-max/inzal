@@ -5,11 +5,14 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Chip, Field, requireAuth } from '../../src/components/kit';
 import { Button, Card, Label, Screen, ScreenHeader } from '../../src/components/ui';
 import { categoryIcons, categoryOrder, rankNames, type CategoryKey, type Rank } from '../../src/data/mock';
-import { createListing, fetchListingForEdit, MAX_LISTING_PHOTOS, updateListing } from '../../src/data/api';
+import { createListing, fetchListingForEdit, fetchRareItems, MAX_LISTING_PHOTOS, updateListing, type RareItem } from '../../src/data/api';
 import { parseVideoUrl, videoUrlProblem } from '../../src/lib/videoLinks';
 import { categoryKeyFor } from '../../src/data/filters';
 import { pickMedia, type Picked } from '../../src/lib/upload';
-import { gunCatalog, linkLabels, regions, type LinkKind, type Region } from '../../src/data/filters';
+import { gunCatalog, linkLabels, type LinkKind } from '../../src/data/filters';
+import { useCurrency } from '../../src/lib/currency';
+import { parseAd } from '../../src/lib/smartPaste';
+import { useQuery } from '../../src/lib/useQuery';
 import { ar } from '../../src/i18n/ar';
 import { useAuth } from '../../src/lib/auth';
 import { errorText } from '../../src/lib/errors';
@@ -34,7 +37,13 @@ function NewListing() {
   const [collection, setCollection] = useState('');
   const [xSuits, setXSuits] = useState('');
   const [guns, setGuns] = useState('');
-  const [region, setRegion] = useState<Region>('global');
+  const [maxed, setMaxed] = useState('');
+  const [vehicles, setVehicles] = useState('');
+  const [rares, setRares] = useState<string[]>([]);
+  const [pasted, setPasted] = useState('');
+  const [pasteResult, setPasteResult] = useState<string | null>(null);
+  const { data: rareList } = useQuery(fetchRareItems, [] as RareItem[]);
+  const { rates } = useCurrency();
   const [mythic, setMythic] = useState('');
   const [gunList, setGunList] = useState<string[]>([]);
   const [links, setLinks] = useState<Record<LinkKind, LinkState>>({ email: 'changeable', phone: 'changeable', facebook: 'none', twitter: 'none' });
@@ -60,7 +69,7 @@ function NewListing() {
       const sp = Array.isArray(d.specs) ? d.specs[0] : d.specs;
       if (sp) {
         setRank(sp.highest_rank ?? 'conqueror'); setLevel(String(sp.account_level ?? '')); setCollection(String(sp.collection_level ?? ''));
-        setXSuits(String(sp.x_suits ?? '')); setGuns(String(sp.upgradable_guns ?? '')); setRegion(sp.region ?? 'global');
+        setXSuits(String(sp.x_suits ?? '')); setGuns(String(sp.upgradable_guns ?? '')); setMaxed(String(sp.maxed_guns ?? '')); setVehicles(String(sp.upgraded_vehicles ?? '')); setRares(sp.rare_items ?? []);
         setMythic(String(sp.mythic_items ?? '')); setGunList(sp.upgraded_gun_list ?? []);
         setLinks({ email: sp.link_email, phone: sp.link_phone, facebook: sp.link_facebook, twitter: sp.link_twitter });
       }
@@ -68,6 +77,26 @@ function NewListing() {
   }, [editId]);
 
   const videoProblem = videoUrlProblem(videoUrl);
+
+  // Fills every field the ad mentions; fields it does not mention are left as they are.
+  const autofill = () => {
+    const r = parseAd(pasted, rates);
+    let filled = 0;
+    const put = (v: number | undefined, set: (s: string) => void) => { if (v != null) { set(String(v)); filled += 1; } };
+    put(r.collection, setCollection); put(r.level, setLevel); put(r.mythic, setMythic); put(r.xSuits, setXSuits);
+    put(r.maxedGuns, setMaxed); put(r.upgradedGuns, setGuns); put(r.vehicles, setVehicles);
+    if (r.rank && (ranks as string[]).includes(r.rank)) { setRank(r.rank as Rank); filled += 1; }
+    if (r.rares.length) { setRares((l) => Array.from(new Set([...l, ...r.rares]))); filled += r.rares.length; }
+    if (r.guns.length) { setGunList((l) => Array.from(new Set([...l, ...r.guns]))); filled += r.guns.length; }
+    if (r.priceUsd != null) { setPrice(String(r.priceUsd)); filled += 1; }
+    if (r.notes) setDescription((d) => (d.trim() ? `${d.trim()}\n${r.notes}` : r.notes));
+    if (!title.trim() && r.collection) {
+      setTitle([`حساب مجموعات ${r.collection}`, r.mythic ? `${r.mythic} ميثيك` : null, r.rares.length ? 'نوادر' : null].filter(Boolean).join(' • '));
+    }
+    const price = r.priceOriginal && r.priceOriginal.currency !== 'USD'
+      ? ` السعر ${r.priceOriginal.amount} ${r.priceOriginal.currency === 'JOD' ? 'دينار' : 'ريال'} = $${r.priceUsd}.` : '';
+    setPasteResult(`عبّينا ${filled} حقل.${price}${r.removedContacts ? ` وشلنا ${r.removedContacts} وسيلة تواصل.` : ''} راجع الحقول قبل النشر.`);
+  };
 
   const addPhotos = async () => {
     const left = MAX_LISTING_PHOTOS - existing.photos - photos.length;
@@ -95,7 +124,8 @@ function NewListing() {
         etaMinutes: eta.trim() ? Number(eta) || 0 : undefined,
         specs: cat === 'accounts' ? {
           rank, level: Number(level) || 1, collection: Number(collection) || 0, xSuits: Number(xSuits) || 0, guns: Number(guns) || 0,
-          region, mythic: Number(mythic) || 0, gunList, links,
+          region: 'global' as const, mythic: Number(mythic) || 0, gunList, links, maxed: Number(maxed) || 0,
+          vehicles: Number(vehicles) || 0, rares,
         } : undefined,
         photos, videoUrl: videoUrl.trim(),
       };
@@ -122,6 +152,18 @@ function NewListing() {
       </ScrollView>
 
       <View style={{ gap: space(4), marginTop: space(5) }}>
+        {cat === 'accounts' && (
+          <Card style={{ gap: space(3), borderColor: colors.primaryBright }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2) }}>
+              <Ionicons name="sparkles" size={20} color={colors.gold} />
+              <Label size={15} weight="heavy" style={{ flex: 1 }}>اللصق الذكي للمواصفات</Label>
+            </View>
+            <Label size={12} color={colors.muted}>الصق إعلان الحساب زي ما هو (تلغرام أو واتساب) وإحنا بنعبّي الحقول. وسائل التواصل بتنشال تلقائياً.</Label>
+            <Field multiline placeholder={'مثال:\nلفل المجموع 92\n420 ميثك\nاسلحة مطورة 56 و 4 ماكس\nالمومياء الصفراء\nالسعر 150 دينار'} value={pasted} onChangeText={setPasted} />
+            <Button label="تعبئة تلقائية" icon="color-wand" variant="outline" onPress={pasted.trim() ? autofill : undefined} />
+            {pasteResult && <Label size={12} color={colors.success}>{pasteResult}</Label>}
+          </Card>
+        )}
         <View style={{ gap: space(2) }}>
           {(photos.length > 0 || existing.photos > 0) && (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space(2) }}>
@@ -157,24 +199,26 @@ function NewListing() {
         {cat === 'accounts' && (
           <Card style={{ gap: space(4) }}>
             <Label size={15} weight="heavy">{ar.newListing.specs}</Label>
-            <Label size={13} color={colors.textSoft}>{ar.newListing.rank}</Label>
-            <View style={styles.wrap}>{ranks.map((r) => <Chip key={r} label={rankNames[r]} active={rank === r} onPress={() => setRank(r)} />)}</View>
             <View style={styles.two}>
-              <View style={{ flex: 1 }}><Field label="المستوى" keyboardType="number-pad" placeholder="75" value={level} onChangeText={setLevel} /></View>
-              <View style={{ flex: 1 }}><Field label="الكولكشن" keyboardType="number-pad" placeholder="98" value={collection} onChangeText={setCollection} /></View>
+              <View style={{ flex: 1 }}><Field label="مستوى المجموعات" keyboardType="number-pad" placeholder="92" value={collection} onChangeText={setCollection} /></View>
+              <View style={{ flex: 1 }}><Field label="عدد الميثيك" keyboardType="number-pad" placeholder="0" value={mythic} onChangeText={setMythic} /></View>
             </View>
             <View style={styles.two}>
               <View style={{ flex: 1 }}><Field label="بدلات X" keyboardType="number-pad" placeholder="0" value={xSuits} onChangeText={setXSuits} /></View>
-              <View style={{ flex: 1 }}><Field label="أسلحة مطورة" keyboardType="number-pad" placeholder="0" value={guns} onChangeText={setGuns} /></View>
+              <View style={{ flex: 1 }}><Field label="أسلحة ماكس" keyboardType="number-pad" placeholder="0" value={maxed} onChangeText={setMaxed} /></View>
             </View>
             <View style={styles.two}>
-              <View style={{ flex: 1 }}><Field label="عدد الميثيك" keyboardType="number-pad" placeholder="0" value={mythic} onChangeText={setMythic} /></View>
-              <View style={{ flex: 1, gap: space(2) }}>
-                <Label size={14} weight="bold" color={colors.textSoft}>السيرفر</Label>
-                <View style={styles.wrap}>{regions.map((r) => <Chip key={r.key} label={r.label} active={region === r.key} onPress={() => setRegion(r.key)} />)}</View>
-              </View>
+              <View style={{ flex: 1 }}><Field label="أسلحة مطوّرة" keyboardType="number-pad" placeholder="0" value={guns} onChangeText={setGuns} /></View>
+              <View style={{ flex: 1 }}><Field label="سيارات مطوّرة" keyboardType="number-pad" placeholder="0" value={vehicles} onChangeText={setVehicles} /></View>
             </View>
-            <Label size={13} color={colors.textSoft}>الأسلحة المطوّرة الموجودة بالحساب</Label>
+            <Label size={13} color={colors.textSoft}>النوادر الموجودة بالحساب</Label>
+            <View style={styles.wrap}>
+              {rareList.map((r) => (
+                <Chip key={r.key} label={r.name} icon="star" active={rares.includes(r.key)}
+                  onPress={() => setRares((l) => (l.includes(r.key) ? l.filter((x) => x !== r.key) : [...l, r.key]))} />
+              ))}
+            </View>
+            <Label size={13} color={colors.textSoft}>أسلحة مطوّرة بالاسم</Label>
             <View style={styles.wrap}>
               {gunCatalog.map((g) => (
                 <Chip key={g.key} label={g.label} active={gunList.includes(g.key)}
@@ -190,6 +234,9 @@ function NewListing() {
                 </View>
               </View>
             ))}
+            <Field label="مستوى الحساب" keyboardType="number-pad" placeholder="75" value={level} onChangeText={setLevel} />
+            <Label size={13} color={colors.textSoft}>{ar.newListing.rank}</Label>
+            <View style={styles.wrap}>{ranks.map((r) => <Chip key={r} label={rankNames[r]} active={rank === r} onPress={() => setRank(r)} />)}</View>
           </Card>
         )}
 
@@ -198,7 +245,7 @@ function NewListing() {
           <View style={{ flex: 1 }}><Field label="وقت التسليم (دقائق)" keyboardType="number-pad" placeholder="15" value={eta} onChangeText={setEta} /></View>
         </View>
         <Label size={12} color={colors.muted}>التسليم خلال 15 دقيقة أو أقل بيظهر للمشتري «تسليم فوري».</Label>
-        <Field label={ar.newListing.description} multiline placeholder="اكتب تفاصيل المنتج وطريقة التسليم" value={description} onChangeText={setDescription} />
+        <Field label={cat === 'accounts' ? 'مواصفات وملاحظات إضافية' : ar.newListing.description} multiline placeholder="اكتب تفاصيل المنتج وطريقة التسليم" value={description} onChangeText={setDescription} />
       </View>
       {error && <Label size={14} color={colors.danger} align="center" style={{ marginTop: space(3) }}>{error}</Label>}
       <Button label={busy ? '...' : editId ? 'احفظ التعديلات' : ar.newListing.publish} icon="cloud-upload" variant="gold" style={{ marginTop: space(5) }} onPress={busy ? undefined : publish} />

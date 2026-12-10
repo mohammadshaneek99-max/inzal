@@ -3,7 +3,6 @@
 import type { CategoryKey, Rank } from './mock';
 
 export type LinkKind = 'email' | 'phone' | 'facebook' | 'twitter';
-export type Region = 'global' | 'korea';
 export type Sort = 'new' | 'cheap' | 'expensive' | 'rating';
 
 export type CatalogFilters = {
@@ -17,14 +16,19 @@ export type CatalogFilters = {
   ranks: Rank[];
   levelMin?: number;
   levelMax?: number;
-  region?: Region;
+  collectionMin?: number;
+  collectionMax?: number;
   mythicMin?: number;
   xSuitsMin?: number;
+  maxedMin?: number;
+  upgradedMin?: number;
+  vehiclesMin?: number;
+  rares: string[];
   guns: string[];
   links: LinkKind[];
 };
 
-export const emptyFilters: CatalogFilters = { q: '', sort: 'new', instant: false, ranks: [], guns: [], links: [] };
+export const emptyFilters: CatalogFilters = { q: '', sort: 'new', instant: false, ranks: [], rares: [], guns: [], links: [] };
 
 /** Home grid keys → database category slugs. */
 export const categorySlug: Record<CategoryKey, string> = {
@@ -47,11 +51,13 @@ export const sorts: { key: Sort; label: string }[] = [
 ];
 
 export const filterRanks: Rank[] = ['conqueror', 'ace_dominator', 'ace_master', 'ace', 'crown', 'diamond'];
-export const regions: { key: Region; label: string }[] = [{ key: 'global', label: 'عالمي' }, { key: 'korea', label: 'كوري' }];
 export const linkLabels: Record<LinkKind, string> = { email: 'إيميل', phone: 'هاتف', facebook: 'فيسبوك', twitter: 'تويتر' };
 export const warrantySteps = [7, 14, 30];
-export const mythicSteps = [1, 3, 5, 10];
-export const xSuitSteps = [1, 3, 5];
+export const mythicSteps = [100, 300, 500, 1000];
+export const xSuitSteps = [1, 3, 5, 10];
+export const maxedSteps = [1, 3, 5, 10];
+export const upgradedSteps = [10, 30, 50, 80];
+export const vehicleSteps = [1, 3, 5, 10];
 
 /**
  * Upgradable gun skins buyers search for. The key is stored on the account's specs
@@ -80,7 +86,8 @@ export const gunLabel = (key: string) => gunCatalog.find((g) => g.key === key)?.
 /** How many filters (beyond search and sort) are on, for the badge on the filter button. */
 export function activeFilterCount(f: CatalogFilters) {
   return [f.priceMin != null || f.priceMax != null, f.instant, f.warrantyMin != null, f.ranks.length > 0,
-    f.levelMin != null || f.levelMax != null, f.region != null, f.mythicMin != null, f.xSuitsMin != null,
+    f.levelMin != null || f.levelMax != null, f.collectionMin != null || f.collectionMax != null, f.mythicMin != null,
+    f.xSuitsMin != null, f.maxedMin != null, f.upgradedMin != null, f.vehiclesMin != null, f.rares.length > 0,
     f.guns.length > 0, f.links.length > 0].filter(Boolean).length;
 }
 
@@ -96,9 +103,14 @@ export function toDbFilters(f: CatalogFilters, withAccountFilters: boolean): Rec
     if (f.ranks.length) out.ranks = f.ranks;
     if (f.levelMin != null) out.account_level_min = f.levelMin;
     if (f.levelMax != null) out.account_level_max = f.levelMax;
-    if (f.region) out.region = f.region;
+    if (f.collectionMin != null) out.collection_level_min = f.collectionMin;
+    if (f.collectionMax != null) out.collection_level_max = f.collectionMax;
     if (f.mythicMin != null) out.mythic_items_min = f.mythicMin;
     if (f.xSuitsMin != null) out.x_suits_min = f.xSuitsMin;
+    if (f.maxedMin != null) out.maxed_guns_min = f.maxedMin;
+    if (f.upgradedMin != null) out.upgradable_guns_min = f.upgradedMin;
+    if (f.vehiclesMin != null) out.vehicles_min = f.vehiclesMin;
+    if (f.rares.length) out.rares = f.rares;
     if (f.guns.length) out.guns = f.guns;
     if (f.links.length) out.changeable_links = f.links;
   }

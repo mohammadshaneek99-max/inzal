@@ -7,20 +7,20 @@ import { Card, Label, Num, Pill, Screen, ScreenHeader, usd } from '../src/compon
 import {
   adminSearchListings, adminSetPaymentMethod, adminUpdateListing, decideWithdrawal, fetchAdminQueues, fetchApplications,
   fetchFxRates, fetchPaymentMethods, fetchVerifications, revealNationalId, reviewApplication, reviewTopup, reviewVerification,
-  setFxRate, type AdminListing, type Application, type PaymentMethod, type Verification,
+  setFxRate, fetchRareItems, saveRareItem, type AdminListing, type Application, type PaymentMethod, type RareItem, type Verification,
 } from '../src/data/api';
 import { adminQueues as demoQueues } from '../src/data/mock';
 import { ar } from '../src/i18n/ar';
 import { useAuth } from '../src/lib/auth';
 import { errorText } from '../src/lib/errors';
 import { isLive } from '../src/lib/supabase';
-import { signedUrls } from '../src/lib/upload';
+import { pickMedia, publicUrl, signedUrls, uploadFile } from '../src/lib/upload';
 import { useQuery } from '../src/lib/useQuery';
 import { colors, radius, space } from '../src/theme';
 
 const emptyQueues: typeof demoQueues = { topups: [], withdrawals: [], disputes: [], largeOrders: [] };
 
-type Tab = 'topups' | 'withdrawals' | 'disputes' | 'verify' | 'stores' | 'listings' | 'methods' | 'fx' | 'large';
+type Tab = 'topups' | 'withdrawals' | 'disputes' | 'verify' | 'stores' | 'listings' | 'rares' | 'methods' | 'fx' | 'large';
 
 function Act({ label, tone, onPress }: { label: string; tone: 'ok' | 'no' | 'plain'; onPress?: () => void }) {
   const bg = tone === 'ok' ? colors.success : tone === 'no' ? 'transparent' : colors.primary;
@@ -143,6 +143,46 @@ function ListingsAdmin({ act }: { act: (fn: () => Promise<void>) => Promise<void
   );
 }
 
+/** Names and pictures of rare items (the picture is shown on product pages and filters). */
+function RaresAdmin({ act }: { act: (fn: () => Promise<void>) => Promise<void> }) {
+  const { data: rares } = useQuery(fetchRareItems, [] as RareItem[]);
+  const [names, setNames] = useState<Record<string, string>>({});
+  const [newKey, setNewKey] = useState('');
+  const [newName, setNewName] = useState('');
+  const pickImage = (r: RareItem, i: number) => act(async () => {
+    const [p] = await pickMedia();
+    if (!p) return;
+    const path = await uploadFile('listing-media', 'rares', p);
+    await saveRareItem({ key: r.key, name: names[r.key] ?? r.name, image: publicUrl('listing-media', path), sort: i, active: true });
+  });
+  return (
+    <View style={{ gap: space(3) }}>
+      <Label size={12} color={colors.muted}>التعديلات بتظهر للمستخدمين لما يفتحوا التطبيق من جديد.</Label>
+      {rares.map((r, i) => (
+        <Card key={r.key} style={{ gap: space(2) }}>
+          <View style={styles.top}>
+            {r.image ? <Image source={{ uri: r.image }} style={styles.thumb} contentFit="cover" /> : <View style={[styles.thumb, { backgroundColor: colors.surface }]} />}
+            <View style={{ flex: 1 }}><Field value={names[r.key] ?? r.name} onChangeText={(v) => setNames((n) => ({ ...n, [r.key]: v }))} /></View>
+          </View>
+          <View style={styles.acts}>
+            <Act label="صورة" tone="plain" onPress={() => pickImage(r, i)} />
+            <Act label="احفظ الاسم" tone="ok" onPress={() => act(() => saveRareItem({ key: r.key, name: names[r.key] ?? r.name, image: r.image, sort: i, active: true }))} />
+            <Act label="أخفِ" tone="no" onPress={() => act(() => saveRareItem({ key: r.key, name: r.name, image: r.image, sort: i, active: false }))} />
+          </View>
+        </Card>
+      ))}
+      <Card style={{ gap: space(2) }}>
+        <Label size={14} weight="heavy">نادرة جديدة</Label>
+        <Field placeholder="المفتاح بالإنجليزي (مثل: pharaoh_x)" autoCapitalize="none" value={newKey} onChangeText={setNewKey} />
+        <Field placeholder="الاسم بالعربي" value={newName} onChangeText={setNewName} />
+        <Act label="أضف" tone="ok" onPress={() => /^[a-z0-9_]{2,40}$/.test(newKey) && newName.trim()
+          ? act(async () => { await saveRareItem({ key: newKey, name: newName.trim(), image: null, sort: rares.length, active: true }); setNewKey(''); setNewName(''); })
+          : undefined} />
+      </Card>
+    </View>
+  );
+}
+
 function MethodEditor({ m, onSave }: { m: PaymentMethod; onSave: (m: PaymentMethod) => void }) {
   const [d, setD] = useState({
     topupFee: String(m.topupFeePercent), topupMin: String(m.topupMin), wFee: String(m.withdrawFeePercent),
@@ -228,6 +268,7 @@ function AdminScreen() {
     { key: 'verify', label: 'توثيق', badge: verifs.length },
     { key: 'stores', label: 'طلبات متاجر', badge: apps.length },
     { key: 'listings', label: 'المنتجات' },
+    { key: 'rares', label: 'النوادر' },
     { key: 'methods', label: 'طرق الدفع' },
     { key: 'fx', label: 'الصرف' },
     { key: 'large', label: 'طلبات كبيرة', badge: q.largeOrders.length },
@@ -268,6 +309,7 @@ function AdminScreen() {
           </Row>
         )))}
         {tab === 'listings' && <ListingsAdmin act={act} />}
+        {tab === 'rares' && <RaresAdmin act={act} />}
         {tab === 'methods' && methods.map((m) => <MethodEditor key={m.key} m={m} onSave={(x) => act(() => adminSetPaymentMethod(x))} />)}
         {tab === 'fx' && <FxRates onSave={(c, r) => act(() => setFxRate(c, r))} />}
         {tab === 'large' && q.largeOrders.map((l) => (

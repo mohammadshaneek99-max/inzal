@@ -6,23 +6,37 @@ import { FilterSheet } from '../../src/components/FilterSheet';
 import { Chip, EmptyState } from '../../src/components/kit';
 import { Countdown, ListingCard } from '../../src/components/ListingCard';
 import { Card, Label, Num, Screen, ScreenHeader } from '../../src/components/ui';
-import { fetchActiveSeason, searchCatalog, type CatalogItem } from '../../src/data/api';
+import { fetchActiveSeason, fetchRareItems, searchCatalog, type CatalogItem, type RareItem } from '../../src/data/api';
+import { CollectionBadge, GunsBadge, MythicBadge, RareTag, StatChip } from '../../src/components/Badges';
 import {
-  activeFilterCount, categoryKeyFor, emptyFilters, gunLabel, hasAccountFilters, sorts, type CatalogFilters,
+  activeFilterCount, categoryKeyFor, emptyFilters, hasAccountFilters, sorts, type CatalogFilters,
 } from '../../src/data/filters';
-import { rankNames, type CategoryKey } from '../../src/data/mock';
+import { type CategoryKey } from '../../src/data/mock';
 import { ar } from '../../src/i18n/ar';
 import { textStart } from '../../src/lib/rtl';
 import { useQuery } from '../../src/lib/useQuery';
 import { colors, fonts, radius, space } from '../../src/theme';
 import { useCurrency } from '../../src/lib/currency';
 
-function accountLine(a: NonNullable<CatalogItem['account']>) {
-  const parts = [a.rank ? rankNames[a.rank] : null, `مستوى ${a.level}`];
-  if (a.mythic > 0) parts.push(`${a.mythic} ميثيك`);
-  if (a.xSuits > 0) parts.push(`${a.xSuits} X`);
-  if (a.guns[0]) parts.push(gunLabel(a.guns[0]));
-  return parts.filter(Boolean).join(' • ');
+/** The account facts buyers compare first, as badges: collection, mythic, guns, X-suits, rares. */
+function AccountBadges({ a, rares }: { a: NonNullable<CatalogItem['account']>; rares: RareItem[] }) {
+  const named = a.rares.map((k) => rares.find((r) => r.key === k)).filter(Boolean) as RareItem[];
+  return (
+    <View style={{ gap: 4 }}>
+      <View style={styles.badges}>
+        {a.collection > 0 && <CollectionBadge level={a.collection} compact />}
+        {a.mythic > 0 && <MythicBadge count={a.mythic} compact />}
+        {(a.upgraded > 0 || a.maxed > 0) && <GunsBadge upgraded={a.upgraded} maxed={a.maxed} compact />}
+        {a.xSuits > 0 && <StatChip icon="sparkles" value={a.xSuits} label="X" />}
+      </View>
+      {named.length > 0 && (
+        <View style={styles.badges}>
+          <RareTag item={named[0]} small />
+          {named.length > 1 && <Label size={11} color={colors.gold}>{`+${named.length - 1} نوادر`}</Label>}
+        </View>
+      )}
+    </View>
+  );
 }
 
 /** Popularity: the running battle from the seasons table, with its live countdown. */
@@ -54,6 +68,7 @@ function CategoryBrowse({ k }: { k: CategoryKey }) {
   }, [qInput]);
   const { data: rows, loading } = useQuery<CatalogItem[]>(() => searchCatalog(k, filters), [], [k, filters]);
   const active = activeFilterCount(filters);
+  const { data: rares } = useQuery(fetchRareItems, [] as RareItem[]);
 
   return (
     <Screen>
@@ -84,12 +99,14 @@ function CategoryBrowse({ k }: { k: CategoryKey }) {
         <Chip label="فوري" icon="flash" active={filters.instant} onPress={() => setFilters((f) => ({ ...f, instant: !f.instant }))} />
         <Chip label="ضمان 7+ أيام" icon="shield-checkmark-outline" active={filters.warrantyMin === 7}
           onPress={() => setFilters((f) => ({ ...f, warrantyMin: f.warrantyMin === 7 ? undefined : 7 }))} />
-        {accounts && (['conqueror', 'ace_dominator', 'ace_master'] as const).map((r) => (
-          <Chip key={r} label={rankNames[r]} active={filters.ranks.includes(r)}
-            onPress={() => setFilters((f) => ({ ...f, ranks: f.ranks.includes(r) ? f.ranks.filter((x) => x !== r) : [...f.ranks, r] }))} />
+        {accounts && <Chip label="مجموعات 87+" icon="albums" active={filters.collectionMin === 87}
+          onPress={() => setFilters((f) => ({ ...f, collectionMin: f.collectionMin === 87 ? undefined : 87 }))} />}
+        {accounts && <Chip label="ميثيك 300+" icon="diamond" active={filters.mythicMin === 300}
+          onPress={() => setFilters((f) => ({ ...f, mythicMin: f.mythicMin === 300 ? undefined : 300 }))} />}
+        {accounts && rares.slice(0, 3).map((r) => (
+          <Chip key={r.key} label={r.name} icon="star" active={filters.rares.includes(r.key)}
+            onPress={() => setFilters((f) => ({ ...f, rares: f.rares.includes(r.key) ? f.rares.filter((x) => x !== r.key) : [...f.rares, r.key] }))} />
         ))}
-        {accounts && <Chip label="M416 الثلجي" active={filters.guns.includes('m416_glacier')}
-          onPress={() => setFilters((f) => ({ ...f, guns: f.guns.includes('m416_glacier') ? f.guns.filter((g) => g !== 'm416_glacier') : [...f.guns, 'm416_glacier'] }))} />}
         {active > 0 && <Chip label="مسح الفلاتر" icon="close" onPress={() => setFilters((f) => ({ ...emptyFilters, q: f.q, sort: f.sort }))} />}
       </ScrollView>
 
@@ -107,7 +124,7 @@ function CategoryBrowse({ k }: { k: CategoryKey }) {
       <View style={styles.grid}>
         {rows.map((item) => (
           <View key={item.id} style={styles.cell}>
-            <ListingCard item={item} width="100%" subtitle={item.account ? accountLine(item.account) : undefined} />
+            <ListingCard item={item} width="100%" extra={item.account ? <AccountBadges a={item.account} rares={rares} /> : undefined} />
           </View>
         ))}
       </View>
@@ -148,4 +165,5 @@ const styles = StyleSheet.create({
   count: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -space(1.5) },
   cell: { width: '50%', padding: space(1.5) },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, alignItems: 'center' },
 });

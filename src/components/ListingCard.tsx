@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type DimensionValue } from 'react-native';
 import type { ListingCardData } from '../data/api';
 import { formatCountdown, useCountdown } from '../lib/useCountdown';
@@ -33,7 +34,7 @@ export function DeliveryTag({ instant }: { instant: boolean }) {
  * Product card used for offers and listing grids. The title always gets two full lines, so
  * cards in a row stay the same height and nothing is cut mid-word on one line.
  */
-export function ListingCard({ item, width = 172, subtitle }: { item: ListingCardData; width?: DimensionValue; subtitle?: string }) {
+export function ListingCard({ item, width = 172, subtitle, extra }: { item: ListingCardData; width?: DimensionValue; subtitle?: string; extra?: ReactNode }) {
   return (
     <Pressable accessibilityRole="button" style={{ width }}
       accessibilityLabel={`${item.title}، ${money(item.price)}، ${item.storeName}${item.instant ? '، تسليم فوري' : ''}`}
@@ -47,6 +48,7 @@ export function ListingCard({ item, width = 172, subtitle }: { item: ListingCard
           <View style={styles.body}>
             <Label size={14} weight="heavy" numberOfLines={2} style={styles.title}>{item.title}</Label>
             {subtitle ? <Label size={12} color={colors.muted} numberOfLines={1}>{subtitle}</Label> : null}
+            {extra}
             <View style={styles.row}>
               <Label size={12} color={colors.textSoft} numberOfLines={1} style={{ flexShrink: 1 }}>{item.storeName}</Label>
               {item.storeVerified && <VerifiedBadge size={13} />}

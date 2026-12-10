@@ -64,7 +64,10 @@ export async function categoryId(slug: string): Promise<number | null> {
 // Catalogue search (all eight home categories)
 // ---------------------------------------------------------------------------
 export type CatalogItem = ListingCardData & {
-  account: null | { level: number; rank: Rank | null; xSuits: number; mythic: number; guns: string[] };
+  account: null | {
+    level: number; collection: number; rank: Rank | null; xSuits: number; mythic: number; guns: string[];
+    upgraded: number; maxed: number; vehicles: number; rares: string[];
+  };
 };
 
 export async function searchCatalog(key: CategoryKey, f: CatalogFilters): Promise<CatalogItem[]> {
@@ -74,7 +77,7 @@ export async function searchCatalog(key: CategoryKey, f: CatalogFilters): Promis
       return mock.accountListings.map((a) => ({
         id: a.id, title: a.title, price: a.price, image: a.image, href: `/listing/${a.id}`, storeName: a.store,
         storeVerified: a.verified, rating: 4.8, reviews: 120, instant: false, endsAt: null,
-        account: { level: a.level, rank: a.rank, xSuits: a.xSuits, mythic: 0, guns: [] },
+        account: { level: a.level, collection: a.collection, rank: a.rank, xSuits: a.xSuits, mythic: 0, guns: [], upgraded: a.upgradedGuns, maxed: 0, vehicles: 0, rares: [] },
       }));
     }
     return [];
@@ -90,8 +93,9 @@ export async function searchCatalog(key: CategoryKey, f: CatalogFilters): Promis
     href: `/listing/${r.listing_id}`, storeName: r.store_name, storeVerified: !!r.store_verified,
     rating: Number(r.store_rating ?? 0), reviews: r.store_reviews ?? 0, instant: !!r.instant, endsAt: null,
     account: withAccount ? {
-      level: r.account_level ?? 0, rank: (r.highest_rank ?? null) as Rank | null, xSuits: r.x_suits ?? 0,
-      mythic: r.mythic_items ?? 0, guns: r.upgraded_gun_list ?? [],
+      level: r.account_level ?? 0, collection: r.collection_level ?? 0, rank: (r.highest_rank ?? null) as Rank | null,
+      xSuits: r.x_suits ?? 0, mythic: r.mythic_items ?? 0, guns: r.upgraded_gun_list ?? [], upgraded: r.upgradable_guns ?? 0,
+      maxed: r.maxed_guns ?? 0, vehicles: r.upgraded_vehicles ?? 0, rares: r.rare_items ?? [],
     } : null,
   }));
 }
@@ -161,7 +165,7 @@ export type ListingDetail = {
   storeDisputed: number; storeVerified: boolean; storeResponseMinutes: number | null; storeSince: string | null;
   reviews: ListingReview[];
   specs: null | {
-    region: string | null; level: number; collection: number; rank: Rank | null; xSuits: number; mythic: number;
+    region: string | null; level: number; collection: number; rank: Rank | null; xSuits: number; mythic: number; rares: string[];
     upgradedGuns: number; maxedGuns: number; guns: string[]; vehicles: number; killMessages: number; popularity: number;
     links: { email: string; phone: string; facebook: string; twitter: string }; thirdLinkFree: boolean;
   };
@@ -176,7 +180,7 @@ export async function fetchListing(id: string): Promise<ListingDetail | null> {
       storeId: 'nakhba', storeName: a.store, storeRating: 4.9, storeReviews: 320, storeDeals: 1284, storeDisputed: 3,
       storeVerified: a.verified, storeResponseMinutes: 6, storeSince: '2026-01-01', reviews: [],
       specs: {
-        region: 'global', level: a.level, collection: a.collection, rank: a.rank, xSuits: a.xSuits, mythic: 4,
+        region: 'global', level: a.level, collection: a.collection, rank: a.rank, xSuits: a.xSuits, mythic: 4, rares: [],
         upgradedGuns: a.upgradedGuns, maxedGuns: 2, guns: ['m416_glacier'], vehicles: 0, killMessages: 0, popularity: a.popularity,
         links: { email: 'changeable', phone: 'changeable', facebook: 'none', twitter: 'none' }, thirdLinkFree: true,
       },
@@ -217,7 +221,7 @@ export async function fetchListing(id: string): Promise<ListingDetail | null> {
     reviews: (rv ?? []).map((r: Record<string, any>) => ({ id: r.id, rating: r.rating, comment: r.comment, when: ago(r.created_at) })),
     specs: s ? {
       region: s.region, level: s.account_level ?? 0, collection: s.collection_level ?? 0, rank: s.highest_rank, xSuits: s.x_suits ?? 0,
-      mythic: s.mythic_items ?? 0, upgradedGuns: s.upgradable_guns ?? 0, maxedGuns: s.maxed_guns ?? 0, guns: s.upgraded_gun_list ?? [],
+      mythic: s.mythic_items ?? 0, rares: s.rare_items ?? [], upgradedGuns: s.upgradable_guns ?? 0, maxedGuns: s.maxed_guns ?? 0, guns: s.upgraded_gun_list ?? [],
       vehicles: s.upgraded_vehicles ?? 0, killMessages: s.kill_messages ?? 0, popularity: Number(s.popularity ?? 0),
       links: { email: s.link_email, phone: s.link_phone, facebook: s.link_facebook, twitter: s.link_twitter },
       thirdLinkFree: !!s.third_link_free,
@@ -585,6 +589,7 @@ export async function fetchSellerStats(userId: string | undefined, storeId: stri
 type ListingSpecsInput = {
   rank: Rank; level: number; collection: number; xSuits: number; guns: number; region: 'global' | 'korea';
   mythic: number; gunList: string[]; links: Record<'email' | 'phone' | 'facebook' | 'twitter', 'changeable' | 'delayed' | 'locked' | 'none'>;
+  maxed: number; vehicles: number; rares: string[];
 };
 export type ListingInput = {
   storeId: string; categorySlug: string; title: string; price: number; description?: string;
@@ -597,7 +602,7 @@ export type ListingInput = {
 const specsRow = (s: ListingSpecsInput) => ({
   account_level: s.level, collection_level: s.collection, highest_rank: s.rank,
   x_suits: s.xSuits, upgradable_guns: Math.max(s.guns, s.gunList.length), region: s.region,
-  mythic_items: s.mythic, upgraded_gun_list: s.gunList,
+  mythic_items: s.mythic, upgraded_gun_list: s.gunList, maxed_guns: s.maxed, upgraded_vehicles: s.vehicles, rare_items: s.rares,
   link_email: s.links.email, link_phone: s.links.phone, link_facebook: s.links.facebook, link_twitter: s.links.twitter,
   third_link_free: Object.values(s.links).some((v) => v === 'none'),
 });
@@ -929,3 +934,26 @@ export async function fetchDisputeDetail(number: string): Promise<DisputeDetail 
     disputedAt: o.disputed_at, resolutionNote: o.resolution_note, refunded: Number(o.refunded_amount ?? 0),
   };
 }
+
+// ---------------------------------------------------------------------------
+// Rare items (names and pictures managed by admins)
+// ---------------------------------------------------------------------------
+export type RareItem = { key: string; name: string; image: string | null };
+const demoRares: RareItem[] = [
+  { key: 'mummy_yellow', name: 'المومياء الصفراء', image: null }, { key: 'mummy_white', name: 'المومياء البيضاء', image: null },
+  { key: 'mummy_helmet', name: 'خوذة المومياء', image: null }, { key: 'bape', name: 'بدلة BAPE', image: null },
+  { key: 'godzilla', name: 'بدلة غودزيلا', image: null }, { key: 'pharaoh', name: 'الفرعون', image: null },
+  { key: 'season2_suit', name: 'بدلة سيزون 2', image: null }, { key: 'season3_suit', name: 'بدلة سيزون 3', image: null },
+  { key: 'joker_backpack', name: 'حقيبة الجوكر', image: null },
+];
+let rareCache: RareItem[] | null = null;
+export async function fetchRareItems(): Promise<RareItem[]> {
+  if (!isLive) return demoRares;
+  if (rareCache) return rareCache;
+  const { data, error } = await db().from('rare_items').select('key, name_ar, image_url').eq('is_active', true).order('sort');
+  if (error) throw error;
+  rareCache = (data ?? []).map((r) => ({ key: r.key, name: r.name_ar, image: r.image_url }));
+  return rareCache;
+}
+export const saveRareItem = (r: { key: string; name: string; image: string | null; sort: number; active: boolean }) =>
+  rpc('admin_save_rare_item', { p_key: r.key, p_name: r.name, p_image_url: r.image, p_sort: r.sort, p_active: r.active });

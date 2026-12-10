@@ -3,9 +3,11 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  emptyFilters, filterRanks, gunCatalog, linkLabels, mythicSteps, regions, warrantySteps, xSuitSteps,
+  emptyFilters, filterRanks, gunCatalog, linkLabels, maxedSteps, mythicSteps, upgradedSteps, vehicleSteps, warrantySteps, xSuitSteps,
   type CatalogFilters, type LinkKind,
 } from '../data/filters';
+import { fetchRareItems, type RareItem } from '../data/api';
+import { useQuery } from '../lib/useQuery';
 import { rankNames } from '../data/mock';
 import { colors, radius, space } from '../theme';
 import { Chip, Field } from './kit';
@@ -33,7 +35,7 @@ function Steps({ value, steps, suffix, onChange }: {
   return (
     <View style={styles.wrap}>
       <Chip label="الكل" active={value == null} onPress={() => onChange(undefined)} />
-      {steps.map((n) => <Chip key={n} label={`${n}+ ${suffix}`} active={value === n} onPress={() => onChange(value === n ? undefined : n)} />)}
+      {steps.map((n) => <Chip key={n} label={`${n}+${suffix ? ` ${suffix}` : ''}`} active={value === n} onPress={() => onChange(value === n ? undefined : n)} />)}
     </View>
   );
 }
@@ -49,7 +51,8 @@ export function FilterSheet({ visible, value, accounts, onApply, onClose }: {
   const insets = useSafeAreaInsets();
   const [f, setF] = useState(value);
   // Text fields keep what was typed; numbers are parsed on apply.
-  const [text, setText] = useState({ priceMin: '', priceMax: '', levelMin: '', levelMax: '' });
+  const [text, setText] = useState({ priceMin: '', priceMax: '', levelMin: '', levelMax: '', collectionMin: '', collectionMax: '' });
+  const { data: rares } = useQuery(fetchRareItems, [] as RareItem[]);
 
   useEffect(() => {
     if (!visible) return;
@@ -57,6 +60,7 @@ export function FilterSheet({ visible, value, accounts, onApply, onClose }: {
     setText({
       priceMin: value.priceMin?.toString() ?? '', priceMax: value.priceMax?.toString() ?? '',
       levelMin: value.levelMin?.toString() ?? '', levelMax: value.levelMax?.toString() ?? '',
+      collectionMin: value.collectionMin?.toString() ?? '', collectionMax: value.collectionMax?.toString() ?? '',
     });
   }, [visible, value]);
 
@@ -64,6 +68,7 @@ export function FilterSheet({ visible, value, accounts, onApply, onClose }: {
   const apply = () => onApply({
     ...f, priceMin: toNum(text.priceMin), priceMax: toNum(text.priceMax),
     levelMin: toNum(text.levelMin), levelMax: toNum(text.levelMax),
+    collectionMin: toNum(text.collectionMin), collectionMax: toNum(text.collectionMax),
   });
   const clear = () => onApply({ ...emptyFilters, q: value.q, sort: value.sort });
 
@@ -98,35 +103,40 @@ export function FilterSheet({ visible, value, accounts, onApply, onClose }: {
           </Section>
 
           {accounts && <>
-            <Section title="أعلى رتبة">
-              <View style={styles.wrap}>
-                {filterRanks.map((r) => <Chip key={r} label={rankNames[r]} active={f.ranks.includes(r)} onPress={() => set({ ranks: toggle(f.ranks, r) })} />)}
-              </View>
-            </Section>
-
-            <Section title="مستوى الحساب">
+            <Section title="مستوى المجموعات">
               <View style={styles.two}>
-                <View style={{ flex: 1 }}><Field placeholder="من" keyboardType="number-pad" value={text.levelMin} onChangeText={(v) => setText((t) => ({ ...t, levelMin: v }))} accessibilityLabel="أقل مستوى" /></View>
-                <View style={{ flex: 1 }}><Field placeholder="إلى" keyboardType="number-pad" value={text.levelMax} onChangeText={(v) => setText((t) => ({ ...t, levelMax: v }))} accessibilityLabel="أعلى مستوى" /></View>
+                <View style={{ flex: 1 }}><Field placeholder="من" keyboardType="number-pad" value={text.collectionMin} onChangeText={(v) => setText((t) => ({ ...t, collectionMin: v }))} accessibilityLabel="أقل مستوى مجموعات" /></View>
+                <View style={{ flex: 1 }}><Field placeholder="إلى" keyboardType="number-pad" value={text.collectionMax} onChangeText={(v) => setText((t) => ({ ...t, collectionMax: v }))} accessibilityLabel="أعلى مستوى مجموعات" /></View>
               </View>
             </Section>
 
-            <Section title="السيرفر">
+            <Section title="النوادر (لازم تكون كلها موجودة)">
               <View style={styles.wrap}>
-                <Chip label="الكل" active={!f.region} onPress={() => set({ region: undefined })} />
-                {regions.map((r) => <Chip key={r.key} label={r.label} active={f.region === r.key} onPress={() => set({ region: r.key })} />)}
+                {rares.map((r) => <Chip key={r.key} label={r.name} icon="star" active={f.rares.includes(r.key)} onPress={() => set({ rares: toggle(f.rares, r.key) })} />)}
               </View>
             </Section>
 
             <Section title="عدد الميثيك">
-              <Steps value={f.mythicMin} steps={mythicSteps} suffix="ميثيك" onChange={(v) => set({ mythicMin: v })} />
+              <Steps value={f.mythicMin} steps={mythicSteps} suffix="" onChange={(v) => set({ mythicMin: v })} />
             </Section>
 
             <Section title="بدلات X">
-              <Steps value={f.xSuitsMin} steps={xSuitSteps} suffix="بدلة" onChange={(v) => set({ xSuitsMin: v })} />
+              <Steps value={f.xSuitsMin} steps={xSuitSteps} suffix="" onChange={(v) => set({ xSuitsMin: v })} />
             </Section>
 
-            <Section title="أسلحة مطوّرة (لازم تكون كلها موجودة)">
+            <Section title="أسلحة ماكس">
+              <Steps value={f.maxedMin} steps={maxedSteps} suffix="" onChange={(v) => set({ maxedMin: v })} />
+            </Section>
+
+            <Section title="أسلحة مطوّرة">
+              <Steps value={f.upgradedMin} steps={upgradedSteps} suffix="" onChange={(v) => set({ upgradedMin: v })} />
+            </Section>
+
+            <Section title="سيارات مطوّرة">
+              <Steps value={f.vehiclesMin} steps={vehicleSteps} suffix="" onChange={(v) => set({ vehiclesMin: v })} />
+            </Section>
+
+            <Section title="أسلحة بالاسم (لازم تكون كلها موجودة)">
               <View style={styles.wrap}>
                 {gunCatalog.map((g) => <Chip key={g.key} label={g.label} active={f.guns.includes(g.key)} onPress={() => set({ guns: toggle(f.guns, g.key) })} />)}
               </View>
@@ -137,6 +147,19 @@ export function FilterSheet({ visible, value, accounts, onApply, onClose }: {
                 {(Object.keys(linkLabels) as LinkKind[]).map((k) => (
                   <Chip key={k} label={linkLabels[k]} active={f.links.includes(k)} onPress={() => set({ links: toggle(f.links, k) })} />
                 ))}
+              </View>
+            </Section>
+
+            <Section title="مستوى الحساب">
+              <View style={styles.two}>
+                <View style={{ flex: 1 }}><Field placeholder="من" keyboardType="number-pad" value={text.levelMin} onChangeText={(v) => setText((t) => ({ ...t, levelMin: v }))} accessibilityLabel="أقل مستوى" /></View>
+                <View style={{ flex: 1 }}><Field placeholder="إلى" keyboardType="number-pad" value={text.levelMax} onChangeText={(v) => setText((t) => ({ ...t, levelMax: v }))} accessibilityLabel="أعلى مستوى" /></View>
+              </View>
+            </Section>
+
+            <Section title="أعلى رتبة">
+              <View style={styles.wrap}>
+                {filterRanks.map((r) => <Chip key={r} label={rankNames[r]} active={f.ranks.includes(r)} onPress={() => set({ ranks: toggle(f.ranks, r) })} />)}
               </View>
             </Section>
           </>}

@@ -7,8 +7,9 @@ import { EmptyState, Field } from '../../src/components/kit';
 import { DeliveryTag } from '../../src/components/ListingCard';
 import { VideoEmbed } from '../../src/components/VideoEmbed';
 import { Button, Card, Label, Num, Pill, Screen, ScreenHeader, usd, VerifiedBadge, money, type IconName } from '../../src/components/ui';
-import { emptyWallet, fetchListing, fetchWallet, placeOrder, type ListingDetail } from '../../src/data/api';
-import { gunLabel, linkLabels, regions, type LinkKind } from '../../src/data/filters';
+import { emptyWallet, fetchListing, fetchRareItems, fetchWallet, placeOrder, type ListingDetail, type RareItem } from '../../src/data/api';
+import { gunLabel, linkLabels, type LinkKind } from '../../src/data/filters';
+import { CollectionBadge, GunsBadge, MythicBadge, RareTag } from '../../src/components/Badges';
 import { rankNames } from '../../src/data/mock';
 import { ar } from '../../src/i18n/ar';
 import { useAuth } from '../../src/lib/auth';
@@ -88,6 +89,7 @@ function ListingScreen() {
   const [error, setError] = useState<string | null>(null);
   const [shortBy, setShortBy] = useState<number | null>(null);
   const [buyKey, renewBuyKey] = useIdempotencyKey();
+  const { data: rares } = useQuery(fetchRareItems, [] as RareItem[]);
 
   // Coming back from the top-up screen: refresh the balance so the buyer can carry on.
   useFocusEffect(useCallback(() => { if (uid) { reloadWallet(); setShortBy(null); } }, [uid, reloadWallet]));
@@ -124,6 +126,7 @@ function ListingScreen() {
     );
   }
   const s = l.specs;
+  const rareItems = (s?.rares ?? []).map((k) => rares.find((r) => r.key === k)).filter(Boolean) as RareItem[];
   const successRate = l.storeDeals + l.storeDisputed > 0 ? Math.round((l.storeDeals / (l.storeDeals + l.storeDisputed)) * 100) : null;
 
   return (
@@ -178,18 +181,27 @@ function ListingScreen() {
 
       {s && <>
         <Label size={17} weight="heavy" style={styles.h}>المواصفات</Label>
-        <View style={styles.specs}>
-          {s.rank && <Spec icon="trophy" label="أعلى رتبة" value={rankNames[s.rank] ?? s.rank} />}
-          <Spec icon="bar-chart" label={ar.listing.level} value={String(s.level)} />
-          <Spec icon="albums" label="مستوى الكولكشن" value={String(s.collection)} />
-          {s.region && <Spec icon="globe-outline" label="السيرفر" value={regions.find((r) => r.key === s.region)?.label ?? s.region} />}
+        <View style={styles.tags}>
+          <CollectionBadge level={s.collection} />
+          {s.mythic > 0 && <MythicBadge count={s.mythic} />}
+          {(s.upgradedGuns > 0 || s.maxedGuns > 0) && <GunsBadge upgraded={s.upgradedGuns} maxed={s.maxedGuns} />}
+        </View>
+        {rareItems.length > 0 && (
+          <Card style={{ gap: space(2), marginTop: space(3), borderColor: colors.gold + '55' }}>
+            <Label size={14} weight="heavy">النوادر</Label>
+            <View style={styles.tags}>{rareItems.map((r) => <RareTag key={r.key} item={r} />)}</View>
+          </Card>
+        )}
+        <View style={[styles.specs, { marginTop: space(3) }]}>
           <Spec icon="diamond" label="ميثيك" value={String(s.mythic)} />
           <Spec icon="sparkles" label="بدلات X" value={String(s.xSuits)} />
+          <Spec icon="star" label="أسلحة ماكس" value={String(s.maxedGuns)} />
           <Spec icon="flash" label="أسلحة مطوّرة" value={String(s.upgradedGuns)} />
-          {s.maxedGuns > 0 && <Spec icon="star" label="أسلحة ماكس" value={String(s.maxedGuns)} />}
-          {s.vehicles > 0 && <Spec icon="car-sport" label="سيارات مطوّرة" value={String(s.vehicles)} />}
-          {s.killMessages > 0 && <Spec icon="chatbox-ellipses" label="رسائل قتل" value={String(s.killMessages)} />}
+          <Spec icon="car-sport" label="سيارات مطوّرة" value={String(s.vehicles)} />
+          <Spec icon="bar-chart" label="مستوى الحساب" value={String(s.level)} />
           {s.popularity > 0 && <Spec icon="flame" label="الشعبية" value={short(s.popularity)} />}
+          {s.killMessages > 0 && <Spec icon="chatbox-ellipses" label="رسائل قتل" value={String(s.killMessages)} />}
+          {s.rank && <Spec icon="trophy" label="أعلى رتبة" value={rankNames[s.rank] ?? s.rank} />}
         </View>
 
         {s.guns.length > 0 && (
