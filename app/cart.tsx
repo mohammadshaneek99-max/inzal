@@ -5,6 +5,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { EmptyState, Field } from '../src/components/kit';
 import { Button, Card, Label, Num, Screen, ScreenHeader, money, usd } from '../src/components/ui';
+import { askPushOnce } from '../src/lib/push';
 import { checkoutCart, emptyWallet, fetchCartListings, fetchWallet, mediaUrl, type CartListingState } from '../src/data/api';
 import { useAuth } from '../src/lib/auth';
 import { needsPlayerId, useCart, type CartLine } from '../src/lib/cart';
@@ -67,6 +68,7 @@ export default function CartScreen() {
         popularityOpen: p.line.categorySlug === 'popularity',
       })), key);
       renewKey();
+      askPushOnce();
       cart.removeMany(payable.map((p) => p.line.listingId));
       router.replace(orders.length === 1 ? `/order/${orders[0].number}` : '/(tabs)/orders');
     } catch (e) {

@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { fetchNotifications, markNotificationsRead, subscribeNotifications, type AppNotification } from '../data/api';
 import { useAuth } from './auth';
+import { clearBadge, listenForPushTaps, syncPushToken } from './push';
 
 type State = {
   items: AppNotification[]; unread: number; hasMore: boolean;
@@ -32,12 +33,16 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     setItems([]);
     if (!uid) return;
     reload();
+    syncPushToken();
     return subscribeNotifications(uid, reload);
   }, [uid, reload]);
+
+  useEffect(() => listenForPushTaps(), []);
 
   const markRead = useCallback(async () => {
     setItems((list) => list.map((n) => ({ ...n, read: true })));
     try { await markNotificationsRead(); } catch { /* best effort */ }
+    clearBadge();
   }, []);
 
   return <Ctx.Provider value={{ items, unread: items.filter((n) => !n.read).length, hasMore, reload, loadMore, markRead }}>{children}</Ctx.Provider>;

@@ -60,6 +60,13 @@
         {
           "faceIDPermission": "إنزال بيستخدم Face ID عشان يقفل التطبيق ويحمي محفظتك."
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "mode": "production",
+          "enableRemoteNotifications": true
+        }
       ]
     ],
     "scheme": "inzal",

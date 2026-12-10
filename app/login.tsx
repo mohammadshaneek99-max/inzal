@@ -9,6 +9,7 @@ import { Button, Label, Screen } from '../src/components/ui';
 import { ar } from '../src/i18n/ar';
 import { errorText } from '../src/lib/errors';
 import { isLeakedPassword, LEAKED_PASSWORD_TEXT, passwordTooWeak, WEAK_PASSWORD_TEXT } from '../src/lib/passwordCheck';
+import { askPushOnce } from '../src/lib/push';
 import { appleAvailable, googleAvailable, signInWithApple, signInWithGoogle } from '../src/lib/socialAuth';
 import { supabase } from '../src/lib/supabase';
 import { colors, fonts, radius, space } from '../src/theme';
@@ -31,7 +32,7 @@ export default function LoginScreen() {
     setBusy(true); setMessage(null);
     try {
       const result = provider === 'apple' ? await signInWithApple() : await signInWithGoogle();
-      if (result === 'ok') router.replace('/');
+      if (result === 'ok') { askPushOnce(); router.replace('/'); }
     } catch (e) {
       setMessage({ ok: false, text: errorText(e) });
     } finally { setBusy(false); }
@@ -43,6 +44,7 @@ export default function LoginScreen() {
     try {
       const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'signup' });
       if (error) throw error;
+      askPushOnce();
       router.replace('/');
     } catch (e) {
       const msg = (e as { message?: string })?.message ?? '';
@@ -75,6 +77,7 @@ export default function LoginScreen() {
         const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (error) throw error;
       }
+      askPushOnce();
       router.replace('/');
     } catch (e) {
       setMessage({ ok: false, text: errorText(e) });

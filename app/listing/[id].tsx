@@ -8,6 +8,7 @@ import { DeliveryTag, IdVerifiedTag } from '../../src/components/ListingCard';
 import { countryName } from '../../src/data/countries';
 import { VideoEmbed } from '../../src/components/VideoEmbed';
 import { Button, Card, Label, Num, Pill, Screen, ScreenHeader, usd, VerifiedBadge, money, type IconName } from '../../src/components/ui';
+import { askPushOnce } from '../../src/lib/push';
 import { emptyWallet, fetchListing, fetchRareItems, fetchWallet, placeOrder, type ListingDetail, type RareItem } from '../../src/data/api';
 import { gunLabel, linkLabels, type LinkKind } from '../../src/data/filters';
 import { CollectionBadge, GunsBadge, MythicBadge, RareTag } from '../../src/components/Badges';
@@ -140,6 +141,7 @@ function ListingScreen() {
     try {
       const res = await placeOrder(l.id, { playerUid: playerUid.trim() || undefined, popularityOpen: l.categorySlug === 'popularity', key: buyKey });
       renewBuyKey();
+      askPushOnce();
       router.replace(`/order/${res.order_number}`);
     } catch (e) {
       const hint = (e as { hint?: string })?.hint;
