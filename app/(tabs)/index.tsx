@@ -3,7 +3,11 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Card, IconButton, Label, Num, Pill, Rating, Screen, SectionTitle, VerifiedBadge, money } from '../../src/components/ui';
-import { categoryIcons, categoryOrder, featuredStores, offers, wallet, type CategoryKey } from '../../src/data/mock';
+import { fetchTopStores, fetchWallet } from '../../src/data/api';
+import { categoryIcons, categoryOrder, offers, wallet as demoWallet, type CategoryKey } from '../../src/data/mock';
+import { useAuth } from '../../src/lib/auth';
+import { isLive } from '../../src/lib/supabase';
+import { useQuery } from '../../src/lib/useQuery';
 import { ar } from '../../src/i18n/ar';
 import { colors, fonts, radius, space } from '../../src/theme';
 
@@ -22,7 +26,11 @@ function CategoryTile({ k }: { k: CategoryKey }) {
 }
 
 export default function Home() {
-  const store = featuredStores[0];
+  const { session } = useAuth();
+  const { data: wallet } = useQuery(() => fetchWallet(session?.user.id), { ...demoWallet, pending: 0, withdrawing: 0 }, [session?.user.id]);
+  const { data: stores } = useQuery(fetchTopStores, []);
+  const store = stores[0];
+  const showBalance = !isLive || !!session;
   return (
     <Screen>
       <View style={styles.top}>
@@ -38,32 +46,39 @@ export default function Home() {
           style={styles.searchInput} accessibilityLabel={ar.searchPlaceholder} />
       </View>
 
-      <Pressable accessibilityRole="button" accessibilityLabel={`${ar.home.myBalance} ${money(wallet.available)}`}
+      {showBalance ? <Pressable accessibilityRole="button" accessibilityLabel={`${ar.home.myBalance} ${money(wallet.available)}`}
         onPress={() => router.push('/wallet')} style={styles.balance}>
         <Image source={require('../../assets/x/wallet.png')} style={{ width: 30, height: 30 }} contentFit="contain" />
         <Num size={18} color={colors.gold}>{money(wallet.available)}</Num>
         <Ionicons name="chevron-back" size={18} color={colors.muted} />
-      </Pressable>
+      </Pressable> : (
+        <Pressable accessibilityRole="button" onPress={() => router.push('/login')} style={styles.balance}>
+          <Ionicons name="log-in-outline" size={22} color={colors.gold} />
+          <Label size={15} weight="bold">سجّل دخولك واشحن محفظتك</Label>
+        </Pressable>
+      )}
 
       <View style={styles.grid}>
         {categoryOrder.map((k) => <CategoryTile key={k} k={k} />)}
       </View>
 
+      {store && <>
       <SectionTitle title={ar.home.onlineStores} leading={<View style={styles.liveDot} />} />
-      <Pressable accessibilityRole="button" accessibilityLabel={store.name} onPress={() => router.push('/listing/acc-7741')}>
+      <Pressable accessibilityRole="button" accessibilityLabel={store.name} onPress={() => router.push(`/store/${store.id}`)}>
         <Card style={styles.store}>
           <Image source={store.image} style={styles.storeImage} contentFit="contain" />
           <View style={{ flex: 1, gap: 4 }}>
             <View style={styles.row}>
               <Label size={16} weight="heavy">{store.name}</Label>
-              <VerifiedBadge />
+              {store.verified && <VerifiedBadge />}
             </View>
-            <Rating value={store.rating} count={store.reviews} />
+            {store.rating > 0 ? <Rating value={store.rating} count={store.reviews} /> : <Label size={12} color={colors.muted}>متجر جديد</Label>}
           </View>
           <Pill tone="success">{ar.home.online}</Pill>
           <Ionicons name="chevron-back" size={20} color={colors.muted} />
         </Card>
       </Pressable>
+      </>}
 
       <SectionTitle title={ar.home.offers} leading={<Ionicons name="time-outline" size={18} color={colors.text} />} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -space(4) }}

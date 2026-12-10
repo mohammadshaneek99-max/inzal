@@ -1,0 +1,73 @@
+import { Ionicons } from '@expo/vector-icons';
+import { useState } from 'react';
+import { View } from 'react-native';
+import { Chip, Field } from '../src/components/kit';
+import { Button, Card, Label, Screen, ScreenHeader } from '../src/components/ui';
+import { errorText } from '../src/lib/errors';
+import { isLive, supabase } from '../src/lib/supabase';
+import { colors, space } from '../src/theme';
+
+const kinds = [
+  { key: 'account', label: 'حسابات' }, { key: 'uc', label: 'شدات' }, { key: 'popularity', label: 'شعبية' },
+  { key: 'metro_gear', label: 'مترو رويال' }, { key: 'x_suit', label: 'بدلات X' }, { key: 'coop_card', label: 'سيارات' },
+  { key: 'service', label: 'خدمات ورفع كونكر' }, { key: 'clan', label: 'كلانات' },
+];
+
+export default function ApplyScreen() {
+  const [name, setName] = useState('');
+  const [slug, setSlug] = useState('');
+  const [links, setLinks] = useState('');
+  const [picked, setPicked] = useState<string[]>([]);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const toggle = (k: string) => setPicked((p) => (p.includes(k) ? p.filter((x) => x !== k) : [...p, k]));
+
+  const submit = async () => {
+    if (!isLive || !supabase) { setDone(true); return; }
+    setBusy(true); setError(null);
+    try {
+      const contact = links.split(/\s+/).filter(Boolean).slice(0, 6);
+      const { error: e } = await supabase.rpc('submit_store_application', {
+        p_store_name: name.trim(), p_slug: slug.trim().toLowerCase(), p_contact_links: contact,
+        p_sales_proof_paths: [], p_categories: picked, p_note: note.trim() || null,
+      });
+      if (e) throw e;
+      setDone(true);
+    } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
+  };
+
+  if (done) {
+    return (
+      <Screen>
+        <ScreenHeader title="افتح متجرك" />
+        <Card style={{ alignItems: 'center', gap: space(3), marginTop: space(6) }}>
+          <Ionicons name="checkmark-circle" size={52} color={colors.success} />
+          <Label size={18} weight="heavy" align="center">وصل طلبك</Label>
+          <Label size={14} color={colors.textSoft} align="center">الإدارة بتراجع الطلب وبنبلغك أول ما يتفعّل متجرك.</Label>
+        </Card>
+      </Screen>
+    );
+  }
+
+  return (
+    <Screen>
+      <ScreenHeader title="افتح متجرك" />
+      <Label size={14} color={colors.textSoft}>فتح المتجر مجاني. بتدفع عمولة بس على كل بيعة.</Label>
+      <View style={{ gap: space(4), marginTop: space(4) }}>
+        <Field label="اسم المتجر" icon="storefront-outline" value={name} onChangeText={setName} />
+        <Field label="رابط المتجر (أحرف إنجليزية)" icon="link-outline" autoCapitalize="none" value={slug} onChangeText={setSlug} placeholder="nakhba" />
+        <Field label="روابط صفحاتك أو قناتك (اختياري)" icon="globe-outline" autoCapitalize="none" value={links} onChangeText={setLinks} />
+        <Label size={14} weight="bold" color={colors.textSoft}>شو بتبيع؟</Label>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
+          {kinds.map((k) => <Chip key={k.key} label={k.label} active={picked.includes(k.key)} onPress={() => toggle(k.key)} />)}
+        </View>
+        <Field label="ملاحظات (اختياري)" multiline value={note} onChangeText={setNote} />
+      </View>
+      {error && <Label size={14} color={colors.danger} align="center" style={{ marginTop: space(3) }}>{error}</Label>}
+      <Button label={busy ? '...' : 'أرسل الطلب'} icon="send" variant="gold" style={{ marginTop: space(5) }} onPress={busy ? undefined : submit} />
+    </Screen>
+  );
+}

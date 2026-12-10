@@ -2,14 +2,22 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Card, Label, Num, Screen, ScreenHeader } from '../../src/components/ui';
-import { conversations } from '../../src/data/mock';
+import { EmptyState, SignInPrompt, useNeedsSignIn } from '../../src/components/kit';
+import { fetchConversations } from '../../src/data/api';
+import { useAuth } from '../../src/lib/auth';
+import { useQuery } from '../../src/lib/useQuery';
 import { ar } from '../../src/i18n/ar';
 import { colors, radius, space } from '../../src/theme';
 
 export default function ChatsScreen() {
+  const { session } = useAuth();
+  const needsSignIn = useNeedsSignIn();
+  const { data: conversations } = useQuery(() => fetchConversations(session?.user.id), [], [session?.user.id]);
   return (
     <Screen>
       <ScreenHeader title={ar.chats.title} back={false} />
+      {needsSignIn && <SignInPrompt text="سجّل دخولك عشان تشوف محادثاتك" />}
+      {!needsSignIn && conversations.length === 0 && <EmptyState text="ما في محادثات لسا" icon="chatbubbles-outline" />}
       <View style={{ gap: space(2) }}>
         {conversations.map((c) => (
           <Pressable key={c.id} accessibilityRole="button" accessibilityLabel={`${c.name}: ${c.last}`} onPress={() => router.push(`/chat/${c.id}`)}>

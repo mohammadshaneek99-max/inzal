@@ -4,34 +4,58 @@ import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Button, Card, Label, Num, Pill, Screen, ScreenHeader, money } from '../../src/components/ui';
-import { order } from '../../src/data/mock';
+import { StatusPill } from '../../src/components/kit';
+import { Button, Card, Label, Num, Screen, ScreenHeader, money } from '../../src/components/ui';
+import { acceptOrder, cancelOrder, confirmOrder, declineOrder, fetchOrder, markDelivered, type OrderDetail } from '../../src/data/api';
 import { ar } from '../../src/i18n/ar';
+import { useAuth } from '../../src/lib/auth';
+import { errorText } from '../../src/lib/errors';
+import { isLive } from '../../src/lib/supabase';
+import { useQuery } from '../../src/lib/useQuery';
 import { colors, radius, space } from '../../src/theme';
 
 const clock = (s: number) =>
   [Math.floor(s / 3600), Math.floor((s % 3600) / 60), s % 60].map((n) => String(n).padStart(2, '0')).join(':');
 
-function useCountdown(start: number) {
-  const [left, setLeft] = useState(start);
+function useCountdown(deadline: string | null) {
+  const calc = () => (deadline ? Math.max(0, Math.floor((new Date(deadline).getTime() - Date.now()) / 1000)) : 0);
+  const [left, setLeft] = useState(calc);
   useEffect(() => {
-    const t = setInterval(() => setLeft((v) => Math.max(0, v - 1)), 1000);
+    setLeft(calc());
+    const t = setInterval(() => setLeft(calc()), 1000);
     return () => clearInterval(t);
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deadline]);
   return left;
 }
 
 export default function OrderScreen() {
   const { number } = useLocalSearchParams<{ number: string }>();
-  const orderNumber = number ?? order.number;
-  const left = useCountdown(order.autoConfirmSeconds);
+  const { session } = useAuth();
+  const { data: o, reload } = useQuery<OrderDetail | null>(() => fetchOrder(number, session?.user.id), null, [number, session?.user.id]);
+  const left = useCountdown(o?.deadline ?? null);
   const [copied, setCopied] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const act = async (fn: () => Promise<void>) => {
+    if (!isLive) return;
+    setBusy(true); setError(null);
+    try { await fn(); await reload(); } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
+  };
 
   const copy = async () => {
-    await Clipboard.setStringAsync(orderNumber);
+    await Clipboard.setStringAsync(number);
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
   };
+
+  if (!o) {
+    return <Screen><ScreenHeader title={ar.order.title} /><Label color={colors.muted} align="center">...</Label></Screen>;
+  }
+
+  const timerLabel = o.status === 'paid' ? 'لازم البائع يقبل خلال' : ar.order.autoConfirm;
+  const showTimer = (o.status === 'paid' || o.status === 'delivered') && !!o.deadline;
 
   return (
     <Screen>
@@ -40,27 +64,25 @@ export default function OrderScreen() {
       <Card style={styles.numberCard}>
         <View style={{ flex: 1 }}>
           <Label size={13} color={colors.muted}>{ar.order.number}</Label>
-          <Num size={26}>{orderNumber}</Num>
+          <Num size={26}>{o.number}</Num>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel={ar.order.copy} onPress={copy} style={styles.copyBtn}>
           <Ionicons name={copied ? 'checkmark' : 'copy-outline'} size={20} color="#C4B5FD" />
         </Pressable>
       </Card>
 
-      <View style={{ alignItems: 'center', marginVertical: space(4) }}>
-        <Pill tone="success" icon="checkmark" center>{ar.order.statusDelivered}</Pill>
-      </View>
+      <View style={{ alignItems: 'center', marginVertical: space(4) }}><StatusPill status={o.status} /></View>
 
       <View style={styles.timeline}>
-        {order.timeline.map((step, i) => {
-          const last = i === order.timeline.length - 1;
+        {o.timeline.map((step, i) => {
+          const last = i === o.timeline.length - 1;
           return (
             <View key={step.key} style={styles.step}>
               <View style={styles.rail}>
                 <View style={[styles.node, step.done ? styles.nodeDone : styles.nodeTodo]}>
                   {step.done && <Ionicons name="checkmark" size={15} color={colors.text} />}
                 </View>
-                {!last && <View style={[styles.line, order.timeline[i + 1].done ? styles.lineDone : null]} />}
+                {!last && <View style={[styles.line, o.timeline[i + 1].done ? styles.lineDone : null]} />}
               </View>
               <View style={{ flex: 1, paddingBottom: last ? 0 : space(4) }}>
                 <Label size={16} weight="heavy" color={step.done ? colors.text : colors.muted}>{ar.order.steps[step.key]}</Label>
@@ -71,29 +93,55 @@ export default function OrderScreen() {
         })}
       </View>
 
-      <Card style={styles.timer}>
-        <View style={styles.timerLabel}>
-          <Ionicons name="time-outline" size={15} color={colors.muted} />
-          <Label size={13} color={colors.muted}>{ar.order.autoConfirm}</Label>
-        </View>
-        <Num size={26} style={{ fontVariant: ['tabular-nums'] }}>{clock(left)}</Num>
-      </Card>
+      {showTimer && (
+        <Card style={styles.timer}>
+          <View style={styles.timerLabel}>
+            <Ionicons name="time-outline" size={15} color={colors.muted} />
+            <Label size={13} color={colors.muted}>{timerLabel}</Label>
+          </View>
+          <Num size={26} style={{ fontVariant: ['tabular-nums'] }}>{clock(left)}</Num>
+        </Card>
+      )}
 
       <Card style={styles.item}>
         <View style={{ flex: 1, gap: 2 }}>
-          <Label size={16} weight="heavy">{order.title}</Label>
-          <Label size={13} color={colors.muted}>{order.subtitle}</Label>
-          <Num size={20} color={colors.gold} style={{ marginTop: space(2) }}>{money(order.total)}</Num>
+          <Label size={16} weight="heavy">{o.title}</Label>
+          <Label size={13} color={colors.muted}>{o.subtitle}</Label>
+          <Num size={20} color={colors.gold} style={{ marginTop: space(2) }}>{money(o.total)}</Num>
         </View>
-        <Image source={require('../../assets/x/chest-sm.png')} style={styles.itemImage} contentFit="cover" />
+        <Image source={o.image} style={styles.itemImage} contentFit="cover" />
       </Card>
 
+      {error && <Label size={14} color={colors.danger} align="center" style={{ marginTop: space(3) }}>{error}</Label>}
+
       <View style={{ gap: space(3), marginTop: space(4) }}>
-        <Button label={ar.order.contact} icon="chatbubble-ellipses" variant="outline" onPress={() => router.push('/chat/c1')} />
-        <Button label={ar.order.confirm} icon="checkmark" />
-        <Pressable accessibilityRole="button" onPress={() => router.push(`/dispute/${orderNumber}`)} style={{ paddingVertical: space(2) }}>
-          <Label size={14} weight="bold" color={colors.danger} align="center">عندي مشكلة بالطلب</Label>
-        </Pressable>
+        {o.conversationId && (
+          <Button label={o.isBuyer ? ar.order.contact : 'تواصل مع المشتري'} icon="chatbubble-ellipses" variant="outline"
+            onPress={() => router.push(`/chat/${o.conversationId}`)} />
+        )}
+
+        {o.isBuyer && o.status === 'delivered' && (
+          <Button label={ar.order.confirm} icon="checkmark" onPress={busy ? undefined : () => act(() => confirmOrder(o.id))} />
+        )}
+        {o.isBuyer && o.status === 'paid' && (
+          <Button label="ألغِ الطلب واسترجع فلوسك" icon="close" variant="outline" onPress={busy ? undefined : () => act(() => cancelOrder(o.id))} />
+        )}
+
+        {!o.isBuyer && o.status === 'paid' && (
+          <View style={{ flexDirection: 'row', gap: space(3) }}>
+            <Button label={ar.seller.accept} icon="checkmark" style={{ flex: 1 }} onPress={busy ? undefined : () => act(() => acceptOrder(o.id))} />
+            <Button label={ar.seller.decline} variant="outline" style={{ flex: 1 }} onPress={busy ? undefined : () => act(() => declineOrder(o.id))} />
+          </View>
+        )}
+        {!o.isBuyer && o.status === 'accepted' && (
+          <Button label="سلّمت الطلب" icon="send" variant="gold" onPress={busy ? undefined : () => act(() => markDelivered(o.id, ['chat']))} />
+        )}
+
+        {o.isBuyer && ['accepted', 'delivered', 'completed'].includes(o.status) && (
+          <Pressable accessibilityRole="button" onPress={() => router.push(`/dispute/${o.number}`)} style={{ paddingVertical: space(2) }}>
+            <Label size={14} weight="bold" color={colors.danger} align="center">عندي مشكلة بالطلب</Label>
+          </Pressable>
+        )}
       </View>
     </Screen>
   );

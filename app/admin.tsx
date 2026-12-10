@@ -1,18 +1,23 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Segmented } from '../src/components/kit';
+import { Field, Segmented } from '../src/components/kit';
 import { Card, Label, Num, Screen, ScreenHeader, money } from '../src/components/ui';
-import { adminQueues } from '../src/data/mock';
+import { router } from 'expo-router';
+import { decideWithdrawal, fetchAdminQueues, fetchApplications, resolveDispute, reviewApplication, reviewTopup, type Application } from '../src/data/api';
+import { adminQueues as demoQueues } from '../src/data/mock';
+import { errorText } from '../src/lib/errors';
+import { isLive } from '../src/lib/supabase';
+import { useQuery } from '../src/lib/useQuery';
 import { ar } from '../src/i18n/ar';
 import { colors, radius, space } from '../src/theme';
 
-type Tab = 'topups' | 'withdrawals' | 'disputes' | 'large';
+type Tab = 'topups' | 'withdrawals' | 'disputes' | 'stores' | 'large';
 
-function Act({ label, tone }: { label: string; tone: 'ok' | 'no' | 'plain' }) {
+function Act({ label, tone, onPress }: { label: string; tone: 'ok' | 'no' | 'plain'; onPress?: () => void }) {
   const bg = tone === 'ok' ? colors.success : tone === 'no' ? 'transparent' : colors.primary;
   return (
-    <Pressable accessibilityRole="button" style={[styles.act, { backgroundColor: bg }, tone === 'no' && { borderWidth: 1, borderColor: colors.danger }]}>
+    <Pressable accessibilityRole="button" onPress={onPress} style={[styles.act, { backgroundColor: bg }, tone === 'no' && { borderWidth: 1, borderColor: colors.danger }]}>
       <Label size={13} weight="bold" color={tone === 'no' ? colors.danger : colors.text}>{label}</Label>
     </Pressable>
   );
@@ -33,9 +38,34 @@ function Row({ title, sub, amount, children }: { title: string; sub: string; amo
   );
 }
 
+function WithdrawalRow({ w, onPay, onReject }: {
+  w: { id: string; user: string; address: string; when: string; amount: number }; onPay: (ref: string) => void; onReject: () => void;
+}) {
+  const [ref, setRef] = useState('');
+  return (
+    <Row title={w.user} sub={`USDT TRC20 • ${w.address} • ${w.when}`} amount={w.amount}>
+      <View style={{ flex: 1, gap: space(2) }}>
+        <Field placeholder="رقم عملية التحويل (TX)" value={ref} onChangeText={setRef} autoCapitalize="none" />
+        <View style={styles.acts}>
+          <Act label={ar.admin.pay} tone="ok" onPress={() => onPay(ref.trim())} />
+          <Act label={ar.admin.reject} tone="no" onPress={onReject} />
+        </View>
+      </View>
+    </Row>
+  );
+}
+
 export default function AdminScreen() {
   const [tab, setTab] = useState<Tab>('topups');
-  const q = adminQueues;
+  const { data: q, reload: reloadQueues } = useQuery(fetchAdminQueues, demoQueues);
+  const { data: apps, reload: reloadApps } = useQuery(fetchApplications, [] as Application[]);
+  const reload = async () => { await Promise.all([reloadQueues(), reloadApps()]); };
+  const [error, setError] = useState<string | null>(null);
+  const act = async (fn: () => Promise<void>) => {
+    if (!isLive) return;
+    setError(null);
+    try { await fn(); await reload(); } catch (e) { setError(errorText(e)); }
+  };
   return (
     <Screen>
       <ScreenHeader title={ar.admin.title} />
@@ -50,26 +80,39 @@ export default function AdminScreen() {
         { key: 'topups', label: 'شحن', badge: q.topups.length },
         { key: 'withdrawals', label: 'سحب', badge: q.withdrawals.length },
         { key: 'disputes', label: 'نزاعات', badge: q.disputes.length },
+        { key: 'stores', label: 'متاجر', badge: apps.length },
       ]} />
+      {error && <Label size={14} color={colors.danger} align="center" style={{ marginTop: space(3) }}>{error}</Label>}
       <View style={{ gap: space(3), marginTop: space(4) }}>
         {tab === 'topups' && q.topups.map((t) => (
           <Row key={t.id} title={t.user} sub={`${t.method} • ${ar.admin.ref}: ${t.ref} • ${t.when}`} amount={t.amount}>
-            <Act label={ar.admin.approve} tone="ok" /><Act label={ar.admin.reject} tone="no" />
+            <Act label={ar.admin.approve} tone="ok" onPress={() => act(() => reviewTopup(t.id, true))} />
+            <Act label={ar.admin.reject} tone="no" onPress={() => act(() => reviewTopup(t.id, false))} />
           </Row>
         ))}
         {tab === 'withdrawals' && q.withdrawals.map((w) => (
-          <Row key={w.id} title={w.user} sub={`USDT TRC20 • ${w.address} • ${w.when}`} amount={w.amount}>
-            <Act label={ar.admin.pay} tone="ok" /><Act label={ar.admin.reject} tone="no" />
-          </Row>
+          <WithdrawalRow key={w.id} w={w} onPay={(ref) => act(() => decideWithdrawal(w.id, true, ref))}
+            onReject={() => act(() => decideWithdrawal(w.id, false))} />
         ))}
         {tab === 'disputes' && q.disputes.map((d) => (
           <Row key={d.id} title={d.order} sub={`${d.reason} • ${d.when}`} amount={d.amount}>
-            <Act label={ar.admin.review} tone="plain" />
+            <Act label="رجّع المبلغ للمشتري" tone="ok" onPress={() => act(() => resolveDispute(d.id, d.amount, 'قرار الإدارة: استرجاع كامل'))} />
+            <Act label="الحق مع البائع" tone="no" onPress={() => act(() => resolveDispute(d.id, 0, 'قرار الإدارة: الحق مع البائع'))} />
           </Row>
+        ))}
+        {tab === 'stores' && apps.map((a) => (
+          <Card key={a.id} style={{ gap: space(3) }}>
+            <Label size={15} weight="heavy">{a.name}</Label>
+            <Label size={12} color={colors.muted}>{`inzal/${a.slug} • ${a.when}`}</Label>
+            <View style={styles.acts}>
+              <Act label={ar.admin.approve} tone="ok" onPress={() => act(() => reviewApplication(a.id, true))} />
+              <Act label={ar.admin.reject} tone="no" onPress={() => act(() => reviewApplication(a.id, false))} />
+            </View>
+          </Card>
         ))}
         {tab === 'large' && q.largeOrders.map((l) => (
           <Row key={l.id} title={l.order} sub={`${l.title} • ${l.when}`} amount={l.amount}>
-            <Act label={ar.admin.review} tone="plain" />
+            <Act label={ar.admin.review} tone="plain" onPress={() => router.push(`/order/${l.order}`)} />
           </Row>
         ))}
       </View>

@@ -1,9 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { AccountCard, Chip } from '../components/kit';
+import { AccountCard, Chip, EmptyState } from '../components/kit';
+import { fetchAccountListings } from '../data/api';
+import { useQuery } from '../lib/useQuery';
 import { Label, Num, Screen, ScreenHeader } from '../components/ui';
-import { accountListings, rankNames, type Rank } from '../data/mock';
+import { rankNames, type AccountListing, type Rank } from '../data/mock';
 import { ar } from '../i18n/ar';
 import { colors, fonts, radius, space } from '../theme';
 
@@ -19,12 +21,8 @@ export function AccountsScreen() {
   const [xOnly, setXOnly] = useState(false);
   const [q, setQ] = useState('');
 
-  const rows = useMemo(() => {
-    let r = accountListings.filter((a) => (!rank || a.rank === rank) && (!xOnly || a.xSuits > 0) && (!q || a.title.includes(q)));
-    if (sort === 'cheap') r = [...r].sort((a, b) => a.price - b.price);
-    if (sort === 'expensive') r = [...r].sort((a, b) => b.price - a.price);
-    return r;
-  }, [rank, sort, xOnly, q]);
+  const { data: rows, loading } = useQuery<AccountListing[]>(
+    () => fetchAccountListings({ rank, xSuitsOnly: xOnly, q: q.trim(), sort }), [], [rank, xOnly, q, sort]);
 
   return (
     <Screen>
@@ -55,6 +53,7 @@ export function AccountsScreen() {
 
       <View style={styles.grid}>
         {rows.map((a) => <AccountCard key={a.id} a={a} />)}
+        {!loading && rows.length === 0 && <View style={{ width: '100%' }}><EmptyState text="ما في حسابات معروضة بهالفلتر لسا" icon="search-outline" /></View>}
       </View>
     </Screen>
   );

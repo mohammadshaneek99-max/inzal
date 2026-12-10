@@ -3,9 +3,14 @@ import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Card, Label, Num, Screen, ScreenHeader } from '../src/components/ui';
-import { agents, usdtAddress } from '../src/data/mock';
+import { Chip, Field } from '../src/components/kit';
+import { Button, Card, Label, Num, Screen, ScreenHeader } from '../src/components/ui';
+import { fetchAgents, fetchDepositAddress, requestAgentTopup, type Agent } from '../src/data/api';
 import { ar } from '../src/i18n/ar';
+import { useAuth } from '../src/lib/auth';
+import { errorText } from '../src/lib/errors';
+import { isLive } from '../src/lib/supabase';
+import { useQuery } from '../src/lib/useQuery';
 import { colors, radius, space } from '../src/theme';
 
 type Method = 'usdt' | 'agents';
@@ -17,9 +22,7 @@ function MethodCard({ active, onPress, title, sub, icon }: {
     <Pressable accessibilityRole="radio" accessibilityState={{ selected: active }} accessibilityLabel={title}
       onPress={onPress} style={{ flex: 1 }}>
       <Card active={active} glow={active} style={styles.method}>
-        {active && (
-          <View style={styles.check}><Ionicons name="checkmark" size={14} color={colors.text} /></View>
-        )}
+        {active && <View style={styles.check}><Ionicons name="checkmark" size={14} color={colors.text} /></View>}
         {icon}
         <Label size={15} weight="heavy" align="center">{title}</Label>
         <Label size={13} color={colors.textSoft} align="center">{sub}</Label>
@@ -28,14 +31,52 @@ function MethodCard({ active, onPress, title, sub, icon }: {
   );
 }
 
-const short = (a: string) => `${a.slice(0, 12)}...`;
+function AgentForm({ agent, onDone }: { agent: Agent; onDone: (ref: string) => void }) {
+  const [method, setMethod] = useState(agent.methods[0]);
+  const [amount, setAmount] = useState('');
+  const [ref, setRef] = useState('');
+  const [sender, setSender] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const submit = async () => {
+    if (!isLive) { onDone('TOP-DEMO'); return; }
+    setBusy(true); setError(null);
+    try {
+      onDone(await requestAgentTopup({ agentId: agent.id, amount: Number(amount), method, ref: ref.trim(), sender: sender.trim() }));
+    } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
+  };
+
+  return (
+    <Card style={{ gap: space(4), marginTop: space(3) }}>
+      {agent.instructions && (
+        <View style={styles.instructions}>
+          <Ionicons name="information-circle" size={20} color="#A78BFA" />
+          <Label size={13} color={colors.textSoft} style={{ flex: 1 }}>{agent.instructions}</Label>
+        </View>
+      )}
+      <View style={styles.wrap}>{agent.methods.map((m) => <Chip key={m} label={m} active={method === m} onPress={() => setMethod(m)} />)}</View>
+      <Field label="المبلغ بالدولار" icon="logo-usd" keyboardType="decimal-pad" value={amount} onChangeText={setAmount} />
+      <Field label="رقم التحويل" icon="receipt-outline" value={ref} onChangeText={setRef} />
+      <Field label="اسم المحوّل" icon="person-outline" value={sender} onChangeText={setSender} />
+      {error && <Label size={13} color={colors.danger}>{error}</Label>}
+      <Button label={busy ? '...' : 'أرسلت المبلغ'} icon="send" onPress={busy ? undefined : submit} />
+    </Card>
+  );
+}
 
 export default function Topup() {
-  const [method, setMethod] = useState<Method>('usdt');
+  const { session } = useAuth();
+  const [method, setMethod] = useState<Method>('agents');
   const [copied, setCopied] = useState(false);
+  const [picked, setPicked] = useState<Agent | null>(null);
+  const [sentRef, setSentRef] = useState<string | null>(null);
+  const { data: agents } = useQuery(fetchAgents, [] as Agent[]);
+  const { data: address } = useQuery(() => fetchDepositAddress(session?.user.id), null as string | null, [session?.user.id]);
 
   const copy = async () => {
-    await Clipboard.setStringAsync(usdtAddress);
+    if (!address) return;
+    await Clipboard.setStringAsync(address);
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
   };
@@ -45,25 +86,26 @@ export default function Topup() {
       <ScreenHeader title={ar.topup.title} />
       <View style={styles.methods}>
         <MethodCard active={method === 'usdt'} onPress={() => setMethod('usdt')} title={ar.topup.usdt} sub={ar.topup.usdtSub}
-          icon={<View style={styles.tether}><Label size={22} weight="heavy" color={colors.text} align="center">₮</Label></View>} />
+          icon={<View style={styles.tether}><Label size={22} weight="heavy" align="center">₮</Label></View>} />
         <MethodCard active={method === 'agents'} onPress={() => setMethod('agents')} title={ar.topup.agents} sub={ar.topup.agentsSub}
           icon={<Ionicons name="people" size={38} color="#A78BFA" />} />
       </View>
 
-      {method === 'usdt' ? (
+      {method === 'usdt' && (address ? (
         <>
           <Card style={styles.addressCard}>
             <Label size={15} weight="heavy">{ar.topup.address}</Label>
             <View style={styles.addressRow}>
-              <Num size={15} color={colors.textSoft} style={{ flex: 1, textAlign: 'left' }}>{short(usdtAddress)}</Num>
+              <Num size={15} color={colors.textSoft} style={{ flex: 1, textAlign: 'left' }}>{`${address.slice(0, 12)}...`}</Num>
               <Pressable accessibilityRole="button" accessibilityLabel={ar.topup.copy} onPress={copy} style={styles.copyBtn}>
                 <Ionicons name={copied ? 'checkmark' : 'copy-outline'} size={20} color={colors.text} />
               </Pressable>
             </View>
-            <View style={styles.qr}>
-              <Image source={require('../assets/x/qr-demo.png')} style={{ width: 150, height: 150 }} contentFit="contain"
-                accessibilityLabel="رمز QR لعنوان المحفظة" />
-            </View>
+            {!isLive && (
+              <View style={styles.qr}>
+                <Image source={require('../assets/x/qr-demo.png')} style={{ width: 150, height: 150 }} contentFit="contain" accessibilityLabel="رمز QR لعنوان المحفظة" />
+              </View>
+            )}
           </Card>
           <View style={styles.warning}>
             <Ionicons name="alert-circle-outline" size={24} color={colors.warn} />
@@ -71,20 +113,41 @@ export default function Topup() {
           </View>
         </>
       ) : (
+        <Card style={[styles.addressCard, { alignItems: 'center' }]}>
+          <Ionicons name="time-outline" size={36} color={colors.gold} />
+          <Label size={15} weight="heavy" align="center">الشحن المباشر بـ USDT قريبًا</Label>
+          <Label size={13} color={colors.muted} align="center">هسه اشحن عن طريق وكلاء الشحن، والرصيد بينضاف بعد ما يتأكد التحويل.</Label>
+        </Card>
+      ))}
+
+      {method === 'agents' && (
         <View style={{ gap: space(2), marginTop: space(4) }}>
-          <Label size={13} color={colors.muted}>{ar.topup.agentNote}</Label>
-          {agents.map((a) => (
-            <Card key={a.id} style={styles.agent}>
-              <View style={[styles.dot, { backgroundColor: a.online ? colors.success : colors.muted }]} />
-              <View style={{ flex: 1 }}>
-                <Label size={15} weight="bold">{a.name}</Label>
-                <Label size={12} color={colors.muted}>{`${a.country} • ${a.methods.join('، ')}`}</Label>
-              </View>
-              <Label size={12} weight="bold" color={a.online ? colors.success : colors.muted}>
-                {a.online ? ar.topup.agentOnline : ar.topup.agentOffline}
-              </Label>
+          {sentRef ? (
+            <Card style={{ alignItems: 'center', gap: space(2) }}>
+              <Ionicons name="checkmark-circle" size={44} color={colors.success} />
+              <Label size={16} weight="heavy" align="center">وصل طلب الشحن</Label>
+              <Num size={15} color={colors.gold}>{sentRef}</Num>
+              <Label size={13} color={colors.muted} align="center">رح ينضاف الرصيد أول ما يتأكد التحويل. احتفظ بالرقم.</Label>
             </Card>
-          ))}
+          ) : (
+            <>
+              <Label size={13} color={colors.muted}>{ar.topup.agentNote}</Label>
+              {agents.length === 0 && <Label size={14} color={colors.textSoft} align="center">ما في وكلاء متاحين هسه.</Label>}
+              {agents.map((a) => (
+                <Pressable key={a.id} accessibilityRole="button" onPress={() => setPicked(picked?.id === a.id ? null : a)}>
+                  <Card active={picked?.id === a.id} style={styles.agent}>
+                    <View style={[styles.dot, { backgroundColor: a.online ? colors.success : colors.muted }]} />
+                    <View style={{ flex: 1 }}>
+                      <Label size={15} weight="bold">{a.name}</Label>
+                      <Label size={12} color={colors.muted}>{`${a.country} • ${a.methods.join('، ')}`}</Label>
+                    </View>
+                    <Ionicons name={picked?.id === a.id ? 'chevron-down' : 'chevron-back'} size={18} color={colors.muted} />
+                  </Card>
+                </Pressable>
+              ))}
+              {picked && <AgentForm agent={picked} onDone={setSentRef} />}
+            </>
+          )}
         </View>
       )}
     </Screen>
@@ -112,4 +175,6 @@ const styles = StyleSheet.create({
   },
   agent: { flexDirection: 'row', alignItems: 'center', gap: space(3), paddingVertical: space(3) },
   dot: { width: 10, height: 10, borderRadius: 5 },
+  instructions: { flexDirection: 'row', gap: space(2), alignItems: 'flex-start' },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space(2) },
 });

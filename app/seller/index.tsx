@@ -5,14 +5,30 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import { OrderCard } from '../../src/components/kit';
 import { Button, Card, Label, Num, Screen, ScreenHeader, SectionTitle, money } from '../../src/components/ui';
-import { myOrders, sellerStats } from '../../src/data/mock';
+import { acceptOrder, declineOrder, fetchMyOrders, fetchSellerStats } from '../../src/data/api';
+import * as mock from '../../src/data/mock';
+import { useAuth } from '../../src/lib/auth';
+import { errorText } from '../../src/lib/errors';
+import { isLive } from '../../src/lib/supabase';
+import { useQuery } from '../../src/lib/useQuery';
 import { ar } from '../../src/i18n/ar';
 import { colors, radius, space } from '../../src/theme';
 
 export default function SellerDashboard() {
   const [online, setOnline] = useState(true);
+  const { session, profile } = useAuth();
+  const uid = session?.user.id;
+  const storeId = profile?.store_id;
+  const { data: sellerStats, reload: reloadStats } = useQuery(() => fetchSellerStats(uid, storeId), mock.sellerStats, [uid, storeId]);
+  const { data: myOrders, reload } = useQuery(() => fetchMyOrders(uid, storeId), [] as Awaited<ReturnType<typeof fetchMyOrders>>, [uid, storeId]);
+  const [error, setError] = useState<string | null>(null);
   const toAccept = myOrders.filter((o) => o.side === 'sell' && o.status === 'paid');
   const active = myOrders.filter((o) => o.side === 'sell' && o.status !== 'paid');
+  const act = async (fn: () => Promise<void>) => {
+    if (!isLive) return;
+    setError(null);
+    try { await fn(); await Promise.all([reload(), reloadStats()]); } catch (e) { setError(errorText(e)); }
+  };
 
   return (
     <Screen>
@@ -41,13 +57,15 @@ export default function SellerDashboard() {
 
       <View style={styles.kpis}>
         <Card style={styles.kpi}><Num size={20}>{sellerStats.ordersToday}</Num><Label size={12} color={colors.muted} align="center">{ar.seller.today}</Label></Card>
-        <Card style={styles.kpi}><Num size={20} color={colors.gold}>{sellerStats.rating.toFixed(1)}</Num><Label size={12} color={colors.muted} align="center">{ar.store.rating}</Label></Card>
+        <Card style={styles.kpi}><Num size={20} color={colors.gold}>{sellerStats.rating ? sellerStats.rating.toFixed(1) : '—'}</Num><Label size={12} color={colors.muted} align="center">{ar.store.rating}</Label></Card>
         <Card style={styles.kpi}><Num size={20} color={colors.warn}>{toAccept.length}</Num><Label size={12} color={colors.muted} align="center">{ar.seller.toAccept}</Label></Card>
       </View>
 
       <Button label={ar.seller.add} icon="add-circle" variant="gold" style={{ marginTop: space(4) }} onPress={() => router.push('/seller/new')} />
 
+      {error && <Label size={14} color={colors.danger} align="center" style={{ marginTop: space(3) }}>{error}</Label>}
       <SectionTitle title={ar.seller.toAccept} />
+      {toAccept.length === 0 && <Label size={13} color={colors.muted}>ما في طلبات جديدة هسه.</Label>}
       <View style={{ gap: space(3) }}>
         {toAccept.map((o) => (
           <Card key={o.number} style={styles.accept}>
@@ -58,10 +76,10 @@ export default function SellerDashboard() {
               <Num size={16} color={colors.gold}>{money(o.total)}</Num>
             </View>
             <View style={{ gap: space(2) }}>
-              <Pressable accessibilityRole="button" style={[styles.small, { backgroundColor: colors.success }]}>
+              <Pressable accessibilityRole="button" onPress={() => act(() => acceptOrder(o.id))} style={[styles.small, { backgroundColor: colors.success }]}>
                 <Label size={13} weight="bold">{ar.seller.accept}</Label>
               </Pressable>
-              <Pressable accessibilityRole="button" style={[styles.small, { borderWidth: 1, borderColor: colors.danger }]}>
+              <Pressable accessibilityRole="button" onPress={() => act(() => declineOrder(o.id))} style={[styles.small, { borderWidth: 1, borderColor: colors.danger }]}>
                 <Label size={13} weight="bold" color={colors.danger}>{ar.seller.decline}</Label>
               </Pressable>
             </View>

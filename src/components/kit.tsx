@@ -4,6 +4,8 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 import { type AccountListing, type OrderRow, type OrderStatus, rankNames } from '../data/mock';
 import { ar } from '../i18n/ar';
+import { useAuth } from '../lib/auth';
+import { isLive } from '../lib/supabase';
 import { colors, fonts, radius, space } from '../theme';
 import { Card, Label, Num, VerifiedBadge, money, type IconName } from './ui';
 
@@ -161,3 +163,31 @@ const styles = StyleSheet.create({
   menuRow: { flexDirection: 'row', alignItems: 'center', gap: space(3), paddingVertical: space(3) },
   menuIcon: { width: 38, height: 38, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
 });
+
+/** Shown instead of a personal screen (wallet, orders, chats) when nobody is signed in. */
+export function SignInPrompt({ text }: { text: string }) {
+  return (
+    <View style={{ alignItems: 'center', gap: space(4), marginTop: space(16), paddingHorizontal: space(6) }}>
+      <Ionicons name="lock-closed" size={44} color="#A78BFA" />
+      <Label size={16} weight="bold" align="center">{text}</Label>
+      <Pressable accessibilityRole="button" onPress={() => router.push('/login')}
+        style={{ backgroundColor: colors.primary, paddingHorizontal: space(8), height: 48, borderRadius: radius.md, justifyContent: 'center' }}>
+        <Label size={16} weight="heavy">{ar.auth.login}</Label>
+      </Pressable>
+    </View>
+  );
+}
+
+export function EmptyState({ text, icon = 'file-tray-outline' }: { text: string; icon?: IconName }) {
+  return (
+    <View style={{ alignItems: 'center', gap: space(3), marginTop: space(10) }}>
+      <Ionicons name={icon} size={40} color={colors.muted} />
+      <Label size={14} color={colors.muted} align="center">{text}</Label>
+    </View>
+  );
+}
+
+export function useNeedsSignIn() {
+  const { session } = useAuth();
+  return isLive && !session;
+}

@@ -3,7 +3,12 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { Button, Card, Label, Num, Screen, ScreenHeader, SectionTitle, money } from '../../src/components/ui';
-import { wallet, type LedgerItem } from '../../src/data/mock';
+import { fetchWallet } from '../../src/data/api';
+import { type LedgerItem } from '../../src/data/mock';
+import { EmptyState, SignInPrompt, useNeedsSignIn } from '../../src/components/kit';
+import { useAuth } from '../../src/lib/auth';
+import { useQuery } from '../../src/lib/useQuery';
+import * as mock from '../../src/data/mock';
 import { ar } from '../../src/i18n/ar';
 import { colors, radius, space } from '../../src/theme';
 
@@ -25,6 +30,12 @@ function LedgerRow({ item }: { item: LedgerItem }) {
 }
 
 export default function WalletScreen() {
+  const { session } = useAuth();
+  const needsSignIn = useNeedsSignIn();
+  const { data: wallet } = useQuery(() => fetchWallet(session?.user.id), { ...mock.wallet, pending: 0, withdrawing: 0 }, [session?.user.id]);
+  if (needsSignIn) {
+    return <Screen><ScreenHeader title={ar.wallet.title} back={false} /><SignInPrompt text="سجّل دخولك عشان تشوف محفظتك" /></Screen>;
+  }
   return (
     <Screen>
       <ScreenHeader title={ar.wallet.title} back={false} />
@@ -45,7 +56,7 @@ export default function WalletScreen() {
 
       <SectionTitle title={ar.wallet.recent} action={ar.wallet.seeAll} />
       <View style={{ gap: space(2) }}>
-        {wallet.ledger.map((item) => <LedgerRow key={item.id} item={item} />)}
+        {wallet.ledger.length === 0 ? <EmptyState text="ما في حركات لسا" /> : wallet.ledger.map((item) => <LedgerRow key={item.id} item={item} />)}
       </View>
 
       <Card style={styles.secure}>

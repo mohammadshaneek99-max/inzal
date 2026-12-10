@@ -1,11 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { AccountCard } from '../../src/components/kit';
 import { Button, Card, Label, Num, Pill, Screen, ScreenHeader, SectionTitle, VerifiedBadge } from '../../src/components/ui';
-import { accountListings, featuredStores } from '../../src/data/mock';
+import { fetchStore, startConversation } from '../../src/data/api';
+import { errorText } from '../../src/lib/errors';
+import { isLive } from '../../src/lib/supabase';
+import { useQuery } from '../../src/lib/useQuery';
+import { useState } from 'react';
 import { ar } from '../../src/i18n/ar';
 import { colors, radius, space } from '../../src/theme';
 
@@ -20,8 +24,16 @@ function Stat({ value, label, icon }: { value: string; label: string; icon: Reac
 }
 
 export default function StoreScreen() {
-  const store = featuredStores[0];
-  const items = accountListings.filter((a) => a.store === store.name);
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { data } = useQuery(() => fetchStore(id), { store: null, listings: [] } as Awaited<ReturnType<typeof fetchStore>>, [id]);
+  const [error, setError] = useState<string | null>(null);
+  const store = data.store;
+  const items = data.listings;
+  const chat = async () => {
+    if (!isLive) { router.push('/chat/c1'); return; }
+    try { router.push(`/chat/${await startConversation(id)}`); } catch (e) { setError(errorText(e)); }
+  };
+  if (!store) return <Screen><ScreenHeader title="" /><Label color={colors.muted} align="center">...</Label></Screen>;
   return (
     <Screen>
       <ScreenHeader title={store.name} />
@@ -34,23 +46,24 @@ export default function StoreScreen() {
         <View style={{ flex: 1, gap: 4 }}>
           <View style={styles.row}>
             <Label size={20} weight="heavy">{store.name}</Label>
-            <VerifiedBadge size={18} />
+            {store.verified && <VerifiedBadge size={18} />}
           </View>
           <Pill tone="success">{ar.seller.online}</Pill>
         </View>
       </View>
 
       <Card style={styles.stats}>
-        <Stat icon="star" value={store.rating.toFixed(1)} label={ar.store.rating} />
-        <Stat icon="bag-check" value="1,284" label={ar.store.deals} />
-        <Stat icon="flash" value="3" label={`${ar.store.response} (${ar.store.minutes})`} />
+        <Stat icon="star" value={store.rating ? store.rating.toFixed(1) : '—'} label={ar.store.rating} />
+        <Stat icon="bag-check" value={store.deals.toLocaleString('en-US')} label={ar.store.deals} />
+        <Stat icon="pricetags" value={String(items.length)} label={ar.store.listings} />
       </Card>
 
       <View style={styles.actions}>
-        <Button label={ar.store.chat} icon="chatbubble-ellipses" variant="outline" style={{ flex: 1 }} onPress={() => router.push('/chat/c1')} />
+        <Button label={ar.store.chat} icon="chatbubble-ellipses" variant="outline" style={{ flex: 1 }} onPress={chat} />
         <Button label={ar.store.follow} icon="add" style={{ flex: 1 }} />
       </View>
 
+      {error && <Label size={14} color={colors.danger} align="center" style={{ marginTop: space(3) }}>{error}</Label>}
       <SectionTitle title={ar.store.listings} />
       <View style={styles.grid}>{items.map((a) => <AccountCard key={a.id} a={a} />)}</View>
     </Screen>

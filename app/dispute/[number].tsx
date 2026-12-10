@@ -4,13 +4,30 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Field } from '../../src/components/kit';
 import { Button, Card, Label, Num, Screen, ScreenHeader } from '../../src/components/ui';
+import { openDispute, orderIdByNumber } from '../../src/data/api';
 import { ar } from '../../src/i18n/ar';
+import { errorText } from '../../src/lib/errors';
+import { isLive } from '../../src/lib/supabase';
+import { router } from 'expo-router';
 import { colors, radius, space } from '../../src/theme';
 
 export default function DisputeScreen() {
   const { number } = useLocalSearchParams<{ number: string }>();
   const [reason, setReason] = useState(0);
   const [details, setDetails] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const submit = async () => {
+    if (!isLive) return;
+    setBusy(true); setError(null);
+    try {
+      const id = await orderIdByNumber(number);
+      if (!id) throw new Error('order');
+      await openDispute(id, `${ar.dispute.reasons[reason]}: ${details.trim()}`);
+      router.replace(`/order/${number}`);
+    } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
+  };
 
   return (
     <Screen>
@@ -44,7 +61,8 @@ export default function DisputeScreen() {
         <Ionicons name="lock-closed" size={16} color={colors.gold} />
         <Label size={12} color={colors.textSoft} style={{ flex: 1 }}>{ar.dispute.note}</Label>
       </View>
-      <Button label={ar.dispute.submit} icon="flag" style={{ marginTop: space(4) }} />
+      {error && <Label size={14} color={colors.danger} align="center" style={{ marginTop: space(3) }}>{error}</Label>}
+      <Button label={busy ? '...' : ar.dispute.submit} icon="flag" style={{ marginTop: space(4) }} onPress={busy ? undefined : submit} />
     </Screen>
   );
 }

@@ -1,9 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Label, Num, Screen, ScreenHeader } from '../../src/components/ui';
-import { chatMessages, conversations, type ChatMessage } from '../../src/data/mock';
+import { fetchConversations, fetchMessages, sendMessage, subscribeMessages } from '../../src/data/api';
+import { conversations as demoConversations, type ChatMessage } from '../../src/data/mock';
+import { useAuth } from '../../src/lib/auth';
+import { errorText } from '../../src/lib/errors';
+import { isLive } from '../../src/lib/supabase';
+import { useQuery } from '../../src/lib/useQuery';
 import { ar } from '../../src/i18n/ar';
 import { colors, fonts, radius, space } from '../../src/theme';
 
@@ -26,16 +31,32 @@ function Bubble({ m }: { m: ChatMessage }) {
 
 export default function ChatScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const convo = conversations.find((c) => c.id === id) ?? conversations[0];
-  const [messages, setMessages] = useState(chatMessages);
+  const { session } = useAuth();
+  const uid = session?.user.id;
+  const { data: convos } = useQuery(() => fetchConversations(uid), demoConversations, [uid]);
+  const convo = convos.find((c) => c.id === id) ?? (isLive ? { ...demoConversations[0], id, name: '', order: undefined } : demoConversations[0]);
+  const { data: messages, reload } = useQuery(() => fetchMessages(id, uid), [] as ChatMessage[], [id, uid]);
+  const [local, setLocal] = useState<ChatMessage[]>([]);
   const [text, setText] = useState('');
+  const [error, setError] = useState<string | null>(null);
 
-  const send = () => {
+  useEffect(() => subscribeMessages(id, () => { setLocal([]); reload(); }), [id, reload]);
+
+  const send = async () => {
     const body = text.trim();
     if (!body) return;
-    setMessages((m) => [...m, { id: String(Date.now()), mine: true, body, at: 'الآن' }]);
     setText('');
+    if (!isLive) { setLocal((m) => [...m, { id: String(Date.now()), mine: true, body, at: 'الآن' }]); return; }
+    try {
+      setError(null);
+      await sendMessage(id, body);
+      reload();
+    } catch (e) {
+      setError(errorText(e));
+      setText(body);
+    }
   };
+  const shown = [...messages, ...local];
 
   return (
     <Screen scroll={false}>
@@ -55,7 +76,8 @@ export default function ChatScreen() {
             <Ionicons name="lock-closed" size={16} color={colors.warn} />
             <Label size={12} color={colors.textSoft} style={{ flex: 1 }}>{ar.chats.safety}</Label>
           </View>
-          {messages.map((m) => <Bubble key={m.id} m={m} />)}
+          {shown.map((m) => <Bubble key={m.id} m={m} />)}
+          {error && <Label size={13} color={colors.danger} align="center">{error}</Label>}
         </ScrollView>
         <View style={styles.composer}>
           <Pressable accessibilityRole="button" accessibilityLabel="أرفق صورة" style={styles.iconBtn}>
