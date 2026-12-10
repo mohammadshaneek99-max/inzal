@@ -54,6 +54,12 @@ function Gallery({ media }: { media: ListingDetail['media'] }) {
   const { width: screen } = useWindowDimensions();
   const width = Math.min(screen, 640) - space(8);
   const [page, setPage] = useState(0);
+  // Each photo keeps its own shape (iPad landscape, square, tall...): the frame takes the current
+  // photo's real aspect ratio once it loads, starting from iPad 4:3. Very tall shots are capped
+  // so the page stays usable; they are still shown whole (contain), never cropped.
+  const [ratios, setRatios] = useState<Record<number, number>>({});
+  const ratio = Math.min(Math.max(ratios[page] ?? 4 / 3, 0.75), 2.4);
+  const height = Math.round(width / ratio);
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) =>
     setPage(Math.round(e.nativeEvent.contentOffset.x / width));
   // The carousel runs left-to-right on purpose: horizontal scroll offsets are reported
@@ -63,11 +69,15 @@ function Gallery({ media }: { media: ListingDetail['media'] }) {
       <View style={styles.gallery}>
         <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={onScroll}>
           {media.map((m, i) => (
-            // Whole screenshot, never cropped: 16:9 frame, contain, over a dimmed blur of the same shot.
-            <View key={`i${i}`} style={{ width, height: Math.round(width * 9 / 16), backgroundColor: '#0E0A24' }}>
+            // Whole photo, never cropped: contain, over a dimmed blur of the same photo.
+            <View key={`i${i}`} style={{ width, height, backgroundColor: '#0E0A24' }}>
               <Image source={m.source as never} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={22} />
               <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(10,7,28,0.55)' }]} />
               <Image source={m.source as never} style={StyleSheet.absoluteFill} contentFit="contain"
+                onLoad={(e) => {
+                  const { width: w, height: h } = e.source;
+                  if (w > 0 && h > 0) setRatios((r) => (r[i] ? r : { ...r, [i]: w / h }));
+                }}
                 accessibilityLabel={`صورة ${i + 1} من ${media.length}`} />
             </View>
           ))}

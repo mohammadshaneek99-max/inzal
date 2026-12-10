@@ -66,7 +66,7 @@ export function ListingCard({ item, width = 172, subtitle, extra }: { item: List
       {({ pressed }) => (
         <Card style={[styles.card, pressed && { transform: [{ scale: 0.97 }] }]}>
           <View>
-            {/* Seller screenshots are usually 16:9; show the whole shot, never cropped, over a dimmed blur of itself. */}
+            {/* Cards share one iPad-shaped 4:3 frame so the grid lines up; any photo shape shows whole (contain), never cropped. */}
             <View style={styles.image}>
               <Image source={item.image} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={18} accessibilityIgnoresInvertColors />
               <View style={[StyleSheet.absoluteFill, styles.imageDim]} />
@@ -103,7 +103,7 @@ export function ListingCard({ item, width = 172, subtitle, extra }: { item: List
 
 const styles = StyleSheet.create({
   card: { padding: 0, overflow: 'hidden' },
-  image: { width: '100%', aspectRatio: 16 / 9, backgroundColor: '#0E0A24', overflow: 'hidden' },
+  image: { width: '100%', aspectRatio: 4 / 3, backgroundColor: '#0E0A24', overflow: 'hidden' },
   imageDim: { backgroundColor: 'rgba(10,7,28,0.55)' },
   overlay: { position: 'absolute', top: space(2), start: space(2) },
   body: { padding: space(3), gap: 6 },
