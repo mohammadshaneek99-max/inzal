@@ -5,7 +5,7 @@ import { Linking, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-
 import { Chip, ConfirmDialog, EmptyState, Field, requireAuth } from '../src/components/kit';
 import { Card, Label, Num, Pill, Screen, ScreenHeader, usd } from '../src/components/ui';
 import {
-  adminSearchListings, adminSetPaymentMethod, adminUpdateListing, decideWithdrawal, fetchAdminQueues, fetchApplications,
+  adminSearchListings, adminSearchStores, setStoreCountry, type AdminStore, adminSetPaymentMethod, adminUpdateListing, decideWithdrawal, fetchAdminQueues, fetchApplications,
   fetchFxRates, fetchPaymentMethods, fetchVerifications, revealNationalId, reviewApplication, reviewTopup, reviewVerification,
   setFxRate, fetchRareItems, saveRareItem, type AdminListing, type Application, type PaymentMethod, type RareItem, type Verification,
 } from '../src/data/api';
@@ -17,11 +17,11 @@ import { isLive } from '../src/lib/supabase';
 import { pickMedia, publicUrl, signedUrls, uploadFile } from '../src/lib/upload';
 import { useQuery } from '../src/lib/useQuery';
 import { colors, radius, space } from '../src/theme';
-import { countryName } from '../src/data/countries';
+import { countries, countryName, INTERNATIONAL_PRICE_CAP } from '../src/data/countries';
 
 const emptyQueues: typeof demoQueues = { topups: [], withdrawals: [], disputes: [], largeOrders: [] };
 
-type Tab = 'topups' | 'withdrawals' | 'disputes' | 'verify' | 'stores' | 'listings' | 'rares' | 'methods' | 'fx' | 'large';
+type Tab = 'topups' | 'withdrawals' | 'disputes' | 'verify' | 'stores' | 'shops' | 'listings' | 'rares' | 'methods' | 'fx' | 'large';
 
 function Act({ label, tone, onPress }: { label: string; tone: 'ok' | 'no' | 'plain'; onPress?: () => void }) {
   const bg = tone === 'ok' ? colors.success : tone === 'no' ? 'transparent' : colors.primary;
@@ -103,6 +103,56 @@ function VerificationCard({ v, onDecide }: { v: Verification; onDecide: (approve
         <Act label="ارفض" tone="no" onPress={() => onDecide(false)} />
       </View>
     </Card>
+  );
+}
+
+/** Stores: search, and change a store's country (local Jordan vs international). */
+function StoresAdmin({ act }: { act: (fn: () => Promise<void>) => Promise<void> }) {
+  const [q, setQ] = useState('');
+  const [query, setQuery] = useState('');
+  const { data: rows, reload } = useQuery(() => adminSearchStores(query), [] as AdminStore[], [query]);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string>('JO');
+  const save = (s: AdminStore) => act(async () => { await setStoreCountry(s.id, picked); setEditing(null); await reload(); });
+  return (
+    <View style={{ gap: space(3) }}>
+      <Field placeholder="ابحث باسم المتجر أو رابطه" icon="search" value={q} onChangeText={setQ} returnKeyType="search" onSubmitEditing={() => setQuery(q)} />
+      {rows.length === 0 && <EmptyState text="ما في متاجر" icon="storefront-outline" />}
+      {rows.map((s) => {
+        const international = s.country !== 'JO';
+        return (
+          <Card key={s.id} style={{ gap: space(3) }}>
+            <Pressable accessibilityRole="button" onPress={() => router.push(`/store/${s.id}`)} style={styles.top}>
+              <View style={{ flex: 1, gap: 4 }}>
+                <Label size={15} weight="heavy">{s.name}</Label>
+                <Label size={12} color={colors.muted}>{`@${s.slug} • ${s.status === 'active' ? 'مفعّل' : s.status}`}</Label>
+                <View style={[styles.top, { flexWrap: 'wrap' }]}>
+                  <Pill tone={international ? 'gold' : 'success'} icon="earth">{`${countryName(s.country)}${international ? ' • دولي' : ' • محلي'}`}</Pill>
+                  {s.idVerified && <Pill tone="success" icon="finger-print">موثق بالهوية</Pill>}
+                </View>
+              </View>
+            </Pressable>
+            {editing === s.id ? (
+              <View style={{ gap: space(2) }}>
+                <Label size={13} weight="bold" color={colors.textSoft}>اختار البلد الجديد</Label>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
+                  {countries.map((c) => <Chip key={c.code} label={`${c.flag} ${c.name}`} active={picked === c.code} onPress={() => setPicked(c.code)} />)}
+                </View>
+                {picked !== 'JO' && !s.idVerified && (
+                  <Label size={12} color={colors.warn}>{`كدولي غير موثّق: حد $${INTERNATIONAL_PRICE_CAP} للمنتج، والأرباح محجوزة ضعف مدة الضمان. المنتجات المنشورة فوق الحد بتضل، بس أي تعديل عليها لازم يلتزم بالحد.`}</Label>
+                )}
+                <View style={styles.acts}>
+                  <Act label={picked === s.country ? 'نفس البلد' : `احفظ: ${countryName(picked)}`} tone="ok" onPress={picked === s.country ? undefined : () => save(s)} />
+                  <Act label="إلغاء" tone="no" onPress={() => setEditing(null)} />
+                </View>
+              </View>
+            ) : (
+              <Act label="تغيير بلد المتجر" tone="plain" onPress={() => { setPicked(s.country); setEditing(s.id); }} />
+            )}
+          </Card>
+        );
+      })}
+    </View>
   );
 }
 
@@ -279,6 +329,7 @@ function AdminScreen() {
     { key: 'withdrawals', label: 'سحب', badge: q.withdrawals.length },
     { key: 'verify', label: 'توثيق', badge: verifs.length },
     { key: 'stores', label: 'طلبات متاجر', badge: apps.length },
+    { key: 'shops', label: 'المتاجر' },
     { key: 'listings', label: 'المنتجات' },
     { key: 'rares', label: 'النوادر' },
     { key: 'methods', label: 'طرق الدفع' },
@@ -320,6 +371,7 @@ function AdminScreen() {
             <Act label={ar.admin.reject} tone="no" onPress={() => act(() => reviewApplication(a.id, false))} />
           </Row>
         )))}
+        {tab === 'shops' && <StoresAdmin act={act} />}
         {tab === 'listings' && <ListingsAdmin act={act} />}
         {tab === 'rares' && <RaresAdmin act={act} />}
         {tab === 'methods' && methods.map((m) => <MethodEditor key={m.key} m={m} onSave={(x) => act(() => adminSetPaymentMethod(x))} />)}

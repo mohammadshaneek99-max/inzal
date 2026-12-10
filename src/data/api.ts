@@ -65,10 +65,7 @@ export async function categoryId(slug: string): Promise<number | null> {
 // ---------------------------------------------------------------------------
 export type CatalogItem = ListingCardData & {
   subcategory?: PopularityType | null;
-  account: null | {
-    level: number; collection: number; rank: Rank | null; xSuits: number; mythic: number; guns: string[];
-    upgraded: number; maxed: number; vehicles: number; rares: string[];
-  };
+  account: AccountSummary | null;
 };
 
 export async function searchCatalog(key: CategoryKey, f: CatalogFilters): Promise<CatalogItem[]> {
@@ -122,7 +119,18 @@ export type ListingCardData = {
   instant: boolean; endsAt: string | null;
   /** Jordanian ID check approved («موثق بالهوية»). */
   storeIdVerified?: boolean;
+  /** Account listings: the strength buyers compare at a glance (badges on the card). */
+  account?: AccountSummary | null;
 };
+export type AccountSummary = {
+  level: number; collection: number; rank: Rank | null; xSuits: number; mythic: number; guns: string[];
+  upgraded: number; maxed: number; vehicles: number; rares: string[];
+};
+const accountSummary = (sp: Record<string, any> | null | undefined): AccountSummary | null => (sp ? {
+  level: sp.account_level ?? 0, collection: sp.collection_level ?? 0, rank: (sp.highest_rank ?? null) as Rank | null,
+  xSuits: sp.x_suits ?? 0, mythic: sp.mythic_items ?? 0, guns: sp.upgraded_gun_list ?? [], upgraded: sp.upgradable_guns ?? 0,
+  maxed: sp.maxed_guns ?? 0, vehicles: sp.upgraded_vehicles ?? 0, rares: sp.rare_items ?? [],
+} : null);
 
 // Delivery counts as instant when the seller promises it within 15 minutes, or, with no
 // promise set, when it goes straight to the buyer's player ID or as a code.
@@ -140,7 +148,7 @@ export async function fetchOffers(): Promise<ListingCardData[]> {
   }
   const now = new Date().toISOString();
   const { data, error } = await db().from('promotions')
-    .select('ends_at, listing:listings!inner(id, title, price_usdt, cover_path, status, delivery_method, delivery_eta_minutes, category:categories(slug), store:stores(name, tier, status, rating_weighted, reviews_count))')
+    .select('ends_at, listing:listings!inner(id, title, price_usdt, cover_path, status, delivery_method, delivery_eta_minutes, category:categories(slug), store:stores(name, tier, status, rating_weighted, reviews_count, id_verified), specs:account_specs(account_level, collection_level, highest_rank, x_suits, mythic_items, upgradable_guns, maxed_guns, upgraded_vehicles, upgraded_gun_list, rare_items))')
     .eq('placement', 'home_featured').lte('starts_at', now).gt('ends_at', now)
     .order('ends_at', { ascending: true }).limit(12);
   if (error) throw error;
@@ -155,6 +163,8 @@ export async function fetchOffers(): Promise<ListingCardData[]> {
       href: `/listing/${l.id}`, storeName: l.store?.name ?? '', storeVerified: l.store?.tier !== 'new',
       rating: Number(l.store?.rating_weighted ?? 0), reviews: l.store?.reviews_count ?? 0,
       instant: isInstantDelivery(l.delivery_method, l.delivery_eta_minutes), endsAt: p.ends_at,
+      storeIdVerified: !!l.store?.id_verified,
+      account: accountSummary(Array.isArray(l.specs) ? l.specs[0] : l.specs),
     });
   }
   return out;
@@ -1036,6 +1046,22 @@ const demoRares: RareItem[] = [
   { key: 'joker_backpack', name: 'حقيبة الجوكر', image: null },
 ];
 let rareCache: RareItem[] | null = null;
+export type AdminStore = { id: string; name: string; slug: string; country: string; idVerified: boolean; status: string; tier: string };
+/** Stores by name or link, for the admin «المتاجر» tab. */
+export async function adminSearchStores(q: string): Promise<AdminStore[]> {
+  if (!isLive) return [{ id: 'demo', name: 'متجر النخبة', slug: 'nakhba', country: 'SA', idVerified: false, status: 'active', tier: 'verified' }];
+  let query = db().from('stores').select('id, name, slug, country, id_verified, status, tier').order('created_at', { ascending: false }).limit(30);
+  const term = q.trim().replace(/[%,()]/g, '');
+  if (term) query = query.or(`name.ilike.%${term}%,slug.ilike.%${term}%`);
+  const { data, error } = await query;
+  if (error) throw error;
+  return (data ?? []).map((r: Record<string, any>) => ({
+    id: r.id, name: r.name, slug: r.slug, country: r.country ?? 'JO', idVerified: !!r.id_verified, status: r.status, tier: r.tier,
+  }));
+}
+export const setStoreCountry = (storeId: string, country: string) =>
+  rpc('admin_set_store_country', { p_store_id: storeId, p_country: country });
+
 export async function fetchRareItems(): Promise<RareItem[]> {
   if (!isLive) return demoRares;
   if (rareCache) return rareCache;

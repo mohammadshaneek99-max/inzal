@@ -7,7 +7,6 @@ import { Chip, EmptyState } from '../../src/components/kit';
 import { Countdown, InstantSupportTag, ListingCard } from '../../src/components/ListingCard';
 import { Card, Label, Num, Screen, ScreenHeader } from '../../src/components/ui';
 import { fetchActiveSeason, fetchRareItems, searchCatalog, type CatalogItem, type RareItem } from '../../src/data/api';
-import { CollectionBadge, GunsBadge, MythicBadge, RareTag, StatChip } from '../../src/components/Badges';
 import {
   activeFilterCount, categoryKeyFor, emptyFilters, hasAccountFilters, popularityTypes, sorts, type CatalogFilters, type PopularityType,
 } from '../../src/data/filters';
@@ -17,27 +16,6 @@ import { textStart } from '../../src/lib/rtl';
 import { useQuery } from '../../src/lib/useQuery';
 import { colors, fonts, radius, space } from '../../src/theme';
 import { useCurrency } from '../../src/lib/currency';
-
-/** The account facts buyers compare first, as badges: collection, mythic, guns, X-suits, rares. */
-function AccountBadges({ a, rares }: { a: NonNullable<CatalogItem['account']>; rares: RareItem[] }) {
-  const named = a.rares.map((k) => rares.find((r) => r.key === k)).filter(Boolean) as RareItem[];
-  return (
-    <View style={{ gap: 4 }}>
-      <View style={styles.badges}>
-        {a.collection > 0 && <CollectionBadge level={a.collection} compact />}
-        {a.mythic > 0 && <MythicBadge count={a.mythic} compact />}
-        {(a.upgraded > 0 || a.maxed > 0) && <GunsBadge upgraded={a.upgraded} maxed={a.maxed} compact />}
-        {a.xSuits > 0 && <StatChip icon="sparkles" value={a.xSuits} label="X" />}
-      </View>
-      {named.length > 0 && (
-        <View style={styles.badges}>
-          <RareTag item={named[0]} small />
-          {named.length > 1 && <Label size={11} color={colors.gold}>{`+${named.length - 1} نوادر`}</Label>}
-        </View>
-      )}
-    </View>
-  );
-}
 
 /** Popularity: the running battle from the seasons table, with its live countdown. */
 function PopularityBattle() {
@@ -141,7 +119,7 @@ function CategoryBrowse({ k }: { k: CategoryKey }) {
         {rows.map((item) => (
           <View key={item.id} style={styles.cell}>
             <ListingCard item={item} width="100%"
-              extra={item.account ? <AccountBadges a={item.account} rares={rares} /> : item.subcategory === 'planes' ? <InstantSupportTag /> : undefined} />
+              extra={item.subcategory === 'planes' ? <InstantSupportTag /> : undefined} />
           </View>
         ))}
       </View>

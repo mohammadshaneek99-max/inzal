@@ -7,6 +7,7 @@ import type { ListingCardData } from '../data/api';
 import { useCurrency } from '../lib/currency';
 import { formatCountdown, useCountdown } from '../lib/useCountdown';
 import { colors, radius, space } from '../theme';
+import { AccountBadges } from './Badges';
 import { Card, Label, Num, VerifiedBadge, money } from './ui';
 
 /** Live "ينتهي خلال" countdown. Renders nothing once the time is up or with no end time. */
@@ -71,7 +72,7 @@ export function ListingCard({ item, width = 172, subtitle, extra }: { item: List
           <View style={styles.body}>
             <Label size={14} weight="heavy" numberOfLines={2} style={styles.title}>{item.title}</Label>
             {subtitle ? <Label size={12} color={colors.muted} numberOfLines={1}>{subtitle}</Label> : null}
-            {extra}
+            {extra ?? (item.account ? <AccountBadges a={item.account} /> : null)}
             <View style={styles.row}>
               <Label size={12} color={colors.textSoft} numberOfLines={1} style={{ flexShrink: 1 }}>{item.storeName}</Label>
               {item.storeVerified && <VerifiedBadge size={13} />}

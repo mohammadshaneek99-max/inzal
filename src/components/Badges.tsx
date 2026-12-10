@@ -2,20 +2,23 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
-import type { RareItem } from '../data/api';
-import { colors, radius } from '../theme';
+import { StyleSheet, Text, View } from 'react-native';
+import { fetchRareItems, type AccountSummary, type RareItem } from '../data/api';
+import { useQuery } from '../lib/useQuery';
+import { colors, fonts, radius } from '../theme';
 import { Label, Num } from './ui';
 
 // Tier colours follow the game's own scale. One frame style for every badge, so a card reads
 // as one system: a thin gradient ring, a dark inner plate, the number in the tier colour.
 
-type Tier = { ring: readonly [string, string, ...string[]]; ink: string; glow?: boolean };
+type Tier = { ring: readonly [string, string, ...string[]]; ink: string; glow?: boolean; glowColor?: string; name?: string };
 const plain: Tier = { ring: ['#3A3360', '#2A2450'], ink: colors.textSoft };
 const purple: Tier = { ring: ['#A78BFA', '#6D28D9'], ink: '#C4B5FD' };
 const gold: Tier = { ring: ['#FDE68A', '#D4A017'], ink: '#F7C948' };
 const ruby: Tier = { ring: ['#FF6B8A', '#B0103F'], ink: '#FF7A97' };
-const legendary: Tier = { ring: ['#FDE68A', '#F97316', '#E11D48', '#8B5CF6'], ink: '#FFE08A', glow: true };
+const legendary: Tier = { ring: ['#FDE68A', '#F97316', '#E11D48', '#8B5CF6'], ink: '#FFE08A', glow: true, glowColor: '#F7B731' };
+/** Mythic 1000+: purple into gold, as asked for the legendary mythic frame. */
+const mythicLegendary: Tier = { ring: ['#C4B5FD', '#8B5CF6', '#F7B731', '#FDE68A'], ink: '#FDE68A', glow: true, glowColor: '#A78BFA' };
 
 /** PUBG collection level tiers: under 50 plain, 50+ purple, 70+ gold, 87+ mythic red, 95+ legendary. */
 export function collectionTier(level: number): Tier {
@@ -27,7 +30,7 @@ export function collectionTier(level: number): Tier {
 }
 /** Mythic count tiers: 300+ ruby, 500+ royal gold, 1000+ legendary. */
 export function mythicTier(count: number): Tier {
-  if (count >= 1000) return legendary;
+  if (count >= 1000) return mythicLegendary;
   if (count >= 500) return gold;
   if (count >= 300) return ruby;
   return plain;
@@ -36,8 +39,37 @@ export function mythicTier(count: number): Tier {
 function Frame({ tier, children, compact }: { tier: Tier; children: ReactNode; compact?: boolean }) {
   return (
     <LinearGradient colors={tier.ring} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-      style={[styles.ring, compact && styles.ringCompact, tier.glow && styles.glow]}>
+      style={[styles.ring, compact && styles.ringCompact, tier.glow && [styles.glow, { shadowColor: tier.glowColor ?? '#F7B731' }]]}>
       <View style={[styles.plate, compact && styles.plateCompact]}>{children}</View>
+    </LinearGradient>
+  );
+}
+
+const emblem = require('../../assets/x/collection_emblem.png');
+
+/**
+ * The collection-level emblem: the crystal artwork with the seller's real level in its centre,
+ * inside a ring whose colour follows the level tier (plain, purple 50+, gold 70+, mythic red 87+,
+ * legendary 95+ with a soft glow). Works for any level, 101 and beyond.
+ */
+export function CollectionEmblem({ level, size = 40 }: { level: number; size?: number }) {
+  const t = collectionTier(level);
+  const ring = Math.max(2, Math.round(size * 0.07));
+  const digits = String(level).length;
+  // The gem's flat centre is about 46% of the artwork; the number is sized to sit inside it.
+  const fontSize = Math.round(size * (digits >= 3 ? 0.3 : 0.37));
+  return (
+    <LinearGradient colors={t.ring} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+      style={[{ width: size + ring * 2, height: size + ring * 2, borderRadius: size, padding: ring },
+        t.glow && [styles.glow, { shadowColor: t.glowColor ?? '#F7B731' }]]}>
+      <View style={[styles.emblemPlate, { borderRadius: size }]}>
+        <Image source={emblem} style={{ width: size * 0.96, height: size * 0.96 }} contentFit="contain" accessibilityIgnoresInvertColors />
+        <View style={StyleSheet.absoluteFill} pointerEvents="none">
+          <View style={styles.emblemCentre}>
+            <Text allowFontScaling={false} style={[styles.emblemNum, { fontSize, color: level >= 70 ? '#FFF6D6' : '#FFFFFF' }]}>{level}</Text>
+          </View>
+        </View>
+      </View>
     </LinearGradient>
   );
 }
@@ -45,13 +77,18 @@ function Frame({ tier, children, compact }: { tier: Tier; children: ReactNode; c
 export function CollectionBadge({ level, compact }: { level: number; compact?: boolean }) {
   const t = collectionTier(level);
   return (
-    <Frame tier={t} compact={compact}>
-      <Ionicons name="albums" size={compact ? 11 : 14} color={t.ink} />
-      <Num size={compact ? 12 : 15} color={t.ink}>{level}</Num>
-      {!compact && <Label size={11} color={colors.textSoft}>مجموعات</Label>}
-    </Frame>
+    <View style={styles.collection} accessible accessibilityLabel={`مستوى المجموعات ${level}`}>
+      <CollectionEmblem level={level} size={compact ? 44 : 58} />
+      <View style={{ gap: 0, flexShrink: 1 }}>
+        <Label size={compact ? 12 : 13} weight="bold" color={t.ink} numberOfLines={1}>{compact ? 'مجموعات' : 'مستوى المجموعات'}</Label>
+        <Label size={11} color={colors.muted}>{collectionTierName(level)}</Label>
+      </View>
+    </View>
   );
 }
+
+export const collectionTierName = (level: number) =>
+  level >= 95 ? 'أسطوري' : level >= 87 ? 'ميثيك' : level >= 70 ? 'ذهبي' : level >= 50 ? 'بنفسجي' : 'عادي';
 
 export function MythicBadge({ count, compact }: { count: number; compact?: boolean }) {
   const t = mythicTier(count);
@@ -64,9 +101,9 @@ export function MythicBadge({ count, compact }: { count: number; compact?: boole
   );
 }
 
-/** Upgraded guns get a soft golden glow past 50. */
+/** Upgraded guns get a quiet golden glow from 50 up. */
 export function GunsBadge({ upgraded, maxed, compact }: { upgraded: number; maxed: number; compact?: boolean }) {
-  const t = upgraded > 50 ? { ...gold, glow: true } : plain;
+  const t: Tier = upgraded >= 50 ? { ...gold, glow: true, glowColor: '#F7B731' } : plain;
   return (
     <Frame tier={t} compact={compact}>
       <Ionicons name="flash" size={compact ? 11 : 14} color={t.ink} />
@@ -102,7 +139,15 @@ export function RareTag({ item, small }: { item: RareItem; small?: boolean }) {
 const styles = StyleSheet.create({
   ring: { borderRadius: radius.pill, padding: 1.5, alignSelf: 'flex-start' },
   ringCompact: { padding: 1 },
-  glow: { shadowColor: '#F7B731', shadowOpacity: 0.55, shadowRadius: 8, shadowOffset: { width: 0, height: 0 }, elevation: 6 },
+  glow: { shadowColor: '#F7B731', shadowOpacity: 0.5, shadowRadius: 7, shadowOffset: { width: 0, height: 0 }, elevation: 5 },
+  badgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, alignItems: 'center' },
+  collection: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' },
+  emblemPlate: { flex: 1, backgroundColor: '#120C2A', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  emblemCentre: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  emblemNum: {
+    fontFamily: fonts.number, includeFontPadding: false, textAlign: 'center', writingDirection: 'ltr',
+    textShadowColor: 'rgba(10,4,36,0.95)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4, letterSpacing: -0.3,
+  },
   plate: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#120C2A', borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4 },
   plateCompact: { paddingHorizontal: 7, paddingVertical: 2 },
   sep: { width: 1, height: 12, backgroundColor: colors.lineStrong, marginHorizontal: 2 },
@@ -112,3 +157,28 @@ const styles = StyleSheet.create({
   },
   rareSmall: { paddingHorizontal: 7, paddingVertical: 2 },
 });
+
+/**
+ * The account facts buyers compare first, shown on every listing card: the collection emblem,
+ * mythic count, upgraded/maxed guns, X-suits and the first rare item.
+ */
+export function AccountBadges({ a }: { a: AccountSummary }) {
+  const { data: rares } = useQuery(fetchRareItems, [] as RareItem[]);
+  const named = a.rares.map((k) => rares.find((r) => r.key === k)).filter(Boolean) as RareItem[];
+  return (
+    <View style={{ gap: 5 }}>
+      {a.collection > 0 && <CollectionBadge level={a.collection} compact />}
+      <View style={styles.badgeRow}>
+        {a.mythic > 0 && <MythicBadge count={a.mythic} compact />}
+        {(a.upgraded > 0 || a.maxed > 0) && <GunsBadge upgraded={a.upgraded} maxed={a.maxed} compact />}
+        {a.xSuits > 0 && <StatChip icon="sparkles" value={a.xSuits} label="X" />}
+      </View>
+      {named.length > 0 && (
+        <View style={styles.badgeRow}>
+          <RareTag item={named[0]} small />
+          {named.length > 1 && <Label size={11} color={colors.gold}>{`+${named.length - 1} نوادر`}</Label>}
+        </View>
+      )}
+    </View>
+  );
+}
