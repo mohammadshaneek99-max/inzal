@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  ASC_KEY_ID: 2DHTYK99LG
+  ASC_KEY_ID: 4FG9LY28MB
   ASC_ISSUER_ID: 2c94b229-afb9-49c2-a355-6c31edc36807
   APPLE_TEAM_ID: TM4F2HT4N6
 
