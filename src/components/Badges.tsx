@@ -54,23 +54,40 @@ const emblem = require('../../assets/x/collection_emblem.png');
  */
 export function CollectionEmblem({ level, size = 40 }: { level: number; size?: number }) {
   const t = collectionTier(level);
-  const ring = Math.max(2, Math.round(size * 0.07));
+  const ring = Math.max(2, Math.round(size * 0.065));
   const digits = String(level).length;
-  // The gem's flat centre is about 46% of the artwork; the number is sized to sit inside it.
-  const fontSize = Math.round(size * (digits >= 3 ? 0.3 : 0.37));
+  // Heavy condensed digits sized to fill the gem's centre, three digits included.
+  const fontSize = Math.round(size * (digits >= 3 ? 0.42 : 0.5));
+  const fill = level >= 95 ? '#FFE9A8' : level >= 70 ? '#FFF3CC' : '#FFFDF7';
   return (
     <LinearGradient colors={t.ring} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
       style={[{ width: size + ring * 2, height: size + ring * 2, borderRadius: size, padding: ring },
         t.glow && [styles.glow, { shadowColor: t.glowColor ?? '#F7B731' }]]}>
       <View style={[styles.emblemPlate, { borderRadius: size }]}>
-        <Image source={emblem} style={{ width: size * 0.96, height: size * 0.96 }} contentFit="contain" accessibilityIgnoresInvertColors />
-        <View style={StyleSheet.absoluteFill} pointerEvents="none">
-          <View style={styles.emblemCentre}>
-            <Text allowFontScaling={false} style={[styles.emblemNum, { fontSize, color: level >= 70 ? '#FFF6D6' : '#FFFFFF' }]}>{level}</Text>
-          </View>
+        <Image source={emblem} style={{ width: size * 1.02, height: size * 1.02 }} contentFit="contain" accessibilityIgnoresInvertColors />
+        <View style={[StyleSheet.absoluteFill, styles.emblemCentre]} pointerEvents="none">
+          <EmblemNumber value={String(level)} fontSize={fontSize} fill={fill} />
         </View>
       </View>
     </LinearGradient>
+  );
+}
+
+/**
+ * React Native has no text stroke, so the dark outline is drawn by stacking the number in the
+ * outline colour at eight small offsets, then the bright fill on top (with a soft drop shadow).
+ */
+function EmblemNumber({ value, fontSize, fill }: { value: string; fontSize: number; fill: string }) {
+  const w = Math.max(1, Math.round(fontSize * 0.075));
+  const offsets = [[-w, 0], [w, 0], [0, -w], [0, w], [-w, -w], [w, -w], [-w, w], [w, w]];
+  const base = [styles.emblemNum, { fontSize, lineHeight: Math.round(fontSize * 1.05) }];
+  return (
+    <View>
+      {offsets.map(([x, y], i) => (
+        <Text key={i} allowFontScaling={false} style={[base, styles.emblemStroke, { transform: [{ translateX: x }, { translateY: y }] }]}>{value}</Text>
+      ))}
+      <Text allowFontScaling={false} style={[base, { color: fill }, styles.emblemFill]}>{value}</Text>
+    </View>
   );
 }
 
@@ -78,7 +95,7 @@ export function CollectionBadge({ level, compact }: { level: number; compact?: b
   const t = collectionTier(level);
   return (
     <View style={styles.collection} accessible accessibilityLabel={`مستوى المجموعات ${level}`}>
-      <CollectionEmblem level={level} size={compact ? 44 : 58} />
+      <CollectionEmblem level={level} size={compact ? 54 : 66} />
       <View style={{ gap: 0, flexShrink: 1 }}>
         <Label size={compact ? 12 : 13} weight="bold" color={t.ink} numberOfLines={1}>{compact ? 'مجموعات' : 'مستوى المجموعات'}</Label>
         <Label size={11} color={colors.muted}>{collectionTierName(level)}</Label>
@@ -144,10 +161,9 @@ const styles = StyleSheet.create({
   collection: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' },
   emblemPlate: { flex: 1, backgroundColor: '#120C2A', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   emblemCentre: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  emblemNum: {
-    fontFamily: fonts.number, includeFontPadding: false, textAlign: 'center', writingDirection: 'ltr',
-    textShadowColor: 'rgba(10,4,36,0.95)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4, letterSpacing: -0.3,
-  },
+  emblemNum: { fontFamily: fonts.emblem, includeFontPadding: false, textAlign: 'center', writingDirection: 'ltr', letterSpacing: 0.2 },
+  emblemStroke: { position: 'absolute', left: 0, right: 0, color: '#140A33' },
+  emblemFill: { textShadowColor: 'rgba(0,0,0,0.6)', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 3 },
   plate: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#120C2A', borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4 },
   plateCompact: { paddingHorizontal: 7, paddingVertical: 2 },
   sep: { width: 1, height: 12, backgroundColor: colors.lineStrong, marginHorizontal: 2 },
