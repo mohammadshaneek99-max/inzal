@@ -2,7 +2,8 @@
 // database keys (web previews), so screens work the same in both modes.
 import { isLive, supabase } from '../lib/supabase';
 import * as mock from './mock';
-import type { AccountListing, ChatMessage, Conversation, LedgerItem, OrderRow, OrderStatus, Rank } from './mock';
+import type { AccountListing, CategoryKey, ChatMessage, Conversation, LedgerItem, OrderRow, OrderStatus, Rank } from './mock';
+import { categorySlug, dbSort, hasAccountFilters, toDbFilters, type CatalogFilters } from './filters';
 
 type Img = number | { uri: string };
 
@@ -57,24 +58,50 @@ export async function categoryId(slug: string): Promise<number | null> {
   return categoryIds?.[slug] ?? null;
 }
 
-export type ListingFilters = { rank?: Rank | null; xSuitsOnly?: boolean; q?: string; sort?: 'new' | 'cheap' | 'expensive' };
+// ---------------------------------------------------------------------------
+// Catalogue search (all eight home categories)
+// ---------------------------------------------------------------------------
+export type CatalogItem = ListingCardData & {
+  account: null | { level: number; rank: Rank | null; xSuits: number; mythic: number; guns: string[] };
+};
 
-export async function fetchAccountListings(f: ListingFilters): Promise<AccountListing[]> {
-  if (!isLive) return mock.accountListings;
-  const cat = await categoryId('accounts');
-  const filters: Record<string, unknown> = {};
-  if (f.rank) filters.ranks = [f.rank];
-  if (f.xSuitsOnly) filters.x_suits_min = 1;
-  if (f.q) filters.q = f.q;
-  const sort = f.sort === 'cheap' ? 'price_asc' : f.sort === 'expensive' ? 'price_desc' : 'newest';
-  const { data, error } = await db().rpc('search_listings', { p_category: cat, p_filters: filters, p_sort: sort, p_limit: 40 });
+export async function searchCatalog(key: CategoryKey, f: CatalogFilters): Promise<CatalogItem[]> {
+  const withAccount = hasAccountFilters(key);
+  if (!isLive) {
+    if (withAccount) {
+      return mock.accountListings.map((a) => ({
+        id: a.id, title: a.title, price: a.price, image: a.image, href: `/listing/${a.id}`, storeName: a.store,
+        storeVerified: a.verified, rating: 4.8, reviews: 120, instant: false, endsAt: null,
+        account: { level: a.level, rank: a.rank, xSuits: a.xSuits, mythic: 0, guns: [] },
+      }));
+    }
+    return [];
+  }
+  const cat = await categoryId(categorySlug[key]);
+  if (cat == null) return [];
+  const { data, error } = await db().rpc('search_listings', {
+    p_category: cat, p_filters: toDbFilters(f, withAccount), p_sort: dbSort[f.sort], p_limit: 50,
+  });
   if (error) throw error;
   return (data ?? []).map((r: Record<string, any>) => ({
-    id: r.listing_id, title: r.title, price: Number(r.price_usdt), level: r.account_level ?? 0,
-    collection: r.collection_level ?? 0, rank: (r.highest_rank ?? 'ace') as Rank, xSuits: r.x_suits ?? 0,
-    upgradedGuns: r.upgradable_guns ?? 0, popularity: 0, image: mediaUrl(r.cover_path, 'accounts') as never,
-    store: r.store_name, verified: !!r.store_verified,
+    id: r.listing_id, title: r.title, price: Number(r.price_usdt), image: mediaUrl(r.cover_path, categorySlug[key]),
+    href: `/listing/${r.listing_id}`, storeName: r.store_name, storeVerified: !!r.store_verified,
+    rating: Number(r.store_rating ?? 0), reviews: r.store_reviews ?? 0, instant: !!r.instant, endsAt: null,
+    account: withAccount ? {
+      level: r.account_level ?? 0, rank: (r.highest_rank ?? null) as Rank | null, xSuits: r.x_suits ?? 0,
+      mythic: r.mythic_items ?? 0, guns: r.upgraded_gun_list ?? [],
+    } : null,
   }));
+}
+
+export type Season = { title: string; endsAt: string };
+/** The running season of a kind (e.g. the popularity battle), if an admin has set one up. */
+export async function fetchActiveSeason(kind: 'popularity_battle' | 'new_season' | 'metro_chapter' | 'ramadan' | 'custom'): Promise<Season | null> {
+  if (!isLive) return null;
+  const now = new Date().toISOString();
+  const { data } = await db().from('seasons').select('title_ar, ends_at').eq('kind', kind)
+    .lte('starts_at', now).gt('ends_at', now).order('ends_at').limit(1).maybeSingle();
+  return data ? { title: data.title_ar, endsAt: data.ends_at } : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -122,12 +149,18 @@ export async function fetchOffers(): Promise<ListingCardData[]> {
   return out;
 }
 
+export type ListingReview = { id: string; rating: number; comment: string | null; when: string };
 export type ListingDetail = {
-  id: string; title: string; price: number; description: string | null; image: Img; categorySlug: string;
-  deliveryMethod: string; storeId: string; storeName: string; storeRating: number | null; storeDeals: number;
-  storeVerified: boolean; specs: null | {
-    level: number; collection: number; rank: Rank | null; xSuits: number; upgradedGuns: number;
-    popularity: number; vehicles: number; linkEmail: string; linkPhone: string;
+  id: string; title: string; price: number; description: string | null; categorySlug: string;
+  media: { kind: 'image' | 'video'; source: Img | string }[];
+  deliveryMethod: string; instant: boolean; etaMinutes: number | null; warrantyDays: number;
+  storeId: string; storeName: string; storeRating: number; storeReviews: number; storeDeals: number;
+  storeDisputed: number; storeVerified: boolean; storeResponseMinutes: number | null; storeSince: string | null;
+  reviews: ListingReview[];
+  specs: null | {
+    region: string | null; level: number; collection: number; rank: Rank | null; xSuits: number; mythic: number;
+    upgradedGuns: number; maxedGuns: number; guns: string[]; vehicles: number; killMessages: number; popularity: number;
+    links: { email: string; phone: string; facebook: string; twitter: string }; thirdLinkFree: boolean;
   };
 };
 
@@ -135,30 +168,56 @@ export async function fetchListing(id: string): Promise<ListingDetail | null> {
   if (!isLive) {
     const a = mock.accountListings.find((x) => x.id === id) ?? mock.accountListings[0];
     return {
-      id: a.id, title: a.title, price: a.price, description: null, image: a.image, categorySlug: 'accounts',
-      deliveryMethod: 'account_handover', storeId: 'nakhba', storeName: a.store, storeRating: 4.9, storeDeals: 1284,
-      storeVerified: a.verified, specs: {
-        level: a.level, collection: a.collection, rank: a.rank, xSuits: a.xSuits, upgradedGuns: a.upgradedGuns,
-        popularity: a.popularity, vehicles: 0, linkEmail: 'changeable', linkPhone: 'changeable',
+      id: a.id, title: a.title, price: a.price, description: null, categorySlug: 'accounts',
+      media: [{ kind: 'image', source: a.image }], deliveryMethod: 'account_handover', instant: false, etaMinutes: 60, warrantyDays: 7,
+      storeId: 'nakhba', storeName: a.store, storeRating: 4.9, storeReviews: 320, storeDeals: 1284, storeDisputed: 3,
+      storeVerified: a.verified, storeResponseMinutes: 6, storeSince: '2026-01-01', reviews: [],
+      specs: {
+        region: 'global', level: a.level, collection: a.collection, rank: a.rank, xSuits: a.xSuits, mythic: 4,
+        upgradedGuns: a.upgradedGuns, maxedGuns: 2, guns: ['m416_glacier'], vehicles: 0, killMessages: 0, popularity: a.popularity,
+        links: { email: 'changeable', phone: 'changeable', facebook: 'none', twitter: 'none' }, thirdLinkFree: true,
       },
     };
   }
   const { data, error } = await db().from('listings')
-    .select('id, title, price_usdt, description, cover_path, delivery_method, category:categories(slug), store:stores(id, name, tier, rating_weighted, completed_deals), specs:account_specs(*)')
+    .select('id, title, price_usdt, description, cover_path, video_url, delivery_method, delivery_eta_minutes, warranty_days, category:categories(slug, default_warranty_days), store:stores(id, name, tier, rating_weighted, reviews_count, completed_deals, orders_disputed, avg_response_minutes, created_at), specs:account_specs(*), media:listing_media(storage_path, sort_order)')
     .eq('id', id).maybeSingle();
   if (error) throw error;
   if (!data) return null;
   const d = data as Record<string, any>;
   const s = Array.isArray(d.specs) ? d.specs[0] : d.specs;
+  const slug = d.category?.slug;
+
+  // Cover first, then the extra photos in the seller's order, then the video.
+  const media: ListingDetail['media'] = [];
+  const paths = new Set<string>();
+  if (d.cover_path) { media.push({ kind: 'image', source: mediaUrl(d.cover_path, slug) }); paths.add(d.cover_path); }
+  for (const m of [...(d.media ?? [])].sort((x: any, y: any) => x.sort_order - y.sort_order)) {
+    if (!paths.has(m.storage_path)) { media.push({ kind: 'image', source: mediaUrl(m.storage_path, slug) }); paths.add(m.storage_path); }
+  }
+  if (!media.length) media.push({ kind: 'image', source: mediaUrl(null, slug) });
+  if (d.video_url) media.push({ kind: 'video', source: d.video_url });
+
+  const { data: rv } = d.store?.id
+    ? await db().from('reviews').select('id, rating, comment, created_at').eq('store_id', d.store.id)
+        .order('created_at', { ascending: false }).limit(5)
+    : { data: [] as Record<string, any>[] };
+
   return {
-    id: d.id, title: d.title, price: Number(d.price_usdt), description: d.description,
-    image: mediaUrl(d.cover_path, d.category?.slug), categorySlug: d.category?.slug, deliveryMethod: d.delivery_method,
-    storeId: d.store?.id, storeName: d.store?.name, storeRating: d.store?.rating_weighted, storeDeals: d.store?.completed_deals ?? 0,
-    storeVerified: d.store?.tier !== 'new',
+    id: d.id, title: d.title, price: Number(d.price_usdt), description: d.description, categorySlug: slug, media,
+    deliveryMethod: d.delivery_method, etaMinutes: d.delivery_eta_minutes,
+    instant: isInstantDelivery(d.delivery_method, d.delivery_eta_minutes),
+    warrantyDays: d.warranty_days ?? d.category?.default_warranty_days ?? 0,
+    storeId: d.store?.id, storeName: d.store?.name ?? '', storeRating: Number(d.store?.rating_weighted ?? 0),
+    storeReviews: d.store?.reviews_count ?? 0, storeDeals: d.store?.completed_deals ?? 0, storeDisputed: d.store?.orders_disputed ?? 0,
+    storeVerified: d.store?.tier !== 'new', storeResponseMinutes: d.store?.avg_response_minutes ?? null, storeSince: d.store?.created_at ?? null,
+    reviews: (rv ?? []).map((r: Record<string, any>) => ({ id: r.id, rating: r.rating, comment: r.comment, when: ago(r.created_at) })),
     specs: s ? {
-      level: s.account_level, collection: s.collection_level, rank: s.highest_rank, xSuits: s.x_suits,
-      upgradedGuns: s.upgradable_guns, popularity: Number(s.popularity), vehicles: s.upgraded_vehicles,
-      linkEmail: s.link_email, linkPhone: s.link_phone,
+      region: s.region, level: s.account_level ?? 0, collection: s.collection_level ?? 0, rank: s.highest_rank, xSuits: s.x_suits ?? 0,
+      mythic: s.mythic_items ?? 0, upgradedGuns: s.upgradable_guns ?? 0, maxedGuns: s.maxed_guns ?? 0, guns: s.upgraded_gun_list ?? [],
+      vehicles: s.upgraded_vehicles ?? 0, killMessages: s.kill_messages ?? 0, popularity: Number(s.popularity ?? 0),
+      links: { email: s.link_email, phone: s.link_phone, facebook: s.link_facebook, twitter: s.link_twitter },
+      thirdLinkFree: !!s.third_link_free,
     } : null,
   };
 }
@@ -400,18 +459,27 @@ export async function fetchSellerStats(userId: string | undefined, storeId: stri
 
 export async function createListing(p: {
   storeId: string; categorySlug: string; title: string; price: number; description?: string;
-  specs?: { rank: Rank; level: number; collection: number; xSuits: number; guns: number };
+  warrantyDays?: number; etaMinutes?: number;
+  specs?: {
+    rank: Rank; level: number; collection: number; xSuits: number; guns: number; region: 'global' | 'korea';
+    mythic: number; gunList: string[]; links: Record<'email' | 'phone' | 'facebook' | 'twitter', 'changeable' | 'delayed' | 'locked' | 'none'>;
+  };
 }) {
   const cat = await categoryId(p.categorySlug);
   const { data, error } = await db().from('listings').insert({
     store_id: p.storeId, category_id: cat, title: p.title, price_usdt: p.price, description: p.description ?? null, status: 'draft',
+    ...(p.warrantyDays != null ? { warranty_days: p.warrantyDays } : {}),
+    ...(p.etaMinutes != null ? { delivery_eta_minutes: p.etaMinutes } : {}),
   }).select('id').single();
   if (error) throw error;
   if (p.specs) {
     const { error: e2 } = await db().from('account_specs').insert({
       listing_id: data.id, account_level: p.specs.level, collection_level: p.specs.collection, highest_rank: p.specs.rank,
-      x_suits: p.specs.xSuits, upgradable_guns: p.specs.guns, link_email: 'changeable', link_phone: 'changeable',
-      link_facebook: 'none', link_twitter: 'none', third_link_free: true,
+      x_suits: p.specs.xSuits, upgradable_guns: Math.max(p.specs.guns, p.specs.gunList.length), region: p.specs.region,
+      mythic_items: p.specs.mythic, upgraded_gun_list: p.specs.gunList,
+      link_email: p.specs.links.email, link_phone: p.specs.links.phone, link_facebook: p.specs.links.facebook,
+      link_twitter: p.specs.links.twitter,
+      third_link_free: Object.values(p.specs.links).some((v) => v === 'none'),
     });
     if (e2) throw e2;
   }

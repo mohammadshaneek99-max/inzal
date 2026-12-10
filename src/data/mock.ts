@@ -42,14 +42,6 @@ export const wallet = {
   ] as LedgerItem[],
 };
 
-export type PopularityPack = { id: string; title: string; points: number; price: number; image: ImageSourcePropType };
-// Demo prices only; real prices come from each store's listing.
-export const popularityPacks: PopularityPack[] = [
-  { id: 'jet', title: 'طائرة خاصة ذهبية', points: 500000, price: 109.99, image: require('../../assets/p/jet.webp') },
-  { id: 'car', title: 'سيارة رياضية ذهبية', points: 400000, price: 99.99, image: require('../../assets/p/car.webp') },
-  { id: 'heli', title: 'مروحية ذهبية', points: 225000, price: 86.99, image: require('../../assets/p/heli.webp') },
-];
-
 export const listing = {
   id: 'acc-7741',
   title: 'حساب مميز',
@@ -82,11 +74,6 @@ export const agents = [
 ];
 
 export const usdtAddress = 'TQ8f7hK2m9vYp4zR3nW6cB1xT5uJ8aZ4hN';
-
-export const conquerorModes = [
-  { id: 'classic', title: 'كونكر الكلاسيكي', sub: 'الوضع العادي، من أي رتبة لحد الكونكر', from: 79.99 },
-  { id: 'ultimate', title: 'كونكر Ultimate Royale', sub: 'رفع رتبة الألتيميت رويال لحد الأسطوري', from: 99.99 },
-];
 
 export type Rank = 'conqueror' | 'ace_dominator' | 'ace_master' | 'ace' | 'crown' | 'diamond';
 export const rankNames: Record<Rank, string> = {

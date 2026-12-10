@@ -33,7 +33,7 @@ export function DeliveryTag({ instant }: { instant: boolean }) {
  * Product card used for offers and listing grids. The title always gets two full lines, so
  * cards in a row stay the same height and nothing is cut mid-word on one line.
  */
-export function ListingCard({ item, width = 172 }: { item: ListingCardData; width?: DimensionValue }) {
+export function ListingCard({ item, width = 172, subtitle }: { item: ListingCardData; width?: DimensionValue; subtitle?: string }) {
   return (
     <Pressable accessibilityRole="button" style={{ width }}
       accessibilityLabel={`${item.title}، ${money(item.price)}، ${item.storeName}${item.instant ? '، تسليم فوري' : ''}`}
@@ -46,6 +46,7 @@ export function ListingCard({ item, width = 172 }: { item: ListingCardData; widt
           </View>
           <View style={styles.body}>
             <Label size={14} weight="heavy" numberOfLines={2} style={styles.title}>{item.title}</Label>
+            {subtitle ? <Label size={12} color={colors.muted} numberOfLines={1}>{subtitle}</Label> : null}
             <View style={styles.row}>
               <Label size={12} color={colors.textSoft} numberOfLines={1} style={{ flexShrink: 1 }}>{item.storeName}</Label>
               {item.storeVerified && <VerifiedBadge size={13} />}

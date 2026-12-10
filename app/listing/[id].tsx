@@ -1,12 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import { Field } from '../../src/components/kit';
-import { Button, Card, Label, Num, Rating, Screen, ScreenHeader, VerifiedBadge, money, type IconName } from '../../src/components/ui';
-import { fetchListing, placeOrder, type ListingDetail } from '../../src/data/api';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useVideoPlayer, VideoView } from 'expo-video';
+import { useCallback, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { EmptyState, Field } from '../../src/components/kit';
+import { DeliveryTag } from '../../src/components/ListingCard';
+import { Button, Card, Label, Num, Pill, Screen, ScreenHeader, VerifiedBadge, money, type IconName } from '../../src/components/ui';
+import { emptyWallet, fetchListing, fetchWallet, placeOrder, type ListingDetail } from '../../src/data/api';
+import { gunLabel, linkLabels, regions, type LinkKind } from '../../src/data/filters';
 import { rankNames } from '../../src/data/mock';
 import { ar } from '../../src/i18n/ar';
 import { useAuth } from '../../src/lib/auth';
@@ -16,7 +18,17 @@ import { useQuery } from '../../src/lib/useQuery';
 import { colors, radius, space } from '../../src/theme';
 
 const needsPlayerId = ['by_player_id', 'gift_friendship', 'in_match', 'clan_transfer'];
-const linkText: Record<string, string> = { changeable: 'قابل للتغيير', delayed: 'بعد فترة', locked: 'مقفول', none: 'غير مربوط' };
+const deliveryText: Record<string, string> = {
+  by_player_id: 'على الـ ID تبعك', gift_friendship: 'هدية بعد الصداقة', in_match: 'داخل المباراة',
+  account_handover: 'تسليم بيانات الحساب', redeem_code: 'كود استرداد', clan_transfer: 'نقل الكلان',
+  service_session: 'جلسة خدمة', file: 'ملف',
+};
+const linkText: Record<string, { label: string; tone: string }> = {
+  changeable: { label: 'بتقدر تغيّره', tone: colors.success },
+  delayed: { label: 'بيتغيّر بعد فترة', tone: colors.warn },
+  locked: { label: 'مقفول', tone: colors.danger },
+  none: { label: 'مش مربوط', tone: colors.muted },
+};
 const short = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n.toLocaleString('en-US'));
 
 function Spec({ icon, label, value }: { icon: IconName; label: string; value: string }) {
@@ -24,73 +36,179 @@ function Spec({ icon, label, value }: { icon: IconName; label: string; value: st
     <Card style={styles.spec}>
       <View style={styles.specTop}>
         <Label size={12} color={colors.textSoft} numberOfLines={1} style={{ flex: 1 }}>{label}</Label>
-        <Ionicons name={icon} size={20} color="#A78BFA" />
+        <Ionicons name={icon} size={18} color="#A78BFA" />
       </View>
-      <Label size={20} weight="heavy">{value}</Label>
+      <Label size={18} weight="heavy">{value}</Label>
     </Card>
   );
 }
 
-export default function ListingScreen() {
+function VideoSlide({ uri, width }: { uri: string; width: number }) {
+  const player = useVideoPlayer(uri, (p) => { p.loop = false; });
+  return <VideoView player={player} style={{ width, height: 260 }} contentFit="contain" nativeControls fullscreenOptions={{ enable: true }} />;
+}
+
+/** Photos and the stock video, one per page, with dots underneath. */
+function Gallery({ media }: { media: ListingDetail['media'] }) {
+  const { width: screen } = useWindowDimensions();
+  const width = Math.min(screen, 640) - space(8);
+  const [page, setPage] = useState(0);
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) =>
+    setPage(Math.round(e.nativeEvent.contentOffset.x / width));
+  // The carousel runs left-to-right on purpose: horizontal scroll offsets are reported
+  // differently per platform in RTL, and a fixed direction keeps the page dots correct.
+  return (
+    <View style={{ direction: 'ltr' }}>
+      <View style={styles.gallery}>
+        <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={onScroll}>
+          {media.map((m, i) => m.kind === 'video'
+            ? <VideoSlide key={`v${i}`} uri={m.source as string} width={width} />
+            : <Image key={`i${i}`} source={m.source as never} style={{ width, height: 260 }} contentFit="cover"
+                accessibilityLabel={`صورة ${i + 1} من ${media.length}`} />)}
+        </ScrollView>
+        {media.some((m) => m.kind === 'video') && (
+          <View style={styles.videoTag}><Ionicons name="videocam" size={13} color={colors.text} /><Label size={11} weight="bold">فيديو المخزن</Label></View>
+        )}
+      </View>
+      {media.length > 1 && (
+        <View style={styles.dots}>
+          {media.map((m, i) => <View key={i} style={[styles.dot, i === page && styles.dotOn]} />)}
+        </View>
+      )}
+    </View>
+  );
+}
+
+function ListingScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { session } = useAuth();
-  const { data: l } = useQuery<ListingDetail | null>(() => fetchListing(id), null, [id]);
+  const uid = session?.user.id;
+  const { data: l, loading } = useQuery<ListingDetail | null>(() => fetchListing(id), null, [id]);
+  const { data: wallet, reload: reloadWallet } = useQuery(() => fetchWallet(uid), emptyWallet, [uid]);
   const [playerUid, setPlayerUid] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [shortBy, setShortBy] = useState<number | null>(null);
+
+  // Coming back from the top-up screen: refresh the balance so the buyer can carry on.
+  useFocusEffect(useCallback(() => { if (uid) { reloadWallet(); setShortBy(null); } }, [uid, reloadWallet]));
+
+  const goTopup = () => router.push({ pathname: '/topup', params: { returnTo: `/listing/${id}`, need: shortBy?.toFixed(2) ?? '' } });
 
   const buy = async () => {
     if (!l) return;
     if (!isLive) { router.push('/order/INZ-482915'); return; }
     if (!session) { router.push('/login'); return; }
-    setBusy(true); setError(null);
+    setError(null);
+    // Friendly early check only; the server checks the balance again inside the same
+    // transaction that holds the money, and nothing is reserved if it falls short.
+    if (wallet.available < l.price) { setShortBy(Math.round((l.price - wallet.available) * 100) / 100); return; }
+    setBusy(true);
     try {
       const res = await placeOrder(l.id, { playerUid: playerUid.trim() || undefined, popularityOpen: l.categorySlug === 'popularity' });
       router.replace(`/order/${res.order_number}`);
     } catch (e) {
-      setError(errorText(e));
+      const hint = (e as { hint?: string })?.hint;
+      if (hint === 'insufficient_balance') { await reloadWallet(); setShortBy(Math.max(0.01, l.price - wallet.available)); }
+      else setError(errorText(e));
     } finally {
       setBusy(false);
     }
   };
 
-  if (!l) return <Screen><ScreenHeader title="" /><Label color={colors.muted} align="center">...</Label></Screen>;
+  if (!l) {
+    return (
+      <Screen><ScreenHeader title="" />
+        {loading ? <Label color={colors.muted} align="center">...</Label> : <EmptyState text="المنتج مش متوفر" icon="cube-outline" />}
+      </Screen>
+    );
+  }
   const s = l.specs;
+  const successRate = l.storeDeals + l.storeDisputed > 0 ? Math.round((l.storeDeals / (l.storeDeals + l.storeDisputed)) * 100) : null;
 
   return (
     <Screen
       footer={
         <View style={styles.footer}>
+          {shortBy != null && (
+            <Card style={styles.short}>
+              <Ionicons name="wallet-outline" size={22} color={colors.warn} />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Label size={14} weight="bold">رصيدك ما بكفي لهالطلب</Label>
+                <Label size={12} color={colors.textSoft}>
+                  {`رصيدك ${money(wallet.available)}، وناقصك ${money(shortBy)}. المنتج مش محجوز، اشحن وارجع كمّل.`}
+                </Label>
+              </View>
+              <Pressable accessibilityRole="button" onPress={goTopup} style={styles.topupBtn}>
+                <Label size={13} weight="heavy" color="#1E1400">اشحن</Label>
+              </Pressable>
+            </Card>
+          )}
           {error && <Label size={13} color={colors.danger} align="center">{error}</Label>}
-          <Button label={busy ? '...' : ar.listing.buy} icon="shield-checkmark" variant="gold" onPress={busy ? undefined : buy} />
+          <Button label={busy ? '...' : `اشترِ عبر الوسيط المضمون • ${money(l.price)}`} icon="shield-checkmark" variant="gold" onPress={busy ? undefined : buy} />
           <View style={styles.safe}>
-            <Ionicons name="shield-checkmark" size={14} color={colors.gold} />
-            <Label size={13} color={colors.textSoft}>{ar.listing.safeNote}</Label>
+            <Ionicons name="lock-closed" size={13} color={colors.gold} />
+            <Label size={12} color={colors.textSoft}>{ar.listing.safeNote}</Label>
           </View>
         </View>
       }>
-      <ScreenHeader title={l.title} />
+      <ScreenHeader title="تفاصيل المنتج" />
 
-      <View style={styles.hero}>
-        <Image source={l.image} style={StyleSheet.absoluteFill} contentFit="cover" />
-        <LinearGradient colors={['transparent', 'rgba(13,9,32,0.9)']} style={styles.heroShade} />
-        <Num size={30} color={colors.gold} style={styles.heroPrice}>{money(l.price)}</Num>
+      <Gallery media={l.media} />
+
+      <View style={{ gap: space(2), marginTop: space(4) }}>
+        <Label size={20} weight="heavy">{l.title}</Label>
+        <Num size={26} color={colors.gold}>{money(l.price)}</Num>
+        <View style={styles.tags}>
+          <DeliveryTag instant={l.instant} />
+          {l.warrantyDays > 0 && <Pill tone="success" icon="shield-checkmark">{`ضمان ${l.warrantyDays} يوم`}</Pill>}
+          <Pill icon="cube-outline">{deliveryText[l.deliveryMethod] ?? l.deliveryMethod}</Pill>
+          {l.etaMinutes != null && <Pill icon="time-outline">{`خلال ${l.etaMinutes} دقيقة`}</Pill>}
+        </View>
       </View>
 
-      {s && (
+      {s && <>
+        <Label size={17} weight="heavy" style={styles.h}>المواصفات</Label>
         <View style={styles.specs}>
-          {s.rank && <Spec icon="trophy" label="أعلى رتبة" value={rankNames[s.rank as keyof typeof rankNames] ?? s.rank} />}
+          {s.rank && <Spec icon="trophy" label="أعلى رتبة" value={rankNames[s.rank] ?? s.rank} />}
           <Spec icon="bar-chart" label={ar.listing.level} value={String(s.level)} />
           <Spec icon="albums" label="مستوى الكولكشن" value={String(s.collection)} />
+          {s.region && <Spec icon="globe-outline" label="السيرفر" value={regions.find((r) => r.key === s.region)?.label ?? s.region} />}
+          <Spec icon="diamond" label="ميثيك" value={String(s.mythic)} />
           <Spec icon="sparkles" label="بدلات X" value={String(s.xSuits)} />
-          <Spec icon="flash" label={ar.listing.upgradedGuns} value={String(s.upgradedGuns)} />
+          <Spec icon="flash" label="أسلحة مطوّرة" value={String(s.upgradedGuns)} />
+          {s.maxedGuns > 0 && <Spec icon="star" label="أسلحة ماكس" value={String(s.maxedGuns)} />}
+          {s.vehicles > 0 && <Spec icon="car-sport" label="سيارات مطوّرة" value={String(s.vehicles)} />}
+          {s.killMessages > 0 && <Spec icon="chatbox-ellipses" label="رسائل قتل" value={String(s.killMessages)} />}
           {s.popularity > 0 && <Spec icon="flame" label="الشعبية" value={short(s.popularity)} />}
-          <Spec icon="mail" label="ربط البريد" value={linkText[s.linkEmail] ?? s.linkEmail} />
-          <Spec icon="call" label="ربط الهاتف" value={linkText[s.linkPhone] ?? s.linkPhone} />
         </View>
-      )}
 
-      {l.description && <Card style={{ marginTop: space(3) }}><Label size={14} color={colors.textSoft}>{l.description}</Label></Card>}
+        {s.guns.length > 0 && (
+          <Card style={{ gap: space(2), marginTop: space(3) }}>
+            <Label size={14} weight="heavy">الأسلحة المطوّرة</Label>
+            <View style={styles.tags}>{s.guns.map((g) => <Pill key={g} tone="gold" icon="flash">{gunLabel(g)}</Pill>)}</View>
+          </Card>
+        )}
+
+        <Card style={{ gap: space(2), marginTop: space(3) }}>
+          <Label size={14} weight="heavy">طرق الربط</Label>
+          {(Object.keys(linkLabels) as LinkKind[]).map((k) => {
+            const t = linkText[s.links[k]] ?? { label: s.links[k] ?? '-', tone: colors.muted };
+            return (
+              <View key={k} style={styles.linkRow}>
+                <Label size={14} style={{ flex: 1 }}>{linkLabels[k]}</Label>
+                <Label size={13} weight="bold" color={t.tone}>{t.label}</Label>
+              </View>
+            );
+          })}
+          {s.thirdLinkFree && <Label size={12} color={colors.success}>في خانة ربط ثالثة فاضية تربط عليها حسابك.</Label>}
+        </Card>
+      </>}
+
+      {l.description && <>
+        <Label size={17} weight="heavy" style={styles.h}>الوصف</Label>
+        <Card><Label size={14} color={colors.textSoft}>{l.description}</Label></Card>
+      </>}
 
       {needsPlayerId.includes(l.deliveryMethod) && (
         <View style={{ marginTop: space(4) }}>
@@ -98,32 +216,84 @@ export default function ListingScreen() {
         </View>
       )}
 
-      <Pressable accessibilityRole="button" accessibilityLabel={l.storeName} onPress={() => router.push(`/store/${l.storeId}`)}>
-        <Card style={styles.store}>
-          <Image source={require('../../assets/x/shop.png')} style={{ width: 50, height: 50 }} contentFit="contain" />
-          <View style={{ flex: 1, gap: 4 }}>
-            <View style={styles.row}>
-              <Label size={16} weight="heavy">{l.storeName}</Label>
-              {l.storeVerified && <VerifiedBadge />}
+      <Label size={17} weight="heavy" style={styles.h}>البائع</Label>
+      <Pressable accessibilityRole="button" accessibilityLabel={`متجر ${l.storeName}`} onPress={() => router.push(`/store/${l.storeId}`)}>
+        <Card style={{ gap: space(3) }}>
+          <View style={styles.row}>
+            <Image source={require('../../assets/x/shop.png')} style={{ width: 48, height: 48 }} contentFit="contain" />
+            <View style={{ flex: 1, gap: 2 }}>
+              <View style={styles.row}>
+                <Label size={16} weight="heavy">{l.storeName}</Label>
+                {l.storeVerified && <VerifiedBadge />}
+              </View>
+              {l.storeRating > 0 ? (
+                <View style={styles.row}>
+                  <Ionicons name="star" size={13} color={colors.gold} />
+                  <Num size={13} color={colors.textSoft}>{l.storeRating.toFixed(1)}</Num>
+                  <Label size={12} color={colors.muted}>{`(${l.storeReviews} تقييم)`}</Label>
+                </View>
+              ) : <Label size={12} color={colors.muted}>متجر جديد</Label>}
             </View>
-            {l.storeRating ? <Rating value={Number(l.storeRating)} count={String(l.storeDeals)} /> : <Label size={12} color={colors.muted}>متجر جديد</Label>}
+            <Ionicons name="chevron-back" size={20} color={colors.muted} />
           </View>
-          <Ionicons name="chevron-back" size={20} color={colors.muted} />
+          <View style={styles.stats}>
+            <View style={styles.stat}><Num size={17}>{l.storeDeals}</Num><Label size={11} color={colors.muted} align="center">صفقة ناجحة</Label></View>
+            <View style={styles.stat}><Num size={17}>{successRate != null ? `${successRate}%` : '-'}</Num><Label size={11} color={colors.muted} align="center">بدون نزاع</Label></View>
+            <View style={styles.stat}><Num size={17}>{l.storeResponseMinutes != null ? `${l.storeResponseMinutes}m` : '-'}</Num><Label size={11} color={colors.muted} align="center">سرعة الرد</Label></View>
+          </View>
         </Card>
       </Pressable>
+
+      {l.reviews.length > 0 && (
+        <View style={{ gap: space(2), marginTop: space(3) }}>
+          {l.reviews.map((r) => (
+            <Card key={r.id} style={{ gap: 4 }}>
+              <View style={styles.row}>
+                {Array.from({ length: 5 }, (_, i) => <Ionicons key={i} name={i < r.rating ? 'star' : 'star-outline'} size={13} color={colors.gold} />)}
+                <Label size={11} color={colors.muted} style={{ flex: 1 }} align="end">{r.when}</Label>
+              </View>
+              {r.comment && <Label size={13} color={colors.textSoft}>{r.comment}</Label>}
+            </Card>
+          ))}
+        </View>
+      )}
+
+      <Card style={[styles.escrow]}>
+        <Ionicons name="shield-checkmark" size={26} color={colors.success} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <Label size={14} weight="heavy">كيف بيحميك الوسيط المضمون؟</Label>
+          <Label size={12} color={colors.textSoft}>
+            المبلغ بينحجز عند إنزال وما بيوصل للبائع إلا بعد ما تستلم وتفحص. وإذا في مشكلة بتفتح نزاع ودعم إنزال بيتدخل.
+          </Label>
+        </View>
+      </Card>
     </Screen>
   );
 }
 
+export default ListingScreen;
+
 const styles = StyleSheet.create({
-  hero: { height: 230, borderRadius: radius.xl, overflow: 'hidden', borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface },
-  heroShade: { position: 'absolute', start: 0, end: 0, bottom: 0, height: 90 },
-  heroPrice: { position: 'absolute', bottom: space(3), end: space(4) },
-  specs: { flexDirection: 'row', flexWrap: 'wrap', gap: space(2), marginTop: space(3) },
+  gallery: { height: 260, borderRadius: radius.xl, overflow: 'hidden', borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface },
+  videoTag: {
+    position: 'absolute', top: space(3), start: space(3), flexDirection: 'row', alignItems: 'center', gap: 4,
+    backgroundColor: 'rgba(0,0,0,0.55)', paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.pill,
+  },
+  dots: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: space(2) },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.surfaceHigh },
+  dotOn: { width: 18, backgroundColor: colors.primaryBright },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: space(2) },
+  h: { marginTop: space(5), marginBottom: space(2) },
+  specs: { flexDirection: 'row', flexWrap: 'wrap', gap: space(2) },
   spec: { width: '48.5%', gap: space(1), paddingVertical: space(3) },
   specTop: { flexDirection: 'row', alignItems: 'center', gap: space(2) },
-  store: { flexDirection: 'row', alignItems: 'center', gap: space(3), marginTop: space(3), paddingVertical: space(3) },
+  linkRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 4, borderTopWidth: 1, borderColor: colors.line },
   row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  stats: { flexDirection: 'row', gap: space(2) },
+  stat: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: space(2), borderRadius: radius.md, backgroundColor: colors.surface },
+  escrow: { flexDirection: 'row', alignItems: 'center', gap: space(3), marginTop: space(4) },
+  short: { flexDirection: 'row', alignItems: 'center', gap: space(3), borderColor: colors.warn + '66' },
+  topupBtn: { backgroundColor: colors.gold, paddingHorizontal: space(4), height: 38, borderRadius: radius.md, justifyContent: 'center' },
   footer: { paddingHorizontal: space(4), paddingTop: space(3), paddingBottom: space(4), gap: space(2), backgroundColor: colors.bg },
   safe: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
 });

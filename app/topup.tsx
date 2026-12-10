@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Chip, Field, requireAuth } from '../src/components/kit';
@@ -74,6 +75,10 @@ function Topup() {
   const [sentRef, setSentRef] = useState<string | null>(null);
   const { data: agents } = useQuery(fetchAgents, [] as Agent[]);
   const { data: address } = useQuery(() => fetchDepositAddress(session?.user.id), null as string | null, [session?.user.id]);
+  // Sent here from a product the buyer could not afford yet: offer the way back to it.
+  const { returnTo, need } = useLocalSearchParams<{ returnTo?: string; need?: string }>();
+  const backTo = typeof returnTo === 'string' && /^\/listing\/[\w-]+$/.test(returnTo) ? returnTo : null;
+  const goBack = () => (router.canGoBack() ? router.back() : backTo && router.replace(backTo as never));
 
   const copy = async () => {
     if (!address) return;
@@ -85,6 +90,18 @@ function Topup() {
   return (
     <Screen>
       <ScreenHeader title={ar.topup.title} />
+      {backTo && (
+        <Card style={styles.returnCard}>
+          <Ionicons name="cart-outline" size={22} color={colors.gold} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Label size={14} weight="bold">{need ? `ناقصك $${need} لإكمال طلبك` : 'اشحن وكمّل طلبك'}</Label>
+            <Label size={12} color={colors.textSoft}>المنتج مش محجوز. لما يوصل الرصيد ارجع واضغط شراء.</Label>
+          </View>
+          <Pressable accessibilityRole="button" onPress={goBack} style={styles.returnBtn}>
+            <Label size={13} weight="heavy" color={colors.text}>رجوع للمنتج</Label>
+          </Pressable>
+        </Card>
+      )}
       <View style={styles.methods}>
         <MethodCard active={method === 'usdt'} onPress={() => setMethod('usdt')} title={ar.topup.usdt} sub={ar.topup.usdtSub}
           icon={<View style={styles.tether}><Label size={22} weight="heavy" align="center">₮</Label></View>} />
@@ -156,6 +173,8 @@ function Topup() {
 }
 
 const styles = StyleSheet.create({
+  returnCard: { flexDirection: 'row', alignItems: 'center', gap: space(3), marginBottom: space(3), borderColor: colors.gold + '55' },
+  returnBtn: { backgroundColor: colors.primary, paddingHorizontal: space(3), height: 36, borderRadius: radius.md, justifyContent: 'center' },
   methods: { flexDirection: 'row', gap: space(3) },
   method: { alignItems: 'center', gap: space(1), paddingVertical: space(5), minHeight: 140, justifyContent: 'center' },
   check: {
