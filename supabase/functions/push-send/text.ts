@@ -1,31 +1,29 @@
-// Arabic title/body/link for each notification kind. Mirrors describeNotification in the app
-// (src/data/api.ts); keep both in step when a kind is added.
+// Lock-screen text for each notification kind. Deliberately generic: an order number at most,
+// never amounts, references, codes or message content (anyone can read a lock screen).
+// The full text stays inside the app (describeNotification in src/data/api.ts).
 type P = Record<string, any>;
+const MORE = 'افتح إنزال للتفاصيل.';
 export function describe(kind: string, p: P): { title: string; body: string; href: string | null } {
-  const order = p?.number ? `/order/${p.number}` : null;
+  const num = typeof p?.number === 'string' ? p.number : '';
+  const order = num ? `/order/${num}` : null;
   switch (kind) {
-    case 'order_new': return { title: 'طلب جديد على متجرك', body: `الطلب ${p.number} بانتظار قبولك.`, href: order };
-    case 'order_update': return {
-      title: p.status === 'accepted' ? 'البائع قبل طلبك' : p.status === 'delivered' ? 'البائع سلّم طلبك' : p.status === 'completed' ? 'اكتمل الطلب' : 'تحديث على طلبك',
-      body: p.status === 'delivered' ? `افحص الطلب ${p.number} وأكّد الاستلام.` : `الطلب ${p.number ?? ''}`, href: order };
-    case 'dispute_update': return { title: p.status === 'opened' ? 'انفتح نزاع' : 'تحديث على النزاع', body: `الطلب ${p.number ?? ''}`, href: order };
-    case 'new_message': return { title: 'رسالة جديدة', body: 'عندك رسالة جديدة بالمحادثات.', href: p?.conversation_id ? `/chat/${p.conversation_id}` : null };
-    case 'topup_update': return { title: p.status === 'confirmed' ? 'انضاف الرصيد' : p.status === 'rejected' ? 'انرفض طلب الشحن' : 'طلب شحن', body: p.reference ?? '', href: '/transactions' };
-    case 'withdrawal_update': return { title: p.status === 'paid' ? 'انحوّل السحب' : 'تحديث على السحب', body: p.reference ?? '', href: '/transactions' };
-    case 'ticket_reply': return { title: 'ردّ الدعم على تذكرتك', body: p.number ?? '', href: p?.ticket_id ? `/support/${p.ticket_id}` : '/support' };
-    case 'ticket_new': return { title: 'تذكرة دعم جديدة', body: p.number ?? '', href: p?.ticket_id ? `/support/${p.ticket_id}` : null };
-    case 'topup_review': return p.method === 'cliq'
-      ? { title: 'طلب شحن كليك للمراجعة', body: `${p.reference ?? ''} • ${p.local_amount ?? ''} دينار`, href: '/admin' }
-      : { title: 'طلب شحن USDT للمراجعة', body: `${p.reference ?? ''} • $${p.amount ?? ''}`, href: '/admin' };
-    case 'ownership_review': return { title: 'إثبات ملكية للمراجعة', body: p.title ?? '', href: '/admin' };
-    case 'ownership_update': return {
-      title: p.status === 'verified' ? 'انوثّقت ملكية حسابك' : 'انرفض إثبات الملكية',
-      body: `${p.title ?? ''}${p.reason ? ` — ${p.reason}` : ''}`, href: p?.listing_id ? `/seller/ownership/${p.listing_id}` : null };
-    case 'listing_moderated': return { title: 'الإدارة عدّلت منتجك', body: p.title ?? '', href: p?.listing_id ? `/listing/${p.listing_id}` : null };
-    case 'large_order': return { title: 'طلب كبير', body: `${p.number}`, href: order };
-    case 'application_update': return { title: 'تحديث على طلب فتح المتجر', body: '', href: '/seller' };
-    case 'store_status': return { title: 'تحديث على متجرك', body: '', href: '/seller' };
-    case 'new_review': return { title: 'تقييم جديد على متجرك', body: '', href: '/seller' };
+    case 'order_new': return { title: 'طلب جديد على متجرك', body: num ? `الطلب ${num}` : MORE, href: order };
+    case 'order_update': return { title: num ? `تحديث على طلبك ${num}` : 'تحديث على طلبك', body: MORE, href: order };
+    case 'dispute_update': return { title: num ? `تحديث على النزاع ${num}` : 'تحديث على النزاع', body: MORE, href: order };
+    case 'large_order': return { title: 'طلب كبير للمراجعة', body: num ? `الطلب ${num}` : MORE, href: order };
+    case 'new_message': return { title: 'رسالة جديدة', body: MORE, href: p?.conversation_id ? `/chat/${p.conversation_id}` : null };
+    case 'topup_update': return { title: 'تحديث على طلب الشحن', body: MORE, href: '/transactions' };
+    case 'withdrawal_update': return { title: 'تحديث على طلب السحب', body: MORE, href: '/transactions' };
+    case 'ticket_reply': case 'ticket_new':
+      return { title: 'تحديث على تذكرة الدعم', body: MORE, href: p?.ticket_id ? `/support/${p.ticket_id}` : '/support' };
+    case 'topup_review': return { title: 'طلب شحن جديد للمراجعة', body: MORE, href: '/admin' };
+    case 'ownership_review': return { title: 'إثبات ملكية للمراجعة', body: MORE, href: '/admin' };
+    case 'player_id_conflict': return { title: 'تنبيه: Player ID مكرر بين متجرين', body: MORE, href: '/admin' };
+    case 'ownership_update': return { title: 'تحديث على توثيق الملكية', body: MORE, href: p?.listing_id ? `/seller/ownership/${p.listing_id}` : null };
+    case 'listing_moderated': return { title: 'تحديث على أحد منتجاتك', body: MORE, href: p?.listing_id ? `/listing/${p.listing_id}` : null };
+    case 'application_update': return { title: 'تحديث على طلب فتح المتجر', body: MORE, href: '/seller' };
+    case 'store_status': return { title: 'تحديث على متجرك', body: MORE, href: '/seller' };
+    case 'new_review': return { title: 'تقييم جديد على متجرك', body: MORE, href: '/seller' };
     default: return { title: 'إنزال', body: 'عندك إشعار جديد.', href: '/notifications' };
   }
 }

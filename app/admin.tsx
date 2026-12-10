@@ -5,7 +5,7 @@ import { Linking, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-
 import { Chip, ConfirmDialog, EmptyState, Field, LoadMore, requireAuth } from '../src/components/kit';
 import { Card, Label, Num, Pill, Screen, ScreenHeader, usd } from '../src/components/ui';
 import {
-  adminSearchListings, adminSearchStores, adminSetCliqAlias, fetchCliqDeposit, fetchOwnershipQueue, reviewOwnership, type OwnershipReview, setStoreCountry, type AdminStore, adminSetPaymentMethod, adminUpdateListing, decideWithdrawal, fetchAdminQueues, fetchApplications,
+  adminSearchListings, adminSearchStores, adminSetCliqAlias, fetchCliqDeposit, fetchOwnershipQueue, fetchPlayerIdConflicts, reviewOwnership, type OwnershipReview, type PlayerIdConflict, setStoreCountry, type AdminStore, adminSetPaymentMethod, adminUpdateListing, decideWithdrawal, fetchAdminQueues, fetchApplications,
   fetchFxRates, fetchPaymentMethods, fetchVerifications, revealNationalId, reviewApplication, reviewTopup, reviewVerification,
   setFxRate, fetchRareItems, saveRareItem, type AdminListing, type Application, type PaymentMethod, type RareItem, type Verification,
 } from '../src/data/api';
@@ -351,7 +351,9 @@ function AdminScreen() {
   const { data: apps, reload: reloadApps } = useQuery(fetchApplications, [] as Application[]);
   const { data: verifs, reload: reloadVerifs } = useQuery(fetchVerifications, [] as Verification[]);
   const { data: methods, reload: reloadMethods } = useQuery(fetchPaymentMethods, [] as PaymentMethod[]);
-  const { data: owners, reload: reloadOwners } = useQuery(fetchOwnershipQueue, [] as OwnershipReview[]);
+  const { data: owners, reload: reloadOwnersQueue } = useQuery(fetchOwnershipQueue, [] as OwnershipReview[]);
+  const { data: conflicts, reload: reloadConflicts } = useQuery(fetchPlayerIdConflicts, [] as PlayerIdConflict[]);
+  const reloadOwners = useCallback(async () => { await Promise.all([reloadOwnersQueue(), reloadConflicts()]); }, [reloadOwnersQueue, reloadConflicts]);
   const methodName = (k: string) => methods.find((m) => m.key === k)?.name ?? (k === 'usdt_trc20' ? 'USDT (TRC20)' : k);
   const reload = useCallback(async () => { await Promise.all([reloadQueues(), reloadApps(), reloadVerifs(), reloadMethods(), reloadOwners()]); }, [reloadQueues, reloadApps, reloadVerifs, reloadMethods, reloadOwners]);
   useFocusEffect(useCallback(() => { reload(); }, [reload]));
@@ -376,7 +378,7 @@ function AdminScreen() {
     { key: 'withdrawals', label: 'سحب', badge: q.withdrawals.length },
     { key: 'verify', label: 'توثيق', badge: verifs.length },
     { key: 'stores', label: 'طلبات متاجر', badge: apps.length },
-    { key: 'ownership', label: 'الملكية', badge: owners.length },
+    { key: 'ownership', label: 'الملكية', badge: owners.length + conflicts.length },
     { key: 'shops', label: 'المتاجر' },
     { key: 'listings', label: 'المنتجات' },
     { key: 'rares', label: 'النوادر' },
@@ -400,7 +402,18 @@ function AdminScreen() {
             <Act label="افتح ملف النزاع" tone="plain" onPress={() => router.push(`/admin-dispute/${d.order}`)} />
           </Row>
         )))}
-        {tab === 'ownership' && (owners.length === 0 ? <EmptyState text="ما في إثباتات ملكية" icon="shield-outline" /> : owners.map((o) => (
+        {tab === 'ownership' && conflicts.map((c) => (
+          <Card key={c.playerId} style={{ gap: space(2), borderColor: colors.danger }}>
+            <Label size={15} weight="heavy" color={colors.danger}>{`Player ID مكرر: ${c.playerId}`}</Label>
+            <Label size={12} color={colors.muted}>نفس الحساب معروض عند أكثر من بائع. ممكن يكون نصب أو حساب انباع وانعرض من جديد.</Label>
+            {c.listings.map((l) => (
+              <Pressable key={l.id} accessibilityRole="link" onPress={() => router.push(`/listing/${l.id}`)}>
+                <Label size={13} weight="bold" color={colors.primaryBright}>{`${l.title} • ${l.store}`}</Label>
+              </Pressable>
+            ))}
+          </Card>
+        ))}
+        {tab === 'ownership' && (owners.length === 0 ? (conflicts.length ? null : <EmptyState text="ما في إثباتات ملكية ولا تكرار" icon="shield-outline" />) : owners.map((o) => (
           <Row key={o.listingId} title={o.title} sub={`${o.store} • الكود المطلوب: ${o.code}${o.playerId ? ` • Player ID ${o.playerId}` : ''} • ${o.when}`}>
             <ProofImage path={o.proofPath} />
             <Act label="افتح الإعلان" tone="plain" onPress={() => router.push(`/listing/${o.listingId}`)} />

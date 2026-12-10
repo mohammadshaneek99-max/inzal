@@ -813,6 +813,7 @@ function describeNotification(kind: string, p: Record<string, any>): { title: st
       ? { title: 'طلب شحن كليك للمراجعة', body: `${p.reference ?? ''} • ${p.local_amount ?? ''} دينار ($${p.amount ?? ''})`, href: '/admin' }
       : { title: 'طلب شحن USDT للمراجعة', body: `${p.reference ?? ''} • $${p.amount ?? ''}${p.note ? ` • ${usdtReviewNote(p.note)}` : ''}`, href: '/admin' };
     case 'ownership_review': return { title: 'إثبات ملكية للمراجعة', body: p.title ?? '', href: '/admin' };
+    case 'player_id_conflict': return { title: 'Player ID مكرر بين متجرين', body: 'نفس الحساب معروض عند بائعين. راجعه بتبويب «الملكية».', href: '/admin' };
     case 'ownership_update': return {
       title: p.status === 'verified' ? 'انوثّقت ملكية حسابك' : 'انرفض إثبات الملكية',
       body: `${p.title ?? ''}${p.reason ? ` — ${p.reason}` : ''}`, href: p?.listing_id ? `/seller/ownership/${p.listing_id}` : null };
@@ -871,6 +872,15 @@ export async function fetchOwnershipQueue(): Promise<OwnershipReview[]> {
   if (error) throw error;
   return ((data ?? []) as Record<string, any>[]).map((x) => ({
     listingId: x.listing_id, title: x.title, store: x.store, code: x.code, proofPath: x.proof_path, playerId: x.player_id ?? null, when: ago(x.submitted_at),
+  }));
+}
+export type PlayerIdConflict = { playerId: string; listings: { id: string; title: string; store: string }[] };
+export async function fetchPlayerIdConflicts(): Promise<PlayerIdConflict[]> {
+  if (!isLive) return [];
+  const { data, error } = await db().rpc('admin_player_id_conflicts');
+  if (error) throw error;
+  return ((data ?? []) as Record<string, any>[]).map((g) => ({
+    playerId: g.player_id, listings: (g.listings ?? []).map((l: Record<string, any>) => ({ id: l.id, title: l.title, store: l.store })),
   }));
 }
 export const reviewOwnership = (listingId: string, approve: boolean, reason?: string) =>

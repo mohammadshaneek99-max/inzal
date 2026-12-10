@@ -6,7 +6,13 @@
 --     messages, and every order placed on it (with their reviews);
 --   * the ledger entries of those orders and the $100 test top-up adjustment
 --     (entry group 7e570000-0000-4000-8000-000000000100);
---   * notifications pointing at those orders.
+--   * notifications pointing at those orders or at the test listings;
+--   * the test listings' private Player IDs and ownership-proof requests (listed and counted
+--     explicitly, though they would also go with the listings);
+--   * the push device tokens of the test accounts (the owner's devices register again on
+--     the next app launch).
+-- Not removed by SQL: the proof screenshots themselves in the private «evidence» bucket
+-- (folders <user id>/ownership and <user id>/cliq). Delete those from Storage in the dashboard.
 -- Then it recomputes the affected wallets and the platform accounts from the ledger that
 -- remains, and refuses to commit if any balance does not match.
 --
@@ -21,11 +27,12 @@ declare
   test_store uuid := (select id from public.stores where slug = 'test-store');
   adj_group uuid := '7e570000-0000-4000-8000-000000000100';
   affected uuid[];
-  n_orders int; n_ledger int; n_bad int;
+  n_orders int; n_ledger int; n_bad int; n_pids int; n_owner int; n_tokens int;
 begin
   if test_store is null then raise exception 'test store not found (already removed?)'; end if;
 
   create temp table t_orders on commit drop as select id, buyer_id from public.orders where store_id = test_store;
+  create temp table t_listings on commit drop as select id from public.listings where store_id = test_store;
   select count(*) into n_orders from t_orders;
   affected := array(
     select buyer_id from t_orders
@@ -39,6 +46,14 @@ begin
   alter table public.wallet_ledger enable trigger wallet_ledger_no_update;
 
   delete from public.notifications where payload ->> 'order_id' in (select id::text from t_orders);
+  delete from public.notifications where payload ->> 'listing_id' in (select id::text from t_listings)
+                                      or payload ->> 'other_listing_id' in (select id::text from t_listings);
+  delete from private.listing_player_ids where listing_id in (select id from t_listings);
+  get diagnostics n_pids = row_count;
+  delete from private.listing_ownership where listing_id in (select id from t_listings);
+  get diagnostics n_owner = row_count;
+  delete from private.push_tokens where user_id = any (affected);
+  get diagnostics n_tokens = row_count;
   delete from private.idempotency_keys where result ->> 'order_id' in (select id::text from t_orders);
   delete from public.orders where id in (select id from t_orders);
   delete from public.stores where id = test_store;  -- cascades listing, specs, promotions, conversations, messages
@@ -62,8 +77,9 @@ begin
   if n_bad > 0 then raise exception 'wallets do not match the ledger (% wallets); nothing was changed', n_bad; end if;
 
   if dry_run then
-    raise exception 'DRY RUN OK: % orders and % ledger rows would be removed; % wallets recomputed. Nothing was changed.',
-      n_orders, n_ledger, cardinality(affected);
+    raise exception 'DRY RUN OK: % orders, % ledger rows, % Player IDs, % ownership requests, % device tokens would be removed; % wallets recomputed. Nothing was changed.',
+      n_orders, n_ledger, n_pids, n_owner, n_tokens, cardinality(affected);
   end if;
-  raise notice 'Removed % orders and % ledger rows; recomputed % wallets.', n_orders, n_ledger, cardinality(affected);
+  raise notice 'Removed % orders, % ledger rows, % Player IDs, % ownership requests, % device tokens; recomputed % wallets.',
+    n_orders, n_ledger, n_pids, n_owner, n_tokens, cardinality(affected);
 end $$;
