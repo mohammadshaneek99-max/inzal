@@ -22,8 +22,12 @@ export const featuredStores = [
   { id: 'nakhba', name: 'متجر النخبة', rating: 4.9, reviews: '12.5K', online: true, image: require('../../assets/x/shop.png') as ImageSourcePropType },
 ];
 
-export const offers = [
-  { id: 'uc-deal', title: 'شدات بخصم خاص', price: 19.99, was: 29.99, image: require('../../assets/x/promo.png') as ImageSourcePropType },
+export type Offer = { id: string; title: string; price: number; was?: number; image: ImageSourcePropType; href: string };
+export const offers: Offer[] = [
+  { id: 'xsuits', title: 'بدلات X أسطورية', price: 149.99, was: 189.99, image: require('../../assets/p/xsuits.webp'), href: '/category/xsuits' },
+  { id: 'karambit', title: 'مخلب الميترو', price: 39.99, image: require('../../assets/p/karambit.webp'), href: '/category/metro' },
+  { id: 'coop', title: 'كرت سيارة تعاون', price: 24.99, was: 29.99, image: require('../../assets/p/coop.webp'), href: '/category/skins' },
+  { id: 'uc-deal', title: 'شدات بخصم خاص', price: 19.99, was: 29.99, image: require('../../assets/x/promo.png'), href: '/category/uc' },
 ];
 
 export type LedgerItem = { id: string; title: string; when: string; amount: number; kind: 'topup' | 'purchase' };
@@ -38,11 +42,12 @@ export const wallet = {
   ] as LedgerItem[],
 };
 
-export type PopularityPack = { id: string; title: string; price: number; image: ImageSourcePropType };
+export type PopularityPack = { id: string; title: string; points: number; price: number; image: ImageSourcePropType };
+// Demo prices only; real prices come from each store's listing.
 export const popularityPacks: PopularityPack[] = [
-  { id: 'heli', title: 'هليكوبتر ذهبية', price: 49.99, image: require('../../assets/img/pop-heli.webp') },
-  { id: 'car', title: 'سيارة رياضية', price: 39.99, image: require('../../assets/img/pop-car.webp') },
-  { id: 'jet', title: 'طائرة خاصة', price: 59.99, image: require('../../assets/img/pop-jet.webp') },
+  { id: 'jet', title: 'طائرة خاصة ذهبية', points: 500000, price: 109.99, image: require('../../assets/p/jet.webp') },
+  { id: 'car', title: 'سيارة رياضية ذهبية', points: 400000, price: 99.99, image: require('../../assets/p/car.webp') },
+  { id: 'heli', title: 'مروحية ذهبية', points: 225000, price: 86.99, image: require('../../assets/p/heli.webp') },
 ];
 
 export const listing = {

@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Card, IconButton, Label, Num, Pill, Rating, Screen, SectionTitle, VerifiedBadge, money } from '../../src/components/ui';
 import { categoryIcons, categoryOrder, featuredStores, offers, wallet, type CategoryKey } from '../../src/data/mock';
 import { ar } from '../../src/i18n/ar';
@@ -23,7 +23,6 @@ function CategoryTile({ k }: { k: CategoryKey }) {
 
 export default function Home() {
   const store = featuredStores[0];
-  const offer = offers[0];
   return (
     <Screen>
       <View style={styles.top}>
@@ -67,18 +66,26 @@ export default function Home() {
       </Pressable>
 
       <SectionTitle title={ar.home.offers} leading={<Ionicons name="time-outline" size={18} color={colors.text} />} />
-      <Pressable accessibilityRole="button" accessibilityLabel={offer.title} onPress={() => router.push('/category/uc')}>
-        <Card style={styles.offer}>
-          <View style={{ flex: 1, gap: space(3) }}>
-            <Label size={18} weight="heavy">{offer.title}</Label>
-            <View style={styles.offerPrice}>
-              <Num size={17} color={colors.gold}>{money(offer.price)}</Num>
-              <Num size={12} color={colors.muted} style={{ textDecorationLine: 'line-through' }}>{money(offer.was)}</Num>
-            </View>
-          </View>
-          <Image source={offer.image} style={styles.offerImage} contentFit="cover" />
-        </Card>
-      </Pressable>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -space(4) }}
+        contentContainerStyle={{ paddingHorizontal: space(4), gap: space(3) }}>
+        {offers.map((o) => (
+          <Pressable key={o.id} accessibilityRole="button" accessibilityLabel={`${o.title} ${money(o.price)}`}
+            onPress={() => router.push(o.href as never)}>
+            {({ pressed }) => (
+              <Card style={[styles.offer, pressed && { transform: [{ scale: 0.97 }] }]}>
+                <Image source={o.image} style={styles.offerImage} contentFit="cover" accessibilityIgnoresInvertColors />
+                <View style={styles.offerBody}>
+                  <Label size={14} weight="heavy" numberOfLines={1}>{o.title}</Label>
+                  <View style={styles.offerPrice}>
+                    <Num size={15} color={colors.gold}>{money(o.price)}</Num>
+                    {o.was && <Num size={11} color={colors.muted} style={{ textDecorationLine: 'line-through' }}>{money(o.was)}</Num>}
+                  </View>
+                </View>
+              </Card>
+            )}
+          </Pressable>
+        ))}
+      </ScrollView>
     </Screen>
   );
 }
@@ -104,10 +111,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   store: { flexDirection: 'row', alignItems: 'center', gap: space(3), paddingVertical: space(3) },
   storeImage: { width: 52, height: 52 },
-  offer: { flexDirection: 'row', alignItems: 'center', gap: space(3), padding: space(3), overflow: 'hidden' },
-  offerImage: { width: 130, height: 80, borderRadius: radius.md },
-  offerPrice: {
-    flexDirection: 'row', alignItems: 'center', gap: space(2), alignSelf: 'flex-start', paddingHorizontal: space(3), paddingVertical: 6,
-    borderRadius: radius.sm, backgroundColor: colors.goldSoft, borderWidth: 1, borderColor: 'rgba(247,183,49,0.4)',
-  },
+  offer: { width: 160, padding: 0, overflow: 'hidden' },
+  offerImage: { width: '100%', height: 140 },
+  offerBody: { padding: space(3), gap: space(2) },
+  offerPrice: { flexDirection: 'row', alignItems: 'center', gap: space(2) },
 });
