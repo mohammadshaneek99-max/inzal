@@ -56,8 +56,9 @@ export function CollectionEmblem({ level, size = 40 }: { level: number; size?: n
   const t = collectionTier(level);
   const ring = Math.max(2, Math.round(size * 0.065));
   const digits = String(level).length;
-  // Heavy rounded game digits sized to fill the gem's centre, three digits included.
-  const fontSize = Math.round(size * (digits >= 3 ? 0.4 : 0.5));
+  // Heavy condensed digits sized to fill the gem's centre, three digits included.
+  const fontSize = Math.round(size * (digits >= 3 ? 0.42 : 0.5));
+  const fill = level >= 95 ? '#FFE9A8' : level >= 70 ? '#FFF3CC' : '#FFFDF7';
   return (
     <LinearGradient colors={t.ring} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
       style={[{ width: size + ring * 2, height: size + ring * 2, borderRadius: size, padding: ring },
@@ -65,7 +66,7 @@ export function CollectionEmblem({ level, size = 40 }: { level: number; size?: n
       <View style={[styles.emblemPlate, { borderRadius: size }]}>
         <Image source={emblem} style={{ width: size * 1.02, height: size * 1.02 }} contentFit="contain" accessibilityIgnoresInvertColors />
         <View style={[StyleSheet.absoluteFill, styles.emblemCentre]} pointerEvents="none">
-          <EmblemNumber value={String(level)} fontSize={fontSize} />
+          <EmblemNumber value={String(level)} fontSize={fontSize} fill={fill} />
         </View>
       </View>
     </LinearGradient>
@@ -73,24 +74,19 @@ export function CollectionEmblem({ level, size = 40 }: { level: number; size?: n
 }
 
 /**
- * React Native has no text stroke or gradient text, so the number is layered: the dark outline is
- * the number stacked at eight small offsets, the gold body sits on top, and a paler copy clipped to
- * the upper half gives the polished two-tone shine of in-game level badges.
+ * React Native has no text stroke, so the dark outline is drawn by stacking the number in the
+ * outline colour at eight small offsets, then the bright fill on top (with a soft drop shadow).
  */
-function EmblemNumber({ value, fontSize }: { value: string; fontSize: number }) {
-  const w = Math.max(1, Math.round(fontSize * 0.09));
+function EmblemNumber({ value, fontSize, fill }: { value: string; fontSize: number; fill: string }) {
+  const w = Math.max(1, Math.round(fontSize * 0.075));
   const offsets = [[-w, 0], [w, 0], [0, -w], [0, w], [-w, -w], [w, -w], [-w, w], [w, w]];
-  const lineHeight = Math.round(fontSize * 1.15);
-  const base = [styles.emblemNum, { fontSize, lineHeight }];
+  const base = [styles.emblemNum, { fontSize, lineHeight: Math.round(fontSize * 1.05) }];
   return (
     <View>
       {offsets.map(([x, y], i) => (
-        <Text key={i} allowFontScaling={false} style={[base, styles.emblemStroke, { transform: [{ translateX: x }, { translateY: y + 1 }] }]}>{value}</Text>
+        <Text key={i} allowFontScaling={false} style={[base, styles.emblemStroke, { transform: [{ translateX: x }, { translateY: y }] }]}>{value}</Text>
       ))}
-      <Text allowFontScaling={false} style={[base, styles.emblemGold]}>{value}</Text>
-      <View style={[styles.emblemShine, { height: Math.round(lineHeight * 0.52) }]} pointerEvents="none">
-        <Text allowFontScaling={false} style={[base, styles.emblemPale]}>{value}</Text>
-      </View>
+      <Text allowFontScaling={false} style={[base, { color: fill }, styles.emblemFill]}>{value}</Text>
     </View>
   );
 }
@@ -165,11 +161,9 @@ const styles = StyleSheet.create({
   collection: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' },
   emblemPlate: { flex: 1, backgroundColor: '#120C2A', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   emblemCentre: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  emblemNum: { fontFamily: fonts.emblem, includeFontPadding: false, textAlign: 'center', writingDirection: 'ltr', letterSpacing: 0.5 },
-  emblemStroke: { position: 'absolute', left: 0, right: 0, color: '#2B1704' },
-  emblemGold: { color: '#F4B93E' },
-  emblemShine: { position: 'absolute', top: 0, left: 0, right: 0, overflow: 'hidden' },
-  emblemPale: { color: '#FFF0BE' },
+  emblemNum: { fontFamily: fonts.emblem, includeFontPadding: false, textAlign: 'center', writingDirection: 'ltr', letterSpacing: 0.2 },
+  emblemStroke: { position: 'absolute', left: 0, right: 0, color: '#140A33' },
+  emblemFill: {},
   plate: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#120C2A', borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4 },
   plateCompact: { paddingHorizontal: 7, paddingVertical: 2 },
   sep: { width: 1, height: 12, backgroundColor: colors.lineStrong, marginHorizontal: 2 },
