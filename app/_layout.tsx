@@ -1,4 +1,3 @@
-import { BarlowCondensed_900Black } from '@expo-google-fonts/barlow-condensed';
 import { Inter_700Bold } from '@expo-google-fonts/inter';
 import { Tajawal_500Medium, Tajawal_700Bold, Tajawal_800ExtraBold, useFonts } from '@expo-google-fonts/tajawal';
 import { Stack } from 'expo-router';
@@ -22,7 +21,7 @@ if (Platform.OS !== 'web' && !I18nManager.isRTL) {
 }
 
 export default function RootLayout() {
-  const [loaded] = useFonts({ Tajawal_500Medium, Tajawal_700Bold, Tajawal_800ExtraBold, Inter_700Bold, BarlowCondensed_900Black });
+  const [loaded] = useFonts({ Tajawal_500Medium, Tajawal_700Bold, Tajawal_800ExtraBold, Inter_700Bold });
 
   useEffect(() => {
     if (Platform.OS === 'web') {
