@@ -3,7 +3,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { FilterSheet } from '../../src/components/FilterSheet';
-import { Chip, EmptyState } from '../../src/components/kit';
+import { Chip, EmptyState, LoadMore } from '../../src/components/kit';
 import { Countdown, InstantSupportTag, ListingCard } from '../../src/components/ListingCard';
 import { Card, Label, Num, Screen, ScreenHeader } from '../../src/components/ui';
 import { fetchActiveSeason, fetchRareItems, searchCatalog, type CatalogItem, type RareItem } from '../../src/data/api';
@@ -13,6 +13,7 @@ import {
 import { type CategoryKey } from '../../src/data/mock';
 import { ar } from '../../src/i18n/ar';
 import { textStart } from '../../src/lib/rtl';
+import { usePaged } from '../../src/lib/usePaged';
 import { useQuery } from '../../src/lib/useQuery';
 import { colors, fonts, radius, space } from '../../src/theme';
 import { useCurrency } from '../../src/lib/currency';
@@ -44,7 +45,8 @@ function CategoryBrowse({ k }: { k: CategoryKey }) {
     const t = setTimeout(() => setFilters((f) => (f.q === qInput ? f : { ...f, q: qInput })), 350);
     return () => clearTimeout(t);
   }, [qInput]);
-  const { data: rows, loading } = useQuery<CatalogItem[]>(() => searchCatalog(k, filters), [], [k, filters]);
+  // 20 results at a time; «عرض المزيد» asks the server for the next page with the same filters.
+  const { items: rows, loading, hasMore, loadMore } = usePaged<CatalogItem>((offset, limit) => searchCatalog(k, filters, offset, limit), [k, filters], (r) => r.id, 20);
   const active = activeFilterCount(filters);
   const { data: rares } = useQuery(fetchRareItems, [] as RareItem[]);
 
@@ -106,7 +108,7 @@ function CategoryBrowse({ k }: { k: CategoryKey }) {
 
       <View style={styles.bar}>
         <View style={styles.count}>
-          <Num size={15}>{rows.length}</Num>
+          <Num size={15}>{hasMore ? `${rows.length}+` : rows.length}</Num>
           <Label size={14} color={colors.muted}>نتيجة</Label>
         </View>
       </View>
@@ -123,6 +125,7 @@ function CategoryBrowse({ k }: { k: CategoryKey }) {
           </View>
         ))}
       </View>
+      <LoadMore hasMore={hasMore} loading={loading && rows.length > 0} onPress={loadMore} />
       {!loading && rows.length === 0 && (
         <EmptyState text={active || filters.q ? 'ما في نتائج بهالفلاتر. جرّب توسّع البحث.' : 'ما في منتجات معروضة بهالقسم لسا'} icon="search-outline" />
       )}

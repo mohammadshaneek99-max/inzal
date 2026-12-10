@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { EmptyState, requireAuth } from '../src/components/kit';
+import { EmptyState, LoadMore, requireAuth } from '../src/components/kit';
 import { Card, Label, Screen, ScreenHeader } from '../src/components/ui';
 import { useNotifications } from '../src/lib/notifications';
 import { colors, radius, space } from '../src/theme';
@@ -14,7 +14,7 @@ const icons: Record<string, keyof typeof Ionicons.glyphMap> = {
 };
 
 function NotificationsScreen() {
-  const { items, markRead, reload } = useNotifications();
+  const { items, markRead, reload, hasMore, loadMore } = useNotifications();
   // Opening the list counts as reading it.
   useFocusEffect(useCallback(() => { reload().then(markRead); }, [reload, markRead]));
   return (
@@ -35,6 +35,7 @@ function NotificationsScreen() {
           </Pressable>
         ))}
       </View>
+      <LoadMore hasMore={hasMore} loading={false} onPress={loadMore} />
     </Screen>
   );
 }

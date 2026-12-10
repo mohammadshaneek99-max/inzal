@@ -1,0 +1,75 @@
+name: DB backup (nightly)
+
+# Nightly logical backup of the Supabase database (the free plan has no PITR).
+# Needs two repo secrets; without them the job is skipped, not failed:
+#   SUPABASE_DB_URL   – Session pooler URI (port 5432) from Supabase → Connect.
+#                       GitHub runners have no IPv6, so the direct db.<ref>.supabase.co host won't work.
+#   BACKUP_PASSPHRASE – long random passphrase; keep a copy outside GitHub.
+# Output: an encrypted artifact kept 30 days. Restore steps: docs/BACKUP_RESTORE.md
+
+on:
+  schedule:
+    - cron: '17 0 * * *'   # 03:17 Amman
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      PASS: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - name: Check secrets
+        id: gate
+        run: |
+          if [ -z "$DB_URL" ] || [ -z "$PASS" ]; then
+            echo "::notice::Backup skipped: add SUPABASE_DB_URL and BACKUP_PASSPHRASE secrets."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Dump (roles, schema, data)
+        if: steps.gate.outputs.ok == 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          stamp=$(date -u +%Y%m%d-%H%M)
+          echo "STAMP=$stamp" >> "$GITHUB_ENV"
+          run() { docker run --rm -e PGURL="$DB_URL" -v "$PWD/out:/out" postgres:17 bash -c "$1"; }
+          # Same split as `supabase db dump`: custom roles, then schema, then data.
+          run 'pg_dumpall --dbname="$PGURL" --roles-only --no-role-passwords > /out/roles.sql' || echo '::warning::roles dump skipped'
+          # Our schemas only; auth/storage schemas are managed by Supabase and already exist on any new project.
+          run 'pg_dump "$PGURL" --schema-only --quote-all-identifiers --schema=public --schema=private > /out/schema.sql'
+          run 'pg_dump "$PGURL" -Fc --data-only \
+                 --schema=public --schema=private \
+                 --table=auth.users --table=auth.identities \
+                 --table=storage.buckets --table=storage.objects > /out/data.dump'
+          ls -la out
+          test -s out/data.dump
+
+      - name: Encrypt
+        if: steps.gate.outputs.ok == 'true'
+        run: |
+          set -euo pipefail
+          tar -C out -czf "inzal-db-$STAMP.tgz" .
+          gpg --batch --yes --pinentry-mode loopback --passphrase "$PASS" \
+              --symmetric --cipher-algo AES256 -o "inzal-db-$STAMP.tgz.gpg" "inzal-db-$STAMP.tgz"
+          rm -rf out "inzal-db-$STAMP.tgz"
+          sha256sum "inzal-db-$STAMP.tgz.gpg"
+
+      - uses: actions/upload-artifact@v4
+        if: steps.gate.outputs.ok == 'true'
+        with:
+          name: inzal-db-${{ env.STAMP }}
+          path: inzal-db-*.tgz.gpg
+          retention-days: 30
+          compression-level: 0

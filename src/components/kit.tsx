@@ -245,3 +245,15 @@ export function ConfirmDialog({ visible, title, message, confirmLabel, cancelLab
     </Modal>
   );
 }
+
+/** «عرض المزيد» under a paged list; a quiet spinner while a page loads. */
+export function LoadMore({ hasMore, loading, onPress }: { hasMore: boolean; loading: boolean; onPress: () => void }) {
+  if (!hasMore && !loading) return null;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel="عرض المزيد" disabled={loading} onPress={onPress}
+      style={{ alignSelf: 'center', marginTop: space(4), paddingHorizontal: space(6), height: 44, borderRadius: radius.pill,
+        borderWidth: 1, borderColor: colors.lineStrong, justifyContent: 'center' }}>
+      <Label size={14} weight="bold" color={colors.textSoft}>{loading ? '...' : 'عرض المزيد'}</Label>
+    </Pressable>
+  );
+}

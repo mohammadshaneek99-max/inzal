@@ -1,10 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { EmptyState, requireAuth, Segmented } from '../src/components/kit';
+import { EmptyState, LoadMore, requireAuth, Segmented } from '../src/components/kit';
 import { Card, Label, Num, Screen, ScreenHeader, money } from '../src/components/ui';
 import { fetchPaymentMethods, fetchTransactions, fetchWallet, emptyWallet, type PaymentMethod, type Transaction, type TxStatus } from '../src/data/api';
 import { useAuth } from '../src/lib/auth';
+import { usePaged } from '../src/lib/usePaged';
 import { useQuery } from '../src/lib/useQuery';
 import { colors, radius, space } from '../src/theme';
 import { useCurrency } from '../src/lib/currency';
@@ -51,7 +52,7 @@ function TransactionsScreen() {
   const { session } = useAuth();
   const uid = session?.user.id;
   const [tab, setTab] = useState<Tab>('requests');
-  const { data: txs, loading } = useQuery(() => fetchTransactions(uid), [] as Transaction[], [uid]);
+  const { items: txs, loading, hasMore, loadMore } = usePaged((offset, limit) => fetchTransactions(uid, offset, limit), [uid], (t) => `${t.kind}:${t.id}`, 20, true);
   const { data: methods } = useQuery(fetchPaymentMethods, [] as PaymentMethod[]);
   const { data: wallet } = useQuery(() => fetchWallet(uid), emptyWallet, [uid]);
   const pending = txs.filter((t) => t.status === 'pending').length;
@@ -65,6 +66,7 @@ function TransactionsScreen() {
         {tab === 'requests' && (txs.length === 0 && !loading
           ? <EmptyState text="ما في طلبات شحن أو سحب لسا" icon="swap-vertical-outline" />
           : txs.map((t) => <TxRow key={t.id} t={t} methods={methods} />))}
+        {tab === 'requests' && <LoadMore hasMore={hasMore} loading={loading && txs.length > 0} onPress={loadMore} />}
         {tab === 'ledger' && (wallet.ledger.length === 0
           ? <EmptyState text="ما في حركات لسا" />
           : wallet.ledger.map((l) => (

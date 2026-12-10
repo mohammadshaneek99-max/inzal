@@ -2,18 +2,31 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { fetchNotifications, markNotificationsRead, subscribeNotifications, type AppNotification } from '../data/api';
 import { useAuth } from './auth';
 
-type State = { items: AppNotification[]; unread: number; reload: () => Promise<void>; markRead: () => Promise<void> };
-const Ctx = createContext<State>({ items: [], unread: 0, reload: async () => {}, markRead: async () => {} });
+type State = {
+  items: AppNotification[]; unread: number; hasMore: boolean;
+  reload: () => Promise<void>; loadMore: () => Promise<void>; markRead: () => Promise<void>;
+};
+const Ctx = createContext<State>({ items: [], unread: 0, hasMore: false, reload: async () => {}, loadMore: async () => {}, markRead: async () => {} });
+const PAGE = 30;
 
 /** In-app notification centre, kept live over Supabase Realtime while the app is open. */
 export function NotificationsProvider({ children }: { children: ReactNode }) {
   const { session } = useAuth();
   const uid = session?.user.id;
   const [items, setItems] = useState<AppNotification[]>([]);
+  const [hasMore, setHasMore] = useState(false);
 
+  // The badge counts unread among the newest page; older pages load on demand.
   const reload = useCallback(async () => {
-    try { setItems(await fetchNotifications(uid)); } catch { /* keep what we have */ }
+    try { const page = await fetchNotifications(uid, 0, PAGE); setItems(page); setHasMore(page.length >= PAGE); } catch { /* keep what we have */ }
   }, [uid]);
+  const loadMore = useCallback(async () => {
+    try {
+      const page = await fetchNotifications(uid, items.length, PAGE);
+      setItems((prev) => { const seen = new Set(prev.map((n) => n.id)); return [...prev, ...page.filter((n) => !seen.has(n.id))]; });
+      setHasMore(page.length >= PAGE);
+    } catch { /* keep what we have */ }
+  }, [uid, items.length]);
 
   useEffect(() => {
     setItems([]);
@@ -27,7 +40,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     try { await markNotificationsRead(); } catch { /* best effort */ }
   }, []);
 
-  return <Ctx.Provider value={{ items, unread: items.filter((n) => !n.read).length, reload, markRead }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ items, unread: items.filter((n) => !n.read).length, hasMore, reload, loadMore, markRead }}>{children}</Ctx.Provider>;
 }
 
 export const useNotifications = () => useContext(Ctx);

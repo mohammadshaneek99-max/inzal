@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>استرجاع كلمة السر</title>
+</head>
+<body style="margin:0;padding:0;background:#f4f1fb;font-family:Tahoma,'Segoe UI',Arial,sans-serif;direction:rtl;">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f4f1fb;padding:24px 12px;">
+<tr><td align="center">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:520px;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e6e2f3;">
+<tr><td style="background:#160c3a;padding:24px;text-align:center;">
+  <div style="font-size:26px;font-weight:bold;color:#f2b632;letter-spacing:0;">إنزال</div>
+  <div style="font-size:13px;color:#d9d1ff;margin-top:4px;">وصلك مضمون</div>
+</td></tr>
+<tr><td style="padding:28px 28px 8px;text-align:right;color:#1b1530;">
+  <h1 style="margin:0 0 12px;font-size:20px;line-height:1.4;color:#1b1530;">طلب تغيير كلمة السر</h1>
+  <p style="margin:0 0 20px;font-size:15px;line-height:1.8;color:#4a4466;">وصلنا طلب لتغيير كلمة سر حسابك. اكتب هالرمز بالتطبيق:</p>
+</td></tr>
+<tr><td align="center" style="padding:0 28px 20px;">
+  <div style="display:inline-block;background:#f4f1fb;border:1px dashed #b9a8f0;border-radius:12px;padding:14px 28px;">
+    <div style="font-size:12px;color:#6b6585;margin-bottom:6px;">رمز الاسترجاع</div>
+    <div dir="ltr" style="font-size:32px;font-weight:bold;letter-spacing:8px;color:#2a1470;font-family:'Courier New',monospace;">{{ .Token }}</div>
+  </div>
+</td></tr>
+<tr><td align="center" style="padding:0 28px 20px;">
+  <a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#2a1470;color:#ffffff;text-decoration:none;font-size:15px;font-weight:bold;padding:12px 28px;border-radius:10px;">أو غيّرها من هون</a>
+</td></tr>
+<tr><td style="padding:8px 28px 24px;text-align:right;">
+  <p style="margin:0;font-size:13px;line-height:1.8;color:#6b6585;">إذا ما طلبت انت تغيير كلمة السر، تجاهل هالإيميل وحسابك بخير. وإذا تكرر، غيّر كلمة سرك من شاشة «الأمان».</p>
+</td></tr>
+<tr><td style="background:#faf8ff;border-top:1px solid #eeeaf7;padding:16px 28px;text-align:right;">
+  <p style="margin:0;font-size:12px;line-height:1.8;color:#8a84a3;">
+    فريق «إنزال» ما بيطلب منك هالرمز أبداً، لا بمحادثة ولا باتصال. إذا حدا طلبه منك فهو محتال.<br>
+    وصلك هالإيميل لأنه تم استخدام {{ .Email }} بتطبيق إنزال.
+  </p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>

@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
-import { Chip, ConfirmDialog, EmptyState, Field, requireAuth } from '../src/components/kit';
+import { Chip, ConfirmDialog, EmptyState, Field, LoadMore, requireAuth } from '../src/components/kit';
 import { Card, Label, Num, Pill, Screen, ScreenHeader, usd } from '../src/components/ui';
 import {
   adminSearchListings, adminSearchStores, setStoreCountry, type AdminStore, adminSetPaymentMethod, adminUpdateListing, decideWithdrawal, fetchAdminQueues, fetchApplications,
@@ -16,6 +16,7 @@ import { errorText } from '../src/lib/errors';
 import { isLive } from '../src/lib/supabase';
 import { AdminMfaGate } from '../src/components/AdminMfaGate';
 import { pickMedia, publicUrl, signedUrls, uploadFile } from '../src/lib/upload';
+import { usePaged } from '../src/lib/usePaged';
 import { useQuery } from '../src/lib/useQuery';
 import { colors, radius, space } from '../src/theme';
 import { countries, countryName, INTERNATIONAL_PRICE_CAP } from '../src/data/countries';
@@ -160,7 +161,7 @@ function StoresAdmin({ act }: { act: (fn: () => Promise<void>) => Promise<void> 
 function ListingsAdmin({ act }: { act: (fn: () => Promise<void>) => Promise<void> }) {
   const [q, setQ] = useState('');
   const [query, setQuery] = useState('');
-  const { data: rows, reload } = useQuery(() => adminSearchListings(query), [] as AdminListing[], [query]);
+  const { items: rows, reload, hasMore, loadMore, loading } = usePaged((offset, limit) => adminSearchListings(query, offset, limit), [query], (l) => l.id, 30);
   const [price, setPrice] = useState<Record<string, string>>({});
   const [removing, setRemoving] = useState<AdminListing | null>(null);
   const run = (fn: () => Promise<void>) => act(async () => { await fn(); await reload(); });
@@ -199,6 +200,7 @@ function ListingsAdmin({ act }: { act: (fn: () => Promise<void>) => Promise<void
           )}
         </Card>
       ))}
+      <LoadMore hasMore={hasMore} loading={loading && rows.length > 0} onPress={loadMore} />
       <ConfirmDialog visible={!!removing} danger title="تحذف المنتج؟" message={removing?.title} confirmLabel="احذف"
         onCancel={() => setRemoving(null)}
         onConfirm={() => { const l = removing; setRemoving(null); if (l) run(() => adminUpdateListing(l.id, { status: 'removed', reason: 'حذف من الإدارة' })); }} />

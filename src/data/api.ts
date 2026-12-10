@@ -68,9 +68,10 @@ export type CatalogItem = ListingCardData & {
   account: AccountSummary | null;
 };
 
-export async function searchCatalog(key: CategoryKey, f: CatalogFilters): Promise<CatalogItem[]> {
+export async function searchCatalog(key: CategoryKey, f: CatalogFilters, offset = 0, limit = 20): Promise<CatalogItem[]> {
   const withAccount = hasAccountFilters(key);
   if (!isLive) {
+    if (offset > 0) return [];
     if (withAccount) {
       return mock.accountListings.map((a) => ({
         id: a.id, title: a.title, price: a.price, image: a.image, href: `/listing/${a.id}`, storeName: a.store,
@@ -83,7 +84,7 @@ export async function searchCatalog(key: CategoryKey, f: CatalogFilters): Promis
   const cat = await categoryId(categorySlug[key]);
   if (cat == null) return [];
   const { data, error } = await db().rpc('search_listings', {
-    p_category: cat, p_filters: toDbFilters(f, withAccount), p_sort: dbSort[f.sort], p_limit: 50,
+    p_category: cat, p_filters: toDbFilters(f, withAccount), p_sort: dbSort[f.sort], p_limit: limit, p_offset: offset,
   });
   if (error) throw error;
   return (data ?? []).map((r: Record<string, any>) => ({
@@ -440,13 +441,13 @@ export type Transaction = {
   id: string; kind: 'topup' | 'withdrawal'; reference: string; amount: number; fee: number; method: string;
   status: TxStatus; reason: string | null; when: string; at: string;
 };
-export async function fetchTransactions(userId: string | undefined): Promise<Transaction[]> {
+export async function fetchTransactions(userId: string | undefined, offset = 0, limit = 50): Promise<Transaction[]> {
   if (!userId || !isLive) return [];
   const [t, w] = await Promise.all([
     db().from('topups').select('id, reference, amount, method, local_method, status, reject_reason, created_at')
-      .eq('user_id', userId).order('created_at', { ascending: false }).limit(50),
+      .eq('user_id', userId).order('created_at', { ascending: false }).range(offset, offset + limit - 1),
     db().from('withdrawals').select('id, reference, amount, fee, method, provider, status, reject_reason, created_at')
-      .eq('user_id', userId).order('created_at', { ascending: false }).limit(50),
+      .eq('user_id', userId).order('created_at', { ascending: false }).range(offset, offset + limit - 1),
   ]);
   if (t.error) throw t.error;
   if (w.error) throw w.error;
@@ -487,13 +488,15 @@ function toRow(o: OrderDb, side: 'buy' | 'sell'): OrderRow & { id: string } {
   };
 }
 
-export async function fetchMyOrders(userId: string | undefined, storeId: string | null | undefined) {
+/** One page of the buyer's and the store's orders (each side paged with the same offset). */
+export async function fetchMyOrders(userId: string | undefined, storeId: string | null | undefined, offset = 0, limit = 50) {
   if (!userId) return [];
-  if (!isLive) return mock.myOrders.map((o) => ({ ...o, id: o.number }));
+  if (!isLive) return offset > 0 ? [] : mock.myOrders.map((o) => ({ ...o, id: o.number }));
   const cols = 'id, number, listing_snapshot, total, status, created_at, buyer_id, store_id';
+  const to = offset + limit - 1;
   const [buy, sell] = await Promise.all([
-    db().from('orders').select(cols).eq('buyer_id', userId).order('created_at', { ascending: false }).limit(50),
-    storeId ? db().from('orders').select(cols).eq('store_id', storeId).order('created_at', { ascending: false }).limit(50)
+    db().from('orders').select(cols).eq('buyer_id', userId).order('created_at', { ascending: false }).range(offset, to),
+    storeId ? db().from('orders').select(cols).eq('store_id', storeId).order('created_at', { ascending: false }).range(offset, to)
             : Promise.resolve({ data: [] as OrderDb[], error: null }),
   ]);
   if (buy.error) throw buy.error;
@@ -802,10 +805,10 @@ function describeNotification(kind: string, p: Record<string, any>): { title: st
     default: return { title: 'إشعار', body: '', href: null };
   }
 }
-export async function fetchNotifications(userId: string | undefined): Promise<AppNotification[]> {
+export async function fetchNotifications(userId: string | undefined, offset = 0, limit = 30): Promise<AppNotification[]> {
   if (!userId || !isLive) return [];
   const { data, error } = await db().from('notifications').select('id, kind, payload, read_at, created_at')
-    .eq('user_id', userId).order('created_at', { ascending: false }).limit(60);
+    .eq('user_id', userId).order('created_at', { ascending: false }).range(offset, offset + limit - 1);
   if (error) throw error;
   return (data ?? []).map((n) => ({ id: String(n.id), kind: n.kind, read: !!n.read_at, when: ago(n.created_at), ...describeNotification(n.kind, n.payload ?? {}) }));
 }
@@ -1011,10 +1014,10 @@ export async function revealNationalId(storeId: string) {
 }
 
 export type AdminListing = { id: string; title: string; price: number; status: string; store: string; category: string; image: Img };
-export async function adminSearchListings(q: string): Promise<AdminListing[]> {
+export async function adminSearchListings(q: string, offset = 0, limit = 30): Promise<AdminListing[]> {
   if (!isLive) return [];
   let query = db().from('listings').select('id, title, price_usdt, status, cover_path, category:categories(slug, name_ar), store:stores(name)')
-    .neq('status', 'removed').order('created_at', { ascending: false }).limit(40);
+    .neq('status', 'removed').order('created_at', { ascending: false }).range(offset, offset + limit - 1);
   if (q.trim()) query = query.ilike('title', `%${q.trim().replace(/[%_]/g, '')}%`);
   const { data, error } = await query;
   if (error) throw error;
