@@ -5,14 +5,14 @@ type ImageSourcePropType = number;
 export type CategoryKey = 'accounts' | 'uc' | 'popularity' | 'cars' | 'services' | 'conqueror' | 'metro' | 'xsuits';
 
 export const categoryIcons: Record<CategoryKey, ImageSourcePropType> = {
-  accounts: require('../../assets/x/skins.png'),
-  uc: require('../../assets/x/uc.png'),
-  popularity: require('../../assets/x/pop.png'),
-  cars: require('../../assets/x/cars.png'),
-  services: require('../../assets/x/svc.png'),
-  conqueror: require('../../assets/x/conqueror.png'),
-  metro: require('../../assets/x/metro.png'),
-  xsuits: require('../../assets/x/xsuit.png'),
+  accounts: require('../../assets/x/n_accounts.png'),
+  uc: require('../../assets/x/n_uc.png'),
+  popularity: require('../../assets/x/n_popularity.png'),
+  cars: require('../../assets/x/n_cars.png'),
+  services: require('../../assets/x/n_services.png'),
+  conqueror: require('../../assets/x/n_conqueror.png'),
+  metro: require('../../assets/x/n_metro.png'),
+  xsuits: require('../../assets/x/n_xsuits.png'),
 };
 
 // Read right to left: first row حسابات … سيارات, second row خدمات … بدلات X.
