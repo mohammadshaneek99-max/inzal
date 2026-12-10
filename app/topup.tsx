@@ -1,11 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
+import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Chip, Field, requireAuth } from '../src/components/kit';
 import { Button, Card, Label, Num, Screen, ScreenHeader } from '../src/components/ui';
-import { fetchAgents, fetchPaymentMethods, fetchUsdtDeposit, requestAgentTopup, requestUsdtTopup, type Agent, type PaymentMethod } from '../src/data/api';
+import {
+  fetchAgents, fetchCliqDeposit, fetchPaymentMethods, fetchUsdtDeposit, requestAgentTopup, requestCliqTopup, requestUsdtTopup,
+  type Agent, type CliqDeposit, type PaymentMethod,
+} from '../src/data/api';
+import { pickMedia, type Picked } from '../src/lib/upload';
 import { ar } from '../src/i18n/ar';
 import { errorText } from '../src/lib/errors';
 import { isLive } from '../src/lib/supabase';
@@ -14,7 +19,7 @@ import { useIdempotencyKey } from '../src/lib/useIdempotencyKey';
 import { colors, radius, space } from '../src/theme';
 import { textEnd } from '../src/lib/rtl';
 
-type Method = 'usdt' | 'agents';
+type Method = 'cliq' | 'usdt' | 'agents';
 const AGENTS_ENABLED = false;
 
 function MethodCard({ active, onPress, title, sub, icon }: {
@@ -70,6 +75,103 @@ function AgentForm({ agent, onDone, methodName }: { agent: Agent; onDone: (ref: 
   );
 }
 
+function Done({ reference, text }: { reference: string; text: string }) {
+  return (
+    <Card style={{ alignItems: 'center', gap: space(2), marginTop: space(4) }}>
+      <Ionicons name="checkmark-circle" size={44} color={colors.success} />
+      <Label size={16} weight="heavy" align="center">وصل طلب الشحن</Label>
+      <Num size={15} color={colors.gold}>{reference}</Num>
+      <Label size={13} color={colors.muted} align="center">{text}</Label>
+    </Card>
+  );
+}
+
+/**
+ * CliQ to the platform alias (any Jordanian bank app, Zain Cash or Orange Money can send CliQ).
+ * The buyer types the JOD amount, the transfer reference and attaches a screenshot; the
+ * top-up waits as «قيد المراجعة» until an admin confirms the money arrived.
+ */
+function CliqForm({ deposit }: { deposit: CliqDeposit }) {
+  const [copied, setCopied] = useState(false);
+  const [jod, setJod] = useState('');
+  const [ref, setRef] = useState('');
+  const [sender, setSender] = useState('');
+  const [proof, setProof] = useState<Picked | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const [key, renewKey] = useIdempotencyKey();
+  const amount = Number(jod.replace(',', '.'));
+  const usd = amount > 0 ? Math.round((amount / deposit.jodPerUsd) * 100) / 100 : 0;
+  const minJod = Math.ceil(deposit.min * deposit.jodPerUsd * 100) / 100;
+  const cleanRef = ref.trim();
+  const ready = usd >= deposit.min && /^[A-Za-z0-9/_ -]{4,40}$/.test(cleanRef) && !!proof;
+
+  if (!deposit.alias) {
+    return (
+      <Card style={[styles.addressCard, { alignItems: 'center' }]}>
+        <Ionicons name="time-outline" size={36} color={colors.gold} />
+        <Label size={15} weight="heavy" align="center">الشحن بكليك بيتفعّل قريباً</Label>
+        <Label size={13} color={colors.muted} align="center">لحد هداك الوقت بتقدر تشحن بـ USDT.</Label>
+      </Card>
+    );
+  }
+  if (done) return <Done reference={done} text="رح نراجع التحويل وبينضاف الرصيد بعد التأكيد. بتتابع حالته بسجل المعاملات." />;
+
+  const copy = async () => {
+    await Clipboard.setStringAsync(deposit.alias ?? '');
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  };
+  const pick = async () => {
+    const [p] = await pickMedia();
+    if (p) setProof(p);
+  };
+  const submit = async () => {
+    if (!isLive || !proof) return;
+    setBusy(true); setError(null);
+    try {
+      const r = await requestCliqTopup({ jod: amount, ref: cleanRef, proof, sender: sender.trim(), key });
+      renewKey(); setDone(r);
+    } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
+  };
+
+  return (
+    <>
+      <Card style={styles.addressCard}>
+        <Label size={15} weight="heavy">1. حوّل بالدينار على كليك لهالاسم المستعار</Label>
+        <View style={styles.addressRow}>
+          <Num size={16} color={colors.text} style={{ flex: 1, textAlign: textEnd }}>{deposit.alias}</Num>
+          <Pressable accessibilityRole="button" accessibilityLabel="نسخ الاسم المستعار" onPress={copy} style={styles.copyBtn}>
+            <Ionicons name={copied ? 'checkmark' : 'copy-outline'} size={20} color={colors.text} />
+          </Pressable>
+        </View>
+        {deposit.note && <Label size={12} color={colors.muted}>{deposit.note}</Label>}
+        <Label size={12} color={colors.muted}>{`أقل شحن ${minJod} دينار ($${deposit.min}). الدولار = ${deposit.jodPerUsd} دينار.`}</Label>
+      </Card>
+      <Card style={[styles.addressCard, { gap: space(4) }]}>
+        <Label size={15} weight="heavy">2. عبّي معلومات التحويل</Label>
+        <Field label="المبلغ اللي حوّلته (دينار)" icon="cash-outline" keyboardType="decimal-pad" value={jod} onChangeText={setJod} />
+        {usd > 0 && <Label size={13} color={colors.gold}>{`رح ينضافلك $${usd.toFixed(2)} بعد التأكيد`}</Label>}
+        <Field label="رقم مرجع التحويل (من إشعار البنك)" icon="receipt-outline" autoCapitalize="characters" autoCorrect={false}
+          value={ref} onChangeText={setRef} />
+        <Field label="اسم المحوّل (اختياري)" icon="person-outline" value={sender} onChangeText={setSender} />
+        <Pressable accessibilityRole="button" onPress={pick} style={styles.proofBox}>
+          {proof ? <Image source={{ uri: proof.uri }} style={styles.proofImg} contentFit="contain" />
+            : <Ionicons name="image-outline" size={30} color={colors.textSoft} />}
+          <Label size={13} weight="bold" color={colors.textSoft}>{proof ? 'غيّر صورة الإثبات' : 'ارفع صورة إثبات التحويل (إجباري)'}</Label>
+        </Pressable>
+        {error && <Label size={13} color={colors.danger}>{error}</Label>}
+        <Button label={busy ? '...' : 'أرسلت المبلغ'} icon="send" onPress={busy || !ready ? undefined : submit} />
+      </Card>
+      <View style={styles.warning}>
+        <Ionicons name="alert-circle-outline" size={24} color={colors.warn} />
+        <Label size={13} color={colors.textSoft} style={{ flex: 1 }}>الرصيد بينضاف بعد ما الإدارة تتأكد إنه التحويل وصل. أي إثبات مزوّر بيوقف الحساب.</Label>
+      </View>
+    </>
+  );
+}
+
 /**
  * USDT (TRC20) to the platform address: the buyer sends, then pastes the transaction ID.
  * The TXID is mandatory and can only be used once (unique in the database); an admin checks
@@ -98,16 +200,7 @@ function UsdtForm({ address, min }: { address: string; min: number }) {
     catch (e) { setError(errorText(e)); } finally { setBusy(false); }
   };
 
-  if (ref) {
-    return (
-      <Card style={{ alignItems: 'center', gap: space(2), marginTop: space(4) }}>
-        <Ionicons name="checkmark-circle" size={44} color={colors.success} />
-        <Label size={16} weight="heavy" align="center">وصل طلب الشحن</Label>
-        <Num size={15} color={colors.gold}>{ref}</Num>
-        <Label size={13} color={colors.muted} align="center">بنتأكد من التحويل على الشبكة وبينضاف الرصيد. بتتابع حالته بسجل المعاملات.</Label>
-      </Card>
-    );
-  }
+  if (ref) return <Done reference={ref} text="بنتأكد من التحويل على الشبكة وبينضاف الرصيد. بتتابع حالته بسجل المعاملات." />;
   return (
     <>
       <Card style={styles.addressCard}>
@@ -141,13 +234,14 @@ function UsdtForm({ address, min }: { address: string; min: number }) {
 function Topup() {
   // Top-up agents are hidden until the first agents are added; flip this to bring the option back.
   const agentsEnabled = AGENTS_ENABLED;
-  const [method, setMethod] = useState<Method>(agentsEnabled ? 'agents' : 'usdt');
+  const [method, setMethod] = useState<Method>('cliq');
   const [picked, setPicked] = useState<Agent | null>(null);
   const [sentRef, setSentRef] = useState<string | null>(null);
   const { data: agents } = useQuery(fetchAgents, [] as Agent[]);
   const { data: methods } = useQuery(fetchPaymentMethods, [] as PaymentMethod[]);
   const methodName = (k: string) => methods.find((m) => m.key === k)?.name ?? k;
   const { data: deposit } = useQuery(fetchUsdtDeposit, null as Awaited<ReturnType<typeof fetchUsdtDeposit>>);
+  const { data: cliq, loading: cliqLoading } = useQuery(fetchCliqDeposit, null as CliqDeposit | null);
   // Sent here from a product the buyer could not afford yet: offer the way back to it.
   const { returnTo, need } = useLocalSearchParams<{ returnTo?: string; need?: string }>();
   const backTo = typeof returnTo === 'string' && /^\/listing\/[\w-]+$/.test(returnTo) ? returnTo : null;
@@ -169,17 +263,27 @@ function Topup() {
         </Card>
       )}
       <View style={styles.methods}>
+        <MethodCard active={method === 'cliq'} onPress={() => setMethod('cliq')} title="كليك" sub="(بنوك، زين كاش، أورنج موني)"
+          icon={<Ionicons name="phone-portrait-outline" size={38} color="#A78BFA" />} />
         <MethodCard active={method === 'usdt'} onPress={() => setMethod('usdt')} title={ar.topup.usdt} sub={ar.topup.usdtSub}
           icon={<View style={styles.tether}><Label size={22} weight="heavy" align="center">₮</Label></View>} />
         {agentsEnabled && <MethodCard active={method === 'agents'} onPress={() => setMethod('agents')} title={ar.topup.agents} sub={ar.topup.agentsSub}
           icon={<Ionicons name="people" size={38} color="#A78BFA" />} />}
       </View>
 
+      {method === 'cliq' && (cliq ? <CliqForm deposit={cliq} /> : !cliqLoading && (
+        <Card style={[styles.addressCard, { alignItems: 'center' }]}>
+          <Ionicons name="time-outline" size={36} color={colors.gold} />
+          <Label size={15} weight="heavy" align="center">الشحن بكليك مش متاح هسه</Label>
+          <Label size={13} color={colors.muted} align="center">اشحن بـ USDT لحد ما يرجع.</Label>
+        </Card>
+      ))}
+
       {method === 'usdt' && (deposit ? <UsdtForm address={deposit.address} min={deposit.min} /> : (
         <Card style={[styles.addressCard, { alignItems: 'center' }]}>
           <Ionicons name="time-outline" size={36} color={colors.gold} />
           <Label size={15} weight="heavy" align="center">الشحن المباشر بـ USDT مش متاح هسه</Label>
-          <Label size={13} color={colors.muted} align="center">اشحن عن طريق وكلاء الشحن، والرصيد بينضاف بعد ما يتأكد التحويل.</Label>
+          <Label size={13} color={colors.muted} align="center">اشحن بكليك لحد ما يرجع.</Label>
         </Card>
       ))}
 
@@ -216,7 +320,7 @@ function Topup() {
 
       <Card style={{ gap: space(3), marginTop: space(5) }}>
         <Label size={15} weight="heavy">طرق الشحن والعمولات</Label>
-        {methods.filter((m) => agentsEnabled || m.channel !== 'local').map((m) => (
+        {methods.filter((m) => m.active || m.channel === 'card').map((m) => (
           <View key={m.key} style={[styles.feeRow, !m.active && { opacity: 0.5 }]}>
             <View style={{ flex: 1, gap: 2 }}>
               <Label size={14} weight="bold">{m.name}</Label>
@@ -254,6 +358,11 @@ const styles = StyleSheet.create({
     borderRadius: radius.md, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line,
   },
   copyBtn: { width: 40, height: 40, borderRadius: radius.sm, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  proofBox: {
+    alignItems: 'center', justifyContent: 'center', gap: space(2), minHeight: 110, padding: space(3), borderRadius: radius.md,
+    borderWidth: 1, borderStyle: 'dashed', borderColor: colors.line, backgroundColor: colors.bg,
+  },
+  proofImg: { width: '100%', height: 180, borderRadius: radius.sm },
   qr: { alignSelf: 'center', padding: space(2), backgroundColor: '#fff', borderRadius: radius.md },
   warning: {
     flexDirection: 'row', alignItems: 'center', gap: space(3), marginTop: space(4), padding: space(4), borderRadius: radius.lg,

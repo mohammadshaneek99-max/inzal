@@ -121,8 +121,7 @@ export const sellerStats = { pending: 312.4, available: 1840.25, ordersToday: 7,
 
 export const adminQueues = {
   topups: [
-    { id: 't1', user: 'أبو خالد', method: 'كليك', amount: 50, ref: 'CLQ-88213', when: 'قبل 4 دقائق' },
-    { id: 't2', user: 'Sniper_JO', method: 'زين كاش', amount: 25, ref: 'ZC-1102', when: 'قبل 12 دقيقة' },
+    { id: 't1', user: 'أبو خالد', method: 'كليك • 35.45 دينار', amount: 50, ref: 'CLQ-88213', when: 'قبل 4 دقائق', proofPath: null as string | null },
   ],
   withdrawals: [{ id: 'w1', user: 'متجر النخبة', amount: 420, fee: 0, method: 'usdt_trc20', address: 'TQ8f...zMv2Q', when: 'قبل ساعة' }],
   disputes: [{ id: 'd1', order: 'INZ-481207', reason: 'الحساب انرجع بعد يومين', amount: 210, when: 'أمس', conversationId: 'c1' as string | null }],

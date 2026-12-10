@@ -1,0 +1,114 @@
+import { Image } from 'expo-image';
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Field } from '../src/components/kit';
+import { NewPasswordForm } from '../src/components/NewPasswordForm';
+import { Button, Label, Screen } from '../src/components/ui';
+import { ar } from '../src/i18n/ar';
+import { errorText } from '../src/lib/errors';
+import { supabase } from '../src/lib/supabase';
+import { colors, fonts, radius, space } from '../src/theme';
+
+/** Link in the recovery email opens the app here (see app/reset-password.tsx). */
+const RESET_REDIRECT = 'inzal://reset-password';
+
+type Step = 'email' | 'code' | 'password';
+
+/**
+ * Forgot password: email → 6-digit code from the Arabic recovery email → new password.
+ * The same email also carries a link back to inzal:// for people who prefer tapping.
+ * The reply never says whether an email is registered.
+ */
+export default function ForgotPassword() {
+  const [step, setStep] = useState<Step>('email');
+  const [email, setEmail] = useState('');
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
+  const clean = email.trim().toLowerCase();
+
+  const send = async () => {
+    if (!supabase) return;
+    if (!/^\S+@\S+\.\S+$/.test(clean)) { setMessage({ ok: false, text: 'اكتب بريد إلكتروني صحيح.' }); return; }
+    setBusy(true); setMessage(null);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(clean, { redirectTo: RESET_REDIRECT });
+      if (error) throw error;
+      setStep('code');
+    } catch (e) {
+      const status = (e as { status?: number })?.status;
+      setMessage({ ok: false, text: status === 429 ? 'استنى شوي قبل ما تطلب رمز جديد.' : errorText(e) });
+    } finally { setBusy(false); }
+  };
+
+  const verify = async () => {
+    if (!supabase) return;
+    setBusy(true); setMessage(null);
+    try {
+      const { error } = await supabase.auth.verifyOtp({ email: clean, token: code, type: 'recovery' });
+      if (error) throw error;
+      setStep('password');
+    } catch (e) {
+      const msg = (e as { message?: string })?.message ?? '';
+      setMessage({ ok: false, text: /expired|invalid/i.test(msg) ? 'الرمز غلط أو انتهت صلاحيته.' : errorText(e) });
+    } finally { setBusy(false); }
+  };
+
+  return (
+    <Screen>
+      <View style={{ alignItems: 'center', marginTop: space(10), gap: space(3) }}>
+        <Image source={require('../assets/x/logo.png')} style={{ width: 200, height: 76 }} contentFit="contain" accessibilityLabel={ar.appName} />
+        <Label size={22} weight="heavy" align="center" style={{ marginTop: space(4) }}>
+          {step === 'password' ? 'كلمة سر جديدة' : 'نسيت كلمة السر'}
+        </Label>
+        <Label size={14} color={colors.muted} align="center">
+          {step === 'email' ? 'اكتب بريدك وببعتلك رمز لتغيير كلمة السر.'
+            : step === 'code' ? `إذا البريد ${clean} مسجّل عنا، وصلك عليه رمز من 6 أرقام.`
+              : 'اختار كلمة سر قوية ما استعملتها بمكان ثاني.'}
+        </Label>
+      </View>
+
+      {step === 'email' && (
+        <View style={{ gap: space(4), marginTop: space(8) }}>
+          <Field label={ar.auth.email} icon="mail-outline" keyboardType="email-address" autoCapitalize="none" autoComplete="email"
+            value={email} onChangeText={setEmail} />
+          {message && <Label size={14} color={message.ok ? colors.success : colors.danger} align="center">{message.text}</Label>}
+          <Button label={busy ? '...' : 'ابعتلي الرمز'} onPress={busy ? undefined : send} />
+        </View>
+      )}
+
+      {step === 'code' && (
+        <>
+          <TextInput value={code} onChangeText={(t) => setCode(t.replace(/[^0-9]/g, '').slice(0, 6))} keyboardType="number-pad"
+            autoComplete="one-time-code" textContentType="oneTimeCode" maxLength={6} placeholder="••••••" placeholderTextColor={colors.muted}
+            accessibilityLabel="رمز الاسترجاع" style={styles.code} />
+          {message && <Label size={14} color={message.ok ? colors.success : colors.danger} align="center" style={{ marginTop: space(3) }}>{message.text}</Label>}
+          <Button label={busy ? '...' : 'تأكيد'} style={{ marginTop: space(6) }} onPress={busy || code.length < 6 ? undefined : verify} />
+          <Pressable accessibilityRole="button" onPress={busy ? undefined : send} style={{ marginTop: space(4) }}>
+            <Label size={14} weight="bold" color={colors.primaryBright} align="center">ما وصلني الرمز، ابعتوه كمان مرة</Label>
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={() => { setStep('email'); setCode(''); setMessage(null); }} style={{ marginTop: space(4) }}>
+            <Label size={13} color={colors.muted} align="center">غيّر البريد</Label>
+          </Pressable>
+        </>
+      )}
+
+      {step === 'password' && <NewPasswordForm />}
+
+      {step !== 'password' && (
+        <Pressable accessibilityRole="button" onPress={() => (router.canGoBack() ? router.back() : router.replace('/login'))} style={{ marginTop: space(6) }}>
+          <Label size={13} color={colors.muted} align="center">رجوع لتسجيل الدخول</Label>
+        </Pressable>
+      )}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  code: {
+    marginTop: space(8), height: 72, borderRadius: radius.lg, borderWidth: 1.5, borderColor: colors.primaryBright,
+    backgroundColor: colors.surface, color: colors.gold, fontFamily: fonts.number, fontSize: 34, letterSpacing: 12,
+    textAlign: 'center', writingDirection: 'ltr', outlineStyle: 'none',
+  } as never,
+});

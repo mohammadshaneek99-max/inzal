@@ -799,7 +799,9 @@ function describeNotification(kind: string, p: Record<string, any>): { title: st
     case 'withdrawal_update': return { title: p.status === 'paid' ? 'انحوّل السحب' : 'تحديث على السحب', body: p.reference ?? '', href: '/transactions' };
     case 'ticket_reply': return { title: 'ردّ الدعم على تذكرتك', body: p.number ?? '', href: p?.ticket_id ? `/support/${p.ticket_id}` : '/support' };
     case 'ticket_new': return { title: 'تذكرة دعم جديدة', body: p.number ?? '', href: p?.ticket_id ? `/support/${p.ticket_id}` : null };
-    case 'topup_review': return { title: 'طلب شحن USDT للمراجعة', body: `${p.reference ?? ''} • $${p.amount ?? ''}${p.note ? ` • ${usdtReviewNote(p.note)}` : ''}`, href: '/admin' };
+    case 'topup_review': return p.method === 'cliq'
+      ? { title: 'طلب شحن كليك للمراجعة', body: `${p.reference ?? ''} • ${p.local_amount ?? ''} دينار ($${p.amount ?? ''})`, href: '/admin' }
+      : { title: 'طلب شحن USDT للمراجعة', body: `${p.reference ?? ''} • $${p.amount ?? ''}${p.note ? ` • ${usdtReviewNote(p.note)}` : ''}`, href: '/admin' };
     case 'listing_moderated': return { title: 'الإدارة عدّلت منتجك', body: `${p.title ?? ''}${p.reason ? ` — ${p.reason}` : ''}`, href: p?.listing_id ? `/listing/${p.listing_id}` : null };
     case 'large_order': return { title: 'طلب كبير', body: `${p.number} • $${p.total}`, href: order };
     default: return { title: 'إشعار', body: '', href: null };
@@ -904,6 +906,31 @@ export async function fetchUsdtDeposit(): Promise<{ address: string; min: number
   const { data } = await db().from('payment_methods').select('deposit_address, topup_min, is_active, topup_enabled').eq('key', 'usdt_trc20').maybeSingle();
   return data?.deposit_address && data.is_active && data.topup_enabled ? { address: data.deposit_address, min: Number(data.topup_min) } : null;
 }
+// ---------------------------------------------------------------------------
+// CliQ top-up: JOD to the platform alias, then amount + transfer reference + screenshot.
+// Stays pending until an admin confirms it. The alias is set from the admin panel.
+// ---------------------------------------------------------------------------
+export type CliqDeposit = { alias: string | null; min: number; jodPerUsd: number; note: string | null };
+export async function fetchCliqDeposit(): Promise<CliqDeposit | null> {
+  if (!isLive) return { alias: 'INZAL', min: 5, jodPerUsd: 0.709, note: null };
+  const [m, fx] = await Promise.all([
+    db().from('payment_methods').select('deposit_address, topup_min, is_active, topup_enabled, note_ar').eq('key', 'cliq').maybeSingle(),
+    db().from('fx_rates').select('per_usd').eq('code', 'JOD').maybeSingle(),
+  ]);
+  const d = m.data;
+  if (!d || !d.is_active || !d.topup_enabled || !fx.data) return null;
+  return { alias: d.deposit_address ?? null, min: Number(d.topup_min), jodPerUsd: Number(fx.data.per_usd), note: d.note_ar ?? null };
+}
+export async function requestCliqTopup(p: { jod: number; ref: string; proof: Picked; sender: string; key: string }) {
+  const proofPath = await uploadFile('evidence', 'cliq', p.proof);
+  const { data, error } = await db().rpc('request_cliq_topup', {
+    p_jod_amount: p.jod, p_transfer_ref: p.ref, p_proof_path: proofPath, p_sender_name: p.sender || null, p_idempotency_key: p.key,
+  });
+  if (error) throw error;
+  return data as string;
+}
+export const adminSetCliqAlias = (alias: string) => rpc('admin_set_cliq_alias', { p_alias: alias });
+
 export async function requestUsdtTopup(amount: number, txid: string, key: string) {
   const { data, error } = await db().rpc('request_usdt_topup', { p_amount: amount, p_txid: txid, p_idempotency_key: key });
   if (error) throw error;
@@ -916,15 +943,18 @@ export async function requestUsdtTopup(amount: number, txid: string, key: string
 export async function fetchAdminQueues() {
   if (!isLive) return mock.adminQueues;
   const [t, w, d, l] = await Promise.all([
-    db().from('topups').select('id, reference, amount, method, local_method, transfer_ref, chain_tx_hash, sender_name, auto_note, created_at').eq('status', 'pending').order('created_at'),
+    db().from('topups').select('id, reference, amount, method, local_method, local_amount, transfer_ref, chain_tx_hash, sender_name, proof_path, auto_note, created_at, owner:profiles!topups_user_id_fkey(display_name)').eq('status', 'pending').order('created_at'),
     db().from('withdrawals').select('id, reference, amount, fee, method, provider, destination, created_at, user:profiles(display_name)').eq('status', 'pending').order('created_at'),
     db().from('orders').select('id, number, dispute_reason, total, disputed_at, conversation_id').eq('status', 'disputed').order('disputed_at'),
     db().from('orders').select('id, number, total, listing_snapshot, created_at').gte('total', 1000).in('status', ['paid', 'accepted', 'delivered']).order('created_at', { ascending: false }),
   ]);
   return {
-    topups: (t.data ?? []).map((x: Record<string, any>) => ({ id: x.id, user: x.sender_name ?? (x.method === 'usdt_trc20' ? 'USDT TRC20' : ''), method: x.method === 'usdt_trc20'
-      ? `TXID ${x.chain_tx_hash ?? ''}${String(x.auto_note ?? '').startsWith('review:') ? ` • ⚠️ ${usdtReviewNote(x.auto_note)}` : ' • الفحص التلقائي شغال'}`
-      : x.local_method ?? '', amount: Number(x.amount), ref: x.transfer_ref ?? x.reference, when: ago(x.created_at) })),
+    topups: (t.data ?? []).map((x: Record<string, any>) => ({ id: x.id,
+      user: x.method === 'cliq' ? `${x.owner?.display_name ?? ''}${x.sender_name ? ` (المحوّل: ${x.sender_name})` : ''}` : x.sender_name ?? (x.method === 'usdt_trc20' ? 'USDT TRC20' : ''),
+      method: x.method === 'usdt_trc20'
+        ? `TXID ${x.chain_tx_hash ?? ''}${String(x.auto_note ?? '').startsWith('review:') ? ` • ⚠️ ${usdtReviewNote(x.auto_note)}` : ' • الفحص التلقائي شغال'}`
+        : x.method === 'cliq' ? `كليك • ${Number(x.local_amount ?? 0).toFixed(2)} دينار` : x.local_method ?? '',
+      amount: Number(x.amount), ref: x.transfer_ref ?? x.reference, when: ago(x.created_at), proofPath: (x.proof_path ?? null) as string | null })),
     withdrawals: (w.data ?? []).map((x: Record<string, any>) => ({ id: x.id, user: x.user?.display_name ?? '', amount: Number(x.amount), fee: Number(x.fee ?? 0), method: String(x.provider ?? x.method), address: String(x.destination), when: ago(x.created_at) })),
     disputes: (d.data ?? []).map((x: Record<string, any>) => ({ id: x.id, order: x.number, reason: x.dispute_reason ?? '', amount: Number(x.total), when: ago(x.disputed_at), conversationId: (x.conversation_id ?? null) as string | null })),
     largeOrders: (l.data ?? []).map((x: Record<string, any>) => ({ id: x.id, order: x.number, amount: Number(x.total), title: x.listing_snapshot?.title ?? '', when: ago(x.created_at) })),

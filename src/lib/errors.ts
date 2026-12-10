@@ -66,6 +66,11 @@ const messages: Record<string, string> = {
   account_specs_required: 'عبّي مواصفات الحساب قبل النشر.',
   name_too_similar: 'اسم المتجر قريب كثير من متجر موجود.',
   slug_taken: 'الرابط مستعمل، جرّب غيره.',
+  cliq_unavailable: 'الشحن بكليك مش متاح هسه، جرّب بعد شوي أو اشحن بـ USDT.',
+  transfer_proof_required: 'ارفع صورة إثبات التحويل.',
+  invalid_alias: 'اسم كليك المستعار لازم يكون حروف إنجليزية وأرقام بس (2 لـ 20).',
+  invalid_amount: 'المبلغ مش صحيح.',
+  invalid_input: 'في معلومة مش مزبوطة، راجعها.',
   rate_limited: 'طلبات كثير ورا بعض. استنى شوي وجرّب كمان مرة.',
   admin_mfa_required: 'لازم تفعّل التحقق بخطوتين وتدخل الرمز قبل ما تستعمل لوحة الإدارة.',
 };

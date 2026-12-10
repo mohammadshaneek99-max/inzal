@@ -155,6 +155,11 @@ export default function LoginScreen() {
       )}
 
       <Button label={busy ? '...' : signup ? ar.auth.signup : ar.auth.login} style={{ marginTop: space(6) }} onPress={busy ? undefined : submit} />
+      {!signup && (
+        <Pressable accessibilityRole="link" onPress={() => router.push('/forgot-password')} style={{ marginTop: space(4) }}>
+          <Label size={13} color={colors.textSoft} align="center">نسيت كلمة السر؟</Label>
+        </Pressable>
+      )}
       <Pressable accessibilityRole="button" onPress={() => { setSignup((v) => !v); setMessage(null); }} style={{ marginTop: space(4) }}>
         <Label size={14} weight="bold" color={colors.primaryBright} align="center">{signup ? ar.auth.haveAccount : ar.auth.noAccount}</Label>
       </Pressable>

@@ -5,7 +5,7 @@ import { Linking, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-
 import { Chip, ConfirmDialog, EmptyState, Field, LoadMore, requireAuth } from '../src/components/kit';
 import { Card, Label, Num, Pill, Screen, ScreenHeader, usd } from '../src/components/ui';
 import {
-  adminSearchListings, adminSearchStores, setStoreCountry, type AdminStore, adminSetPaymentMethod, adminUpdateListing, decideWithdrawal, fetchAdminQueues, fetchApplications,
+  adminSearchListings, adminSearchStores, adminSetCliqAlias, fetchCliqDeposit, setStoreCountry, type AdminStore, adminSetPaymentMethod, adminUpdateListing, decideWithdrawal, fetchAdminQueues, fetchApplications,
   fetchFxRates, fetchPaymentMethods, fetchVerifications, revealNationalId, reviewApplication, reviewTopup, reviewVerification,
   setFxRate, fetchRareItems, saveRareItem, type AdminListing, type Application, type PaymentMethod, type RareItem, type Verification,
 } from '../src/data/api';
@@ -248,6 +248,39 @@ function RaresAdmin({ act }: { act: (fn: () => Promise<void>) => Promise<void> }
   );
 }
 
+/** CliQ top-up proof: a short-lived link to the screenshot in the private evidence bucket. */
+function ProofImage({ path }: { path: string }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  const show = async () => {
+    if (!open && !url) { const [u] = await signedUrls('evidence', [path]); setUrl(u || null); }
+    setOpen((v) => !v);
+  };
+  return (
+    <View style={{ gap: space(2), width: '100%' }}>
+      <Act label={open ? 'خبّي صورة الإثبات' : 'شوف صورة الإثبات'} tone="plain" onPress={show} />
+      {open && (url
+        ? <Pressable onPress={() => Linking.openURL(url)}><Image source={{ uri: url }} style={styles.proof} contentFit="contain" /></Pressable>
+        : <Label size={12} color={colors.danger}>ما قدرنا نفتح الصورة.</Label>)}
+    </View>
+  );
+}
+
+/** The platform's CliQ alias: shown to buyers on the top-up screen, kept in the database (the repo is public). */
+function CliqAliasEditor({ onSave }: { onSave: (alias: string) => void }) {
+  const { data } = useQuery(fetchCliqDeposit, null as Awaited<ReturnType<typeof fetchCliqDeposit>>);
+  const [alias, setAlias] = useState('');
+  useEffect(() => { if (data?.alias) setAlias(data.alias); }, [data?.alias]);
+  return (
+    <Card style={{ gap: space(3) }}>
+      <Label size={15} weight="heavy">اسم كليك المستعار للمنصة</Label>
+      <Label size={12} color={colors.muted}>هاد اللي بيحوّل عليه المشتري. بدونه شاشة الشحن بكليك بتطلع «قريباً».</Label>
+      <Field label="Alias" icon="at-outline" autoCapitalize="characters" autoCorrect={false} value={alias} onChangeText={setAlias} />
+      <Act label="احفظ الاسم المستعار" tone="ok" onPress={() => onSave(alias)} />
+    </Card>
+  );
+}
+
 function MethodEditor({ m, onSave }: { m: PaymentMethod; onSave: (m: PaymentMethod) => void }) {
   const [d, setD] = useState({
     topupFee: String(m.topupFeePercent), topupMin: String(m.topupMin), wFee: String(m.withdrawFeePercent),
@@ -367,6 +400,7 @@ function AdminScreen() {
         )))}
         {tab === 'topups' && (q.topups.length === 0 ? <EmptyState text="ما في طلبات شحن" icon="arrow-down-circle-outline" /> : q.topups.map((t) => (
           <Row key={t.id} title={t.user} sub={`${t.method} • ${ar.admin.ref}: ${t.ref} • ${t.when}`} amount={t.amount}>
+            {t.proofPath && <ProofImage path={t.proofPath} />}
             <Act label={ar.admin.approve} tone="ok" onPress={() => act(() => reviewTopup(t.id, true))} />
             <Act label={ar.admin.reject} tone="no" onPress={() => act(() => reviewTopup(t.id, false))} />
           </Row>
@@ -387,6 +421,7 @@ function AdminScreen() {
         {tab === 'shops' && <StoresAdmin act={act} />}
         {tab === 'listings' && <ListingsAdmin act={act} />}
         {tab === 'rares' && <RaresAdmin act={act} />}
+        {tab === 'methods' && <CliqAliasEditor onSave={(a) => act(() => adminSetCliqAlias(a))} />}
         {tab === 'methods' && methods.map((m) => <MethodEditor key={m.key} m={m} onSave={(x) => act(() => adminSetPaymentMethod(x))} />)}
         {tab === 'fx' && <FxRates onSave={(c, r) => act(() => setFxRate(c, r))} />}
         {tab === 'large' && q.largeOrders.map((l) => (
@@ -400,6 +435,7 @@ function AdminScreen() {
 }
 
 const styles = StyleSheet.create({
+  proof: { width: '100%', height: 320, borderRadius: radius.sm, backgroundColor: colors.bg },
   top: { flexDirection: 'row', alignItems: 'center', gap: space(3) },
   acts: { flexDirection: 'row', gap: space(2) },
   act: { flex: 1, minHeight: 40, paddingHorizontal: space(2), borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },

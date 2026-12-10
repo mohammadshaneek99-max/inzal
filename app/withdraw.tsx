@@ -87,7 +87,7 @@ function WithdrawScreen() {
                 </Card>
               </Pressable>
             ))}
-            {methods.filter((m) => !m.active).map((m) => (
+            {methods.filter((m) => !m.active && m.channel === 'card').map((m) => (
               <Card key={m.key} style={[styles.method, { opacity: 0.5 }]}>
                 <Ionicons name="card-outline" size={22} color={colors.muted} />
                 <Label size={15} weight="bold" style={{ flex: 1 }}>{m.name}</Label>
