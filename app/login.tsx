@@ -1,13 +1,13 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Field } from '../src/components/kit';
 import { Button, Label, Screen } from '../src/components/ui';
 import { ar } from '../src/i18n/ar';
 import { errorText } from '../src/lib/errors';
 import { supabase } from '../src/lib/supabase';
-import { colors, space } from '../src/theme';
+import { colors, fonts, radius, space } from '../src/theme';
 
 export default function LoginScreen() {
   const [signup, setSignup] = useState(false);
@@ -16,6 +16,27 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
+  const [awaitingCode, setAwaitingCode] = useState(false);
+  const [code, setCode] = useState('');
+
+  const verify = async () => {
+    if (!supabase) return;
+    setBusy(true); setMessage(null);
+    try {
+      const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'signup' });
+      if (error) throw error;
+      router.replace('/');
+    } catch (e) {
+      const msg = (e as { message?: string })?.message ?? '';
+      setMessage({ ok: false, text: /expired|invalid/i.test(msg) ? 'الرمز غلط أو انتهت صلاحيته.' : errorText(e) });
+    } finally { setBusy(false); }
+  };
+
+  const resend = async () => {
+    if (!supabase) return;
+    const { error } = await supabase.auth.resend({ type: 'signup', email: email.trim() });
+    setMessage(error ? { ok: false, text: 'استنى شوي قبل ما تطلب رمز جديد.' } : { ok: true, text: 'بعتنالك رمز جديد.' });
+  };
 
   const submit = async () => {
     if (!supabase) { router.replace('/'); return; }
@@ -27,8 +48,7 @@ export default function LoginScreen() {
         });
         if (error) throw error;
         if (!data.session) {
-          setMessage({ ok: true, text: 'بعتنالك رابط تأكيد على بريدك. افتحه وبعدين سجّل دخول.' });
-          setSignup(false);
+          setAwaitingCode(true);
           return;
         }
       } else {
@@ -42,6 +62,29 @@ export default function LoginScreen() {
       setBusy(false);
     }
   };
+
+  if (awaitingCode) {
+    return (
+      <Screen>
+        <View style={{ alignItems: 'center', marginTop: space(12), gap: space(3) }}>
+          <Image source={require('../assets/x/logo.png')} style={{ width: 200, height: 76 }} contentFit="contain" accessibilityLabel={ar.appName} />
+          <Label size={22} weight="heavy" align="center" style={{ marginTop: space(4) }}>رمز التحقق</Label>
+          <Label size={14} color={colors.muted} align="center">{`بعتنا رمز من 6 أرقام على ${email.trim()}`}</Label>
+        </View>
+        <TextInput value={code} onChangeText={(t) => setCode(t.replace(/[^0-9]/g, '').slice(0, 6))} keyboardType="number-pad"
+          autoComplete="one-time-code" textContentType="oneTimeCode" maxLength={6} placeholder="••••••" placeholderTextColor={colors.muted}
+          accessibilityLabel="رمز التحقق" style={styles.code} />
+        {message && <Label size={14} color={message.ok ? colors.success : colors.danger} align="center" style={{ marginTop: space(3) }}>{message.text}</Label>}
+        <Button label={busy ? '...' : 'تأكيد'} style={{ marginTop: space(6) }} onPress={busy || code.length < 6 ? undefined : verify} />
+        <Pressable accessibilityRole="button" onPress={resend} style={{ marginTop: space(4) }}>
+          <Label size={14} weight="bold" color={colors.primaryBright} align="center">ما وصلني الرمز، ابعتوه كمان مرة</Label>
+        </Pressable>
+        <Pressable accessibilityRole="button" onPress={() => { setAwaitingCode(false); setCode(''); setMessage(null); }} style={{ marginTop: space(4) }}>
+          <Label size={13} color={colors.muted} align="center">غيّر البريد</Label>
+        </Pressable>
+      </Screen>
+    );
+  }
 
   return (
     <Screen>
@@ -75,3 +118,11 @@ export default function LoginScreen() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  code: {
+    marginTop: space(8), height: 72, borderRadius: radius.lg, borderWidth: 1.5, borderColor: colors.primaryBright,
+    backgroundColor: colors.surface, color: colors.gold, fontFamily: fonts.number, fontSize: 34, letterSpacing: 12,
+    textAlign: 'center', writingDirection: 'ltr', outlineStyle: 'none',
+  } as never,
+});
