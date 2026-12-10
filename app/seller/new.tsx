@@ -5,7 +5,8 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Chip, Field, requireAuth } from '../../src/components/kit';
 import { Button, Card, Label, Screen, ScreenHeader } from '../../src/components/ui';
 import { categoryIcons, categoryOrder, rankNames, type CategoryKey, type Rank } from '../../src/data/mock';
-import { createListing, fetchListingForEdit, updateListing } from '../../src/data/api';
+import { createListing, fetchListingForEdit, MAX_LISTING_PHOTOS, updateListing } from '../../src/data/api';
+import { parseVideoUrl, videoUrlProblem } from '../../src/lib/videoLinks';
 import { categoryKeyFor } from '../../src/data/filters';
 import { pickMedia, type Picked } from '../../src/lib/upload';
 import { gunCatalog, linkLabels, regions, type LinkKind, type Region } from '../../src/data/filters';
@@ -42,8 +43,8 @@ function NewListing() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [photos, setPhotos] = useState<Picked[]>([]);
-  const [video, setVideo] = useState<Picked | null>(null);
-  const [existing, setExisting] = useState({ photos: 0, video: false, cover: false });
+  const [videoUrl, setVideoUrl] = useState('');
+  const [existing, setExisting] = useState({ photos: 0, cover: false });
 
   // ?id=… opens the same form to edit an existing listing.
   const { id: editId } = useLocalSearchParams<{ id?: string }>();
@@ -54,7 +55,8 @@ function NewListing() {
       const k = categoryKeyFor(d.category?.slug); if (k) setCat(k);
       setTitle(d.title ?? ''); setPrice(String(d.price_usdt ?? '')); setDescription(d.description ?? '');
       setWarranty(d.warranty_days != null ? String(d.warranty_days) : ''); setEta(d.delivery_eta_minutes != null ? String(d.delivery_eta_minutes) : '');
-      setExisting({ photos: (d.media ?? []).length, video: !!d.video_url, cover: !!d.cover_path });
+      setExisting({ photos: (d.media ?? []).length, cover: !!d.cover_path });
+      setVideoUrl(d.video_url ?? '');
       const sp = Array.isArray(d.specs) ? d.specs[0] : d.specs;
       if (sp) {
         setRank(sp.highest_rank ?? 'conqueror'); setLevel(String(sp.account_level ?? '')); setCollection(String(sp.collection_level ?? ''));
@@ -65,13 +67,14 @@ function NewListing() {
     }).catch((e) => setError(errorText(e)));
   }, [editId]);
 
+  const videoProblem = videoUrlProblem(videoUrl);
+
   const addPhotos = async () => {
-    const left = 8 - existing.photos - photos.length;
+    const left = MAX_LISTING_PHOTOS - existing.photos - photos.length;
     if (left <= 0) return;
     const picked = await pickMedia({ max: left });
-    setPhotos((p) => [...p, ...picked].slice(0, 8));
+    setPhotos((p) => [...p, ...picked].slice(0, MAX_LISTING_PHOTOS - existing.photos));
   };
-  const addVideo = async () => { const [v] = await pickMedia({ video: true }); if (v) setVideo(v); };
 
   // Home grid keys map to database category slugs.
   const slugFor: Record<CategoryKey, string> = {
@@ -83,6 +86,7 @@ function NewListing() {
     if (!isLive) return;
     if (!profile?.store_id) { setError('لازم يكون عندك متجر مفعّل أول.'); return; }
     if (!editId && photos.length === 0) { setError('أضف صورة وحدة على الأقل للمنتج.'); return; }
+    if (videoProblem) { setError(videoProblem); return; }
     setBusy(true); setError(null);
     try {
       const fields = {
@@ -93,7 +97,7 @@ function NewListing() {
           rank, level: Number(level) || 1, collection: Number(collection) || 0, xSuits: Number(xSuits) || 0, guns: Number(guns) || 0,
           region, mythic: Number(mythic) || 0, gunList, links,
         } : undefined,
-        photos, video,
+        photos, videoUrl: videoUrl.trim(),
       };
       if (editId) await updateListing(editId, { ...fields, hasCover: existing.cover });
       else await createListing({ storeId: profile.store_id, categorySlug: slugFor[cat], ...fields });
@@ -133,15 +137,18 @@ function NewListing() {
             </ScrollView>
           )}
           {existing.photos > 0 && <Label size={12} color={colors.muted}>{`موجود ${existing.photos} صور من قبل`}</Label>}
+          <Label size={11} color={colors.muted}>الصور بتنضغط تلقائياً قبل الرفع (أقصى 1080px).</Label>
+          <Field label="رابط فيديو المخزن (YouTube أو TikTok، اختياري)" icon="logo-youtube" autoCapitalize="none" autoCorrect={false}
+            keyboardType="url" value={videoUrl} onChangeText={setVideoUrl} placeholder="https://youtube.com/watch?v=..." />
+          {videoProblem
+            ? <Label size={12} color={colors.danger}>{videoProblem}</Label>
+            : videoUrl.trim() ? <Label size={12} color={colors.success}>{`رابط ${parseVideoUrl(videoUrl)?.provider === 'tiktok' ? 'TikTok' : 'YouTube'} صحيح، رح يشتغل بصفحة المنتج.`}</Label> : null}
           <View style={{ flexDirection: 'row', gap: space(2) }}>
             <Pressable accessibilityRole="button" accessibilityLabel={ar.newListing.addPhotos} onPress={addPhotos} style={[styles.photos, { flex: 2 }]}>
               <Ionicons name="images-outline" size={26} color="#A78BFA" />
-              <Label size={13} weight="bold" color={colors.textSoft}>{`${ar.newListing.addPhotos} (${existing.photos + photos.length}/8)`}</Label>
+              <Label size={13} weight="bold" color={colors.textSoft}>{`أضف صور (${existing.photos + photos.length}/${MAX_LISTING_PHOTOS})`}</Label>
             </Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel="أضف فيديو المخزن" onPress={addVideo} style={[styles.photos, { flex: 1 }]}>
-              <Ionicons name={video || existing.video ? 'checkmark-circle' : 'videocam-outline'} size={26} color={video || existing.video ? colors.success : '#A78BFA'} />
-              <Label size={13} weight="bold" color={colors.textSoft}>{video ? 'تم اختيار الفيديو' : existing.video ? 'استبدل الفيديو' : 'فيديو المخزن'}</Label>
-            </Pressable>
+
           </View>
         </View>
         <Field label={ar.newListing.name} placeholder="مثال: حساب كونكر مع 5 بدلات X" value={title} onChangeText={setTitle} />

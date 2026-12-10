@@ -2,6 +2,7 @@
 // database keys (web previews), so screens work the same in both modes.
 import { isLive, supabase } from '../lib/supabase';
 import { publicUrl, uploadFile, type Picked } from '../lib/upload';
+import { parseVideoUrl, type VideoLink } from '../lib/videoLinks';
 import * as mock from './mock';
 import type { AccountListing, CategoryKey, ChatMessage, Conversation, LedgerItem, OrderRow, OrderStatus, Rank } from './mock';
 import { categorySlug, dbSort, hasAccountFilters, toDbFilters, type CatalogFilters } from './filters';
@@ -153,7 +154,8 @@ export async function fetchOffers(): Promise<ListingCardData[]> {
 export type ListingReview = { id: string; rating: number; comment: string | null; when: string };
 export type ListingDetail = {
   id: string; title: string; price: number; description: string | null; categorySlug: string;
-  media: { kind: 'image' | 'video'; source: Img | string }[];
+  media: { kind: 'image'; source: Img }[];
+  video: VideoLink | null;
   deliveryMethod: string; instant: boolean; etaMinutes: number | null; warrantyDays: number;
   storeId: string; storeName: string; storeRating: number; storeReviews: number; storeDeals: number;
   storeDisputed: number; storeVerified: boolean; storeResponseMinutes: number | null; storeSince: string | null;
@@ -170,7 +172,7 @@ export async function fetchListing(id: string): Promise<ListingDetail | null> {
     const a = mock.accountListings.find((x) => x.id === id) ?? mock.accountListings[0];
     return {
       id: a.id, title: a.title, price: a.price, description: null, categorySlug: 'accounts',
-      media: [{ kind: 'image', source: a.image }], deliveryMethod: 'account_handover', instant: false, etaMinutes: 60, warrantyDays: 7,
+      media: [{ kind: 'image', source: a.image }], video: null, deliveryMethod: 'account_handover', instant: false, etaMinutes: 60, warrantyDays: 7,
       storeId: 'nakhba', storeName: a.store, storeRating: 4.9, storeReviews: 320, storeDeals: 1284, storeDisputed: 3,
       storeVerified: a.verified, storeResponseMinutes: 6, storeSince: '2026-01-01', reviews: [],
       specs: {
@@ -189,7 +191,7 @@ export async function fetchListing(id: string): Promise<ListingDetail | null> {
   const s = Array.isArray(d.specs) ? d.specs[0] : d.specs;
   const slug = d.category?.slug;
 
-  // Cover first, then the extra photos in the seller's order, then the video.
+  // Cover first, then the extra photos in the seller's order.
   const media: ListingDetail['media'] = [];
   const paths = new Set<string>();
   if (d.cover_path) { media.push({ kind: 'image', source: mediaUrl(d.cover_path, slug) }); paths.add(d.cover_path); }
@@ -197,7 +199,6 @@ export async function fetchListing(id: string): Promise<ListingDetail | null> {
     if (!paths.has(m.storage_path)) { media.push({ kind: 'image', source: mediaUrl(m.storage_path, slug) }); paths.add(m.storage_path); }
   }
   if (!media.length) media.push({ kind: 'image', source: mediaUrl(null, slug) });
-  if (d.video_url) media.push({ kind: 'video', source: d.video_url });
 
   const { data: rv } = d.store?.id
     ? await db().from('reviews').select('id, rating, comment, created_at').eq('store_id', d.store.id)
@@ -206,6 +207,7 @@ export async function fetchListing(id: string): Promise<ListingDetail | null> {
 
   return {
     id: d.id, title: d.title, price: Number(d.price_usdt), description: d.description, categorySlug: slug, media,
+    video: parseVideoUrl(d.video_url),
     deliveryMethod: d.delivery_method, etaMinutes: d.delivery_eta_minutes,
     instant: isInstantDelivery(d.delivery_method, d.delivery_eta_minutes),
     warrantyDays: d.warranty_days ?? d.category?.default_warranty_days ?? 0,
@@ -587,7 +589,9 @@ type ListingSpecsInput = {
 export type ListingInput = {
   storeId: string; categorySlug: string; title: string; price: number; description?: string;
   warrantyDays?: number; etaMinutes?: number; specs?: ListingSpecsInput;
-  photos?: Picked[]; video?: Picked | null;
+  photos?: Picked[];
+  /** YouTube/TikTok link; '' removes it, undefined leaves it unchanged. */
+  videoUrl?: string;
 };
 
 const specsRow = (s: ListingSpecsInput) => ({
@@ -599,7 +603,9 @@ const specsRow = (s: ListingSpecsInput) => ({
 });
 
 /** Photos go to listing-media/<uid>/<listing id>/…; the first one becomes the cover. */
-async function attachMedia(listingId: string, photos: Picked[], video: Picked | null | undefined, replaceCover: boolean) {
+export const MAX_LISTING_PHOTOS = 15;
+
+async function attachMedia(listingId: string, photos: Picked[], videoUrl: string | undefined, replaceCover: boolean) {
   const paths: string[] = [];
   for (const ph of photos) paths.push(await uploadFile('listing-media', listingId, ph));
   if (paths.length) {
@@ -609,7 +615,7 @@ async function attachMedia(listingId: string, photos: Picked[], video: Picked | 
   }
   const patch: Record<string, unknown> = {};
   if (paths[0] && replaceCover) patch.cover_path = paths[0];
-  if (video) patch.video_url = publicUrl('listing-video', await uploadFile('listing-video', listingId, video));
+  if (videoUrl !== undefined) patch.video_url = parseVideoUrl(videoUrl)?.url ?? null;
   if (Object.keys(patch).length) {
     const { error } = await db().from('listings').update(patch).eq('id', listingId);
     if (error) throw error;
@@ -628,7 +634,7 @@ export async function createListing(p: ListingInput) {
     const { error: e2 } = await db().from('account_specs').insert({ listing_id: data.id, ...specsRow(p.specs) });
     if (e2) throw e2;
   }
-  await attachMedia(data.id, p.photos ?? [], p.video, true);
+  await attachMedia(data.id, p.photos ?? [], p.videoUrl, true);
   const { error: e3 } = await db().from('listings').update({ status: 'active' }).eq('id', data.id);
   if (e3) throw e3;
   return data.id as string;
@@ -644,7 +650,7 @@ export async function updateListing(id: string, p: Omit<ListingInput, 'storeId' 
     const { error: e2 } = await db().from('account_specs').upsert({ listing_id: id, ...specsRow(p.specs) });
     if (e2) throw e2;
   }
-  await attachMedia(id, p.photos ?? [], p.video, !p.hasCover);
+  await attachMedia(id, p.photos ?? [], p.videoUrl, !p.hasCover);
 }
 
 export type MyListing = { id: string; title: string; price: number; status: string; stock: number | null; views: number; image: Img };

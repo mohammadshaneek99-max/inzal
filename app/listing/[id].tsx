@@ -1,11 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useVideoPlayer, VideoView } from 'expo-video';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { EmptyState, Field } from '../../src/components/kit';
 import { DeliveryTag } from '../../src/components/ListingCard';
+import { VideoEmbed } from '../../src/components/VideoEmbed';
 import { Button, Card, Label, Num, Pill, Screen, ScreenHeader, usd, VerifiedBadge, money, type IconName } from '../../src/components/ui';
 import { emptyWallet, fetchListing, fetchWallet, placeOrder, type ListingDetail } from '../../src/data/api';
 import { gunLabel, linkLabels, regions, type LinkKind } from '../../src/data/filters';
@@ -45,12 +45,7 @@ function Spec({ icon, label, value }: { icon: IconName; label: string; value: st
   );
 }
 
-function VideoSlide({ uri, width }: { uri: string; width: number }) {
-  const player = useVideoPlayer(uri, (p) => { p.loop = false; });
-  return <VideoView player={player} style={{ width, height: 260 }} contentFit="contain" nativeControls fullscreenOptions={{ enable: true }} />;
-}
-
-/** Photos and the stock video, one per page, with dots underneath. */
+/** Product photos, one per page, with dots underneath. */
 function Gallery({ media }: { media: ListingDetail['media'] }) {
   const { width: screen } = useWindowDimensions();
   const width = Math.min(screen, 640) - space(8);
@@ -63,13 +58,13 @@ function Gallery({ media }: { media: ListingDetail['media'] }) {
     <View style={{ direction: 'ltr' }}>
       <View style={styles.gallery}>
         <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={onScroll}>
-          {media.map((m, i) => m.kind === 'video'
-            ? <VideoSlide key={`v${i}`} uri={m.source as string} width={width} />
-            : <Image key={`i${i}`} source={m.source as never} style={{ width, height: 260 }} contentFit="cover"
-                accessibilityLabel={`صورة ${i + 1} من ${media.length}`} />)}
+          {media.map((m, i) => (
+            <Image key={`i${i}`} source={m.source as never} style={{ width, height: 260 }} contentFit="cover"
+              accessibilityLabel={`صورة ${i + 1} من ${media.length}`} />
+          ))}
         </ScrollView>
-        {media.some((m) => m.kind === 'video') && (
-          <View style={styles.videoTag}><Ionicons name="videocam" size={13} color={colors.text} /><Label size={11} weight="bold">فيديو المخزن</Label></View>
+        {media.length > 1 && (
+          <View style={styles.videoTag}><Ionicons name="images" size={13} color={colors.text} /><Label size={11} weight="bold">{`${media.length} صور`}</Label></View>
         )}
       </View>
       {media.length > 1 && (
@@ -160,6 +155,15 @@ function ListingScreen() {
       <ScreenHeader title="تفاصيل المنتج" />
 
       <Gallery media={l.media} />
+      {l.video && (
+        <View style={{ marginTop: space(4), gap: space(2) }}>
+          <View style={styles.row}>
+            <Ionicons name={l.video.provider === 'youtube' ? 'logo-youtube' : 'logo-tiktok'} size={18} color={colors.textSoft} />
+            <Label size={15} weight="heavy">فيديو المخزن</Label>
+          </View>
+          <VideoEmbed video={l.video} />
+        </View>
+      )}
 
       <View style={{ gap: space(2), marginTop: space(4) }}>
         <Label size={20} weight="heavy">{l.title}</Label>

@@ -1,14 +1,34 @@
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { randomUUID } from 'expo-crypto';
+import { Platform } from 'react-native';
 import { supabase } from './supabase';
 
-export type Picked = { uri: string; mime: string; ext: string; kind: 'image' | 'video' };
+export type Picked = { uri: string; mime: string; ext: string; kind: 'image' | 'video'; width?: number; height?: number };
+
+/** Longest side and JPEG quality for every photo we upload (saves storage and bandwidth). */
+export const MAX_SIDE = 1080;
+export const JPEG_QUALITY = 0.75;
+
+/** Scales a photo down to MAX_SIDE on its longest side and re-encodes it as JPEG. */
+export async function compressImage(file: Picked): Promise<Picked> {
+  if (file.kind !== 'image') return file;
+  const ctx = ImageManipulator.manipulate(file.uri);
+  const w = file.width ?? 0;
+  const h = file.height ?? 0;
+  if (w >= h && w > MAX_SIDE) ctx.resize({ width: MAX_SIDE });
+  else if (h > w && h > MAX_SIDE) ctx.resize({ height: MAX_SIDE });
+  else if (!w || !h) ctx.resize({ width: MAX_SIDE }); // unknown size: cap the width
+  const ref = await ctx.renderAsync();
+  const out = await ref.saveAsync({ compress: JPEG_QUALITY, format: SaveFormat.JPEG });
+  return { uri: out.uri, mime: 'image/jpeg', ext: 'jpg', kind: 'image', width: out.width, height: out.height };
+}
 
 /** Opens the photo library. Returns nothing if the user cancels or refuses access. */
 export async function pickMedia(opts: { max?: number; video?: boolean; camera?: boolean } = {}): Promise<Picked[]> {
   const common: ImagePicker.ImagePickerOptions = {
     mediaTypes: opts.video ? ['videos'] : ['images'],
-    quality: 0.8,
+    quality: 1,
     allowsMultipleSelection: !opts.camera && (opts.max ?? 1) > 1,
     selectionLimit: opts.max ?? 1,
     videoMaxDuration: 90,
@@ -21,7 +41,7 @@ export async function pickMedia(opts: { max?: number; video?: boolean; camera?: 
     const kind = a.type === 'video' ? 'video' : 'image';
     const mime = a.mimeType ?? (kind === 'video' ? 'video/mp4' : 'image/jpeg');
     const ext = mime.split('/')[1]?.replace('quicktime', 'mov').replace('jpeg', 'jpg') ?? (kind === 'video' ? 'mp4' : 'jpg');
-    return { uri: a.uri, mime, ext, kind };
+    return { uri: a.uri, mime, ext, kind, width: a.width, height: a.height };
   });
 }
 
@@ -34,9 +54,11 @@ export async function uploadFile(bucket: string, folder: string, file: Picked): 
   const { data: auth } = await supabase.auth.getUser();
   const uid = auth.user?.id;
   if (!uid) throw new Error('auth_required');
-  const path = `${uid}/${folder ? `${folder}/` : ''}${randomUUID()}.${file.ext}`;
-  const body = await (await fetch(file.uri)).arrayBuffer();
-  const { error } = await supabase.storage.from(bucket).upload(path, body, { contentType: file.mime, upsert: false });
+  // Photos are always shrunk and re-encoded before they leave the phone.
+  const ready = file.kind === 'image' && Platform.OS !== 'web' ? await compressImage(file) : file;
+  const path = `${uid}/${folder ? `${folder}/` : ''}${randomUUID()}.${ready.ext}`;
+  const body = await (await fetch(ready.uri)).arrayBuffer();
+  const { error } = await supabase.storage.from(bucket).upload(path, body, { contentType: ready.mime, upsert: false });
   if (error) throw error;
   return path;
 }

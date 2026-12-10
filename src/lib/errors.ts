@@ -32,6 +32,7 @@ const messages: Record<string, string> = {
   referral_used: 'استعملت كود دعوة قبل.',
   referral_expired: 'كود الدعوة بينقبل خلال أول 7 أيام من التسجيل بس.',
   referral_invalid: 'كود الدعوة مش صحيح.',
+  too_many_photos: 'الحد الأعلى 15 صورة للمنتج.',
   checklist_required: 'أشّر على كل بنود الفحص قبل تأكيد الاستلام.',
   reason_required: 'اشرح المشكلة بـ 10 أحرف على الأقل.',
   invalid_decision: 'القرار مش صحيح.',
