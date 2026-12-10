@@ -2,7 +2,7 @@
 // Local assets resolve to numeric module ids.
 type ImageSourcePropType = number;
 
-export type CategoryKey = 'accounts' | 'uc' | 'popularity' | 'skins' | 'services' | 'passes' | 'metro' | 'xsuits';
+export type CategoryKey = 'accounts' | 'uc' | 'popularity' | 'skins' | 'services' | 'conqueror' | 'metro' | 'xsuits';
 
 export const categoryIcons: Record<CategoryKey, ImageSourcePropType> = {
   accounts: require('../../assets/x/acc.png'),
@@ -10,13 +10,13 @@ export const categoryIcons: Record<CategoryKey, ImageSourcePropType> = {
   popularity: require('../../assets/x/pop.png'),
   skins: require('../../assets/x/skins.png'),
   services: require('../../assets/x/svc.png'),
-  passes: require('../../assets/x/rp.png'),
+  conqueror: require('../../assets/x/conqueror.png'),
   metro: require('../../assets/x/metro.png'),
   xsuits: require('../../assets/x/xsuit.png'),
 };
 
 // Read right to left: first row حسابات … سكنات, second row خدمات … بدلات X.
-export const categoryOrder: CategoryKey[] = ['accounts', 'uc', 'popularity', 'skins', 'services', 'passes', 'metro', 'xsuits'];
+export const categoryOrder: CategoryKey[] = ['accounts', 'uc', 'popularity', 'skins', 'services', 'conqueror', 'metro', 'xsuits'];
 
 export const featuredStores = [
   { id: 'nakhba', name: 'متجر النخبة', rating: 4.9, reviews: '12.5K', online: true, image: require('../../assets/x/shop.png') as ImageSourcePropType },
@@ -82,3 +82,8 @@ export const agents = [
 ];
 
 export const usdtAddress = 'TQ8f7hK2m9vYp4zR3nW6cB1xT5uJ8aZ4hN';
+
+export const conquerorModes = [
+  { id: 'classic', title: 'كونكر الكلاسيكي', sub: 'الوضع العادي، من أي رتبة لحد الكونكر', from: 79.99 },
+  { id: 'ultimate', title: 'كونكر Ultimate Royale', sub: 'رفع رتبة الألتيميت رويال لحد الأسطوري', from: 99.99 },
+];

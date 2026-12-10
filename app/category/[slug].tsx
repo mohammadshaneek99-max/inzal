@@ -4,7 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Button, Card, Label, Num, Screen, ScreenHeader, money } from '../../src/components/ui';
-import { order, popularityPacks } from '../../src/data/mock';
+import { categoryIcons, conquerorModes, order, popularityPacks } from '../../src/data/mock';
 import { ar } from '../../src/i18n/ar';
 import { colors, radius, space } from '../../src/theme';
 
@@ -13,6 +13,8 @@ const points = (n: number) => n.toLocaleString('en-US');
 export default function CategoryScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const title = slug === 'popularity' ? ar.popularity.title : ar.categories[slug as keyof typeof ar.categories] ?? '';
+
+  if (slug === 'conqueror') return <ConquerorScreen />;
 
   return (
     <Screen>
@@ -55,7 +57,44 @@ export default function CategoryScreen() {
   );
 }
 
+function ConquerorScreen() {
+  return (
+    <Screen>
+      <ScreenHeader title={ar.conqueror.title} />
+      <Label size={15} color={colors.textSoft}>{ar.conqueror.pick}</Label>
+      <View style={{ gap: space(3), marginTop: space(3) }}>
+        {conquerorModes.map((m) => (
+          <Pressable key={m.id} accessibilityRole="button" accessibilityLabel={m.title}>
+            {({ pressed }) => (
+              <Card style={[styles.mode, pressed && { transform: [{ scale: 0.98 }] }]}>
+                <Image source={categoryIcons.conqueror} style={styles.modeIcon} contentFit="contain" />
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Label size={17} weight="heavy">{m.title}</Label>
+                  <Label size={13} color={colors.muted}>{m.sub}</Label>
+                  <View style={styles.from}>
+                    <Label size={12} color={colors.textSoft}>{ar.conqueror.from}</Label>
+                    <Num size={15} color={colors.gold}>{money(m.from)}</Num>
+                  </View>
+                </View>
+                <Ionicons name="chevron-back" size={20} color={colors.muted} />
+              </Card>
+            )}
+          </Pressable>
+        ))}
+      </View>
+      <Card style={styles.note}>
+        <Ionicons name="shield-checkmark" size={24} color={colors.success} />
+        <Label size={13} color={colors.textSoft} style={{ flex: 1 }}>{ar.conqueror.note}</Label>
+      </Card>
+    </Screen>
+  );
+}
+
 const styles = StyleSheet.create({
+  mode: { flexDirection: 'row', alignItems: 'center', gap: space(3), paddingVertical: space(4) },
+  modeIcon: { width: 60, height: 60 },
+  from: { flexDirection: 'row', alignItems: 'center', gap: space(2), marginTop: space(1) },
+  note: { flexDirection: 'row', alignItems: 'center', gap: space(3), marginTop: space(5) },
   battle: { flexDirection: 'row', alignItems: 'center', gap: space(3), borderColor: 'rgba(255,90,60,0.4)' },
   pack: { flexDirection: 'row', alignItems: 'stretch', padding: 0, overflow: 'hidden', minHeight: 132 },
   packBody: { flex: 1, padding: space(4), gap: space(2), justifyContent: 'center' },

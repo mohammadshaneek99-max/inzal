@@ -67,9 +67,15 @@ export const ar = {
     popularity: 'شعبية',
     skins: 'سكنات',
     services: 'خدمات',
-    passes: 'رويال باس',
+    conqueror: 'رفع كونكر',
     metro: 'مترو رويال',
     xsuits: 'بدلات X',
+  },
+  conqueror: {
+    title: 'رفع كونكر',
+    pick: 'اختار نوع الكونكر',
+    from: 'يبدأ من',
+    note: 'الرفع بيصير عن طريق بايع موثّق، وفلوسك محجوزة لحد ما توصل الرتبة.',
   },
   verified: 'موثّق',
 } as const;
