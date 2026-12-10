@@ -1,0 +1,173 @@
+import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { EmptyState, Field } from '../src/components/kit';
+import { Button, Card, Label, Num, Screen, ScreenHeader, money, usd } from '../src/components/ui';
+import { checkoutCart, emptyWallet, fetchCartListings, fetchWallet, mediaUrl, type CartListingState } from '../src/data/api';
+import { useAuth } from '../src/lib/auth';
+import { needsPlayerId, useCart, type CartLine } from '../src/lib/cart';
+import { useCurrency } from '../src/lib/currency';
+import { errorText } from '../src/lib/errors';
+import { useIdempotencyKey } from '../src/lib/useIdempotencyKey';
+import { useQuery } from '../src/lib/useQuery';
+import { colors, radius, space } from '../src/theme';
+
+/** Lines grouped by store: each store gets its own escrow order per item. */
+function groupByStore(lines: CartLine[]) {
+  const groups = new Map<string, { storeName: string; lines: CartLine[] }>();
+  for (const l of lines) {
+    const g = groups.get(l.storeId) ?? { storeName: l.storeName, lines: [] };
+    g.lines.push(l);
+    groups.set(l.storeId, g);
+  }
+  return [...groups.entries()].map(([storeId, g]) => ({ storeId, ...g }));
+}
+
+export default function CartScreen() {
+  const { code } = useCurrency();
+  const { session } = useAuth();
+  const uid = session?.user.id;
+  const cart = useCart();
+  const ids = cart.lines.map((l) => l.listingId);
+  const { data: state, reload: reloadState } = useQuery<Record<string, CartListingState>>(
+    () => fetchCartListings(ids, uid), {}, [ids.join(','), uid]);
+  const { data: wallet, reload: reloadWallet } = useQuery(() => fetchWallet(uid), emptyWallet, [uid]);
+  const [playerUid, setPlayerUid] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [key, renewKey] = useIdempotencyKey();
+
+  useFocusEffect(useCallback(() => { reloadState(); if (uid) reloadWallet(); }, [uid, reloadState, reloadWallet]));
+
+  // Server prices win over what was saved when the item was added.
+  const priced = cart.lines.map((l) => {
+    const s = state[l.listingId];
+    return { line: l, price: s?.price ?? l.price, available: s ? s.available && !s.ownStore : true, own: !!s?.ownStore, known: !!s };
+  });
+  const payable = priced.filter((p) => p.available);
+  const unavailable = priced.filter((p) => p.known && !p.available);
+  const total = Math.round(payable.reduce((sum, p) => sum + p.price, 0) * 100) / 100;
+  const shortBy = Math.max(0, Math.round((total - wallet.available) * 100) / 100);
+  const needsId = payable.some((p) => needsPlayerId(p.line.deliveryMethod));
+  const idOk = !needsId || /^[0-9]{5,15}$/.test(playerUid.trim());
+  const groups = useMemo(() => groupByStore(cart.lines), [cart.lines]);
+
+  const pay = async () => {
+    if (!session) { router.push('/login'); return; }
+    if (!payable.length) return;
+    if (!idOk) { setError('اكتب الـ ID تبعك بببجي (أرقام بس، من 5 لـ 15 رقم).'); return; }
+    if (shortBy > 0) return;
+    setBusy(true); setError(null);
+    try {
+      const orders = await checkoutCart(payable.map((p) => ({
+        listingId: p.line.listingId,
+        playerUid: needsPlayerId(p.line.deliveryMethod) ? playerUid.trim() : undefined,
+        popularityOpen: p.line.categorySlug === 'popularity',
+      })), key);
+      renewKey();
+      cart.removeMany(payable.map((p) => p.line.listingId));
+      router.replace(orders.length === 1 ? `/order/${orders[0].number}` : '/(tabs)/orders');
+    } catch (e) {
+      setError(errorText(e));
+      reloadState(); reloadWallet();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!cart.lines.length) {
+    return (
+      <Screen>
+        <ScreenHeader title="السلة" />
+        <EmptyState text="سلتك فاضية. أضف منتجات من أي متجر وادفع مرة وحدة." icon="cart-outline" />
+        <Button label="تصفّح الأقسام" icon="grid-outline" variant="outline" onPress={() => router.replace('/')} style={{ marginTop: space(6) }} />
+      </Screen>
+    );
+  }
+
+  return (
+    <Screen
+      footer={
+        <View style={styles.footer}>
+          <View style={styles.totalRow}>
+            <Label size={15} weight="bold" style={{ flex: 1 }}>{`الإجمالي (${payable.length} منتج)`}</Label>
+            <Num size={22} color={colors.gold}>{money(total)}</Num>
+          </View>
+          {code !== 'USD' && <Label size={12} color={colors.muted}>{`بينخصم بالدولار: ${usd(total)}`}</Label>}
+          {session && shortBy > 0 && (
+            <Card style={styles.short}>
+              <Ionicons name="wallet-outline" size={22} color={colors.warn} />
+              <Label size={13} color={colors.textSoft} style={{ flex: 1 }}>{`رصيدك ${money(wallet.available)}، وناقصك ${money(shortBy)}.`}</Label>
+              <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/topup', params: { returnTo: '/cart', need: shortBy.toFixed(2) } })} style={styles.topup}>
+                <Label size={13} weight="heavy" color="#1E1400">اشحن</Label>
+              </Pressable>
+            </Card>
+          )}
+          {error && <Label size={13} color={colors.danger} align="center">{error}</Label>}
+          <Button label={busy ? '...' : session ? `ادفع مرة وحدة عبر الوسيط • ${money(total)}` : 'سجّل دخولك للدفع'}
+            icon="shield-checkmark" variant="gold"
+            onPress={busy || (session && (shortBy > 0 || !payable.length)) ? undefined : pay} />
+          <Label size={12} color={colors.textSoft} align="center">كل منتج بيصير طلب مستقل بالوسيط، إله فحص ونزاع خاص فيه.</Label>
+        </View>
+      }>
+      <ScreenHeader title={`السلة (${cart.count})`} />
+
+      {groups.map((g) => (
+        <View key={g.storeId} style={{ gap: space(2), marginBottom: space(4) }}>
+          <View style={styles.storeRow}>
+            <Ionicons name="storefront-outline" size={18} color="#A78BFA" />
+            <Label size={15} weight="heavy" style={{ flex: 1 }} numberOfLines={1}>{g.storeName}</Label>
+          </View>
+          {g.lines.map((l) => {
+            const p = priced.find((x) => x.line.listingId === l.listingId)!;
+            const changed = p.known && Math.abs(p.price - l.price) >= 0.01;
+            return (
+              <Card key={l.listingId} style={[styles.line, !p.available && { opacity: 0.55 }]}>
+                <Pressable accessibilityRole="link" accessibilityLabel={l.title} onPress={() => router.push(`/listing/${l.listingId}`)}>
+                  <Image source={l.coverUri ? { uri: l.coverUri } : (mediaUrl(null, l.categorySlug) as never)} style={styles.thumb} contentFit="cover" />
+                </Pressable>
+                <View style={{ flex: 1, gap: 4 }}>
+                  <Label size={14} weight="bold" numberOfLines={2}>{l.title}</Label>
+                  <Num size={16} color={colors.gold}>{money(p.price)}</Num>
+                  {changed && <Label size={11} color={colors.warn}>{`السعر تغيّر من ${money(l.price)}`}</Label>}
+                  {!p.available && <Label size={12} color={colors.danger}>{p.own ? 'هاد منتج من متجرك' : 'المنتج انباع أو صار مش متاح'}</Label>}
+                </View>
+                <Pressable accessibilityRole="button" accessibilityLabel={`شيل ${l.title} من السلة`} hitSlop={10} onPress={() => cart.remove(l.listingId)}>
+                  <Ionicons name="trash-outline" size={20} color={colors.danger} />
+                </Pressable>
+              </Card>
+            );
+          })}
+        </View>
+      ))}
+
+      {unavailable.length > 0 && (
+        <Button label={`شيل المنتجات غير المتاحة (${unavailable.length})`} icon="trash-outline" variant="outline"
+          onPress={() => cart.removeMany(unavailable.map((u) => u.line.listingId))} />
+      )}
+
+      {needsId && (
+        <View style={{ marginTop: space(4), gap: space(2) }}>
+          <Field label="الـ ID تبعك بببجي" icon="person-outline" keyboardType="number-pad" value={playerUid} onChangeText={setPlayerUid}
+            placeholder="5123456789" maxLength={15} />
+          <Label size={12} color={colors.muted}>بيوصل للتجار اللي منتجاتهم بتنشحن على الـ ID (شدات، شعبية، خدمات).</Label>
+        </View>
+      )}
+      {payable.some((p) => p.line.categorySlug === 'popularity') && (
+        <Label size={12} color={colors.warn} style={{ marginTop: space(3) }}>بالدفع بتأكد إنه الشعبية مفتوحة عندك عشان التاجر يقدر يرسلها.</Label>
+      )}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  footer: { paddingHorizontal: space(4), paddingTop: space(3), paddingBottom: space(4), gap: space(2), backgroundColor: colors.bg, borderTopWidth: 1, borderTopColor: colors.line },
+  totalRow: { flexDirection: 'row', alignItems: 'center' },
+  short: { flexDirection: 'row', alignItems: 'center', gap: space(3), padding: space(3) },
+  topup: { backgroundColor: colors.gold, borderRadius: radius.pill, paddingHorizontal: space(4), paddingVertical: space(2) },
+  storeRow: { flexDirection: 'row', alignItems: 'center', gap: space(2) },
+  line: { flexDirection: 'row', alignItems: 'center', gap: space(3), padding: space(3) },
+  thumb: { width: 64, height: 64, borderRadius: radius.md },
+});

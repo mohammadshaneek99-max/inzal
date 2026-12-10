@@ -14,6 +14,7 @@ import { colors, fonts, radius, space } from '../../src/theme';
 import { textStart } from '../../src/lib/rtl';
 import { useCurrency } from '../../src/lib/currency';
 import { useNotifications } from '../../src/lib/notifications';
+import { useCart } from '../../src/lib/cart';
 
 function CategoryTile({ k }: { k: CategoryKey }) {
   return (
@@ -33,6 +34,7 @@ export default function Home() {
   useCurrency();
   const { session } = useAuth();
   const { unread } = useNotifications();
+  const cart = useCart();
   const { data: wallet } = useQuery(() => fetchWallet(session?.user.id), emptyWallet, [session?.user.id]);
   const { data: stores } = useQuery(fetchTopStores, []);
   const { data: offers } = useQuery(fetchOffers, [] as ListingCardData[]);
@@ -41,8 +43,11 @@ export default function Home() {
   return (
     <Screen>
       <View style={styles.top}>
-        {/* Keeps the logo centred; the menu lives in the «المزيد» tab. */}
-        <View style={styles.topSpacer} />
+        {/* Cart on one side, notifications on the other, logo in the middle. */}
+        <View>
+          <IconButton icon="cart-outline" label={cart.count ? `السلة، ${cart.count} منتج` : 'السلة'} onPress={() => router.push('/cart')} />
+          {cart.count > 0 && <View style={[styles.bellBadge, { backgroundColor: colors.gold }]}><Num size={10} color="#1E1400">{cart.count}</Num></View>}
+        </View>
         <Image source={require('../../assets/x/logo.png')} style={styles.logo} contentFit="contain"
           accessibilityLabel={`${ar.appName} - ${ar.tagline}`} />
         <View>

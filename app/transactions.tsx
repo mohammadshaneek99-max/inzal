@@ -7,6 +7,7 @@ import { fetchPaymentMethods, fetchTransactions, fetchWallet, emptyWallet, type 
 import { useAuth } from '../src/lib/auth';
 import { useQuery } from '../src/lib/useQuery';
 import { colors, radius, space } from '../src/theme';
+import { useCurrency } from '../src/lib/currency';
 
 type Tab = 'requests' | 'ledger';
 const statusStyle: Record<TxStatus, { label: string; fg: string; bg: string; icon: 'hourglass-outline' | 'checkmark-circle' | 'close-circle' }> = {
@@ -16,6 +17,7 @@ const statusStyle: Record<TxStatus, { label: string; fg: string; bg: string; ico
 };
 
 function TxRow({ t, methods }: { t: Transaction; methods: PaymentMethod[] }) {
+  useCurrency();
   const s = statusStyle[t.status];
   const method = methods.find((m) => m.key === t.method)?.name ?? (t.method === 'agent' ? 'وكيل شحن' : t.method);
   const topup = t.kind === 'topup';
@@ -45,6 +47,7 @@ function TxRow({ t, methods }: { t: Transaction; methods: PaymentMethod[] }) {
 }
 
 function TransactionsScreen() {
+  useCurrency();
   const { session } = useAuth();
   const uid = session?.user.id;
   const [tab, setTab] = useState<Tab>('requests');

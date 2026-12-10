@@ -7,7 +7,7 @@ import { Button, Card, Label, Screen, ScreenHeader } from '../../src/components/
 import { categoryIcons, categoryOrder, rankNames, type CategoryKey, type Rank } from '../../src/data/mock';
 import { createListing, fetchListingForEdit, fetchRareItems, MAX_LISTING_PHOTOS, updateListing, type RareItem } from '../../src/data/api';
 import { parseVideoUrl, videoUrlProblem } from '../../src/lib/videoLinks';
-import { categoryKeyFor } from '../../src/data/filters';
+import { categoryKeyFor, popularityTypes, type PopularityType } from '../../src/data/filters';
 import { pickMedia, type Picked } from '../../src/lib/upload';
 import { gunCatalog, linkLabels, type LinkKind } from '../../src/data/filters';
 import { useCurrency } from '../../src/lib/currency';
@@ -54,6 +54,7 @@ function NewListing() {
   const [photos, setPhotos] = useState<Picked[]>([]);
   const [videoUrl, setVideoUrl] = useState('');
   const [existing, setExisting] = useState({ photos: 0, cover: false });
+  const [subcategory, setSubcategory] = useState<PopularityType | null>(null);
 
   // ?id=… opens the same form to edit an existing listing.
   const { id: editId } = useLocalSearchParams<{ id?: string }>();
@@ -66,6 +67,7 @@ function NewListing() {
       setWarranty(d.warranty_days != null ? String(d.warranty_days) : ''); setEta(d.delivery_eta_minutes != null ? String(d.delivery_eta_minutes) : '');
       setExisting({ photos: (d.media ?? []).length, cover: !!d.cover_path });
       setVideoUrl(d.video_url ?? '');
+      setSubcategory((d.subcategory ?? null) as PopularityType | null);
       const sp = Array.isArray(d.specs) ? d.specs[0] : d.specs;
       if (sp) {
         setRank(sp.highest_rank ?? 'conqueror'); setLevel(String(sp.account_level ?? '')); setCollection(String(sp.collection_level ?? ''));
@@ -116,6 +118,7 @@ function NewListing() {
     if (!profile?.store_id) { setError('لازم يكون عندك متجر مفعّل أول.'); return; }
     if (!editId && photos.length === 0) { setError('أضف صورة وحدة على الأقل للمنتج.'); return; }
     if (videoProblem) { setError(videoProblem); return; }
+    if (cat === 'popularity' && !subcategory) { setError('اختار نوع الشعبية: طيارات، سيارات وهدايا كبيرة، أو متفرقات.'); return; }
     setBusy(true); setError(null);
     try {
       const fields = {
@@ -128,6 +131,7 @@ function NewListing() {
           vehicles: Number(vehicles) || 0, rares,
         } : undefined,
         photos, videoUrl: videoUrl.trim(),
+        subcategory: cat === 'popularity' && subcategory ? subcategory : undefined,
       };
       if (editId) await updateListing(editId, { ...fields, hasCover: existing.cover });
       else await createListing({ storeId: profile.store_id, categorySlug: slugFor[cat], ...fields });
@@ -152,6 +156,23 @@ function NewListing() {
       </ScrollView>
 
       <View style={{ gap: space(4), marginTop: space(5) }}>
+        {cat === 'popularity' && (
+          <View style={{ gap: space(2) }}>
+            <Label size={15} weight="heavy">نوع الشعبية</Label>
+            <View style={{ flexDirection: 'row', gap: space(2) }}>
+              {popularityTypes.map((t) => (
+                <Pressable key={t.key} accessibilityRole="radio" accessibilityState={{ selected: subcategory === t.key }}
+                  accessibilityLabel={t.label} onPress={() => setSubcategory(t.key)} style={{ flex: 1 }}>
+                  <Card active={subcategory === t.key} style={styles.type}>
+                    <Ionicons name={t.icon as never} size={22} color={subcategory === t.key ? colors.gold : colors.textSoft} />
+                    <Label size={12} weight="bold" align="center" numberOfLines={2}>{t.label}</Label>
+                  </Card>
+                </Pressable>
+              ))}
+            </View>
+            {subcategory === 'planes' && <Label size={12} color={colors.gold}>الطيارات بتظهر للمشتري مع وسم «دعم فوري»، يعني لازم ترد بسرعة على الطلبات.</Label>}
+          </View>
+        )}
         {cat === 'accounts' && (
           <Card style={{ gap: space(3), borderColor: colors.primaryBright }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2) }}>
@@ -254,6 +275,7 @@ function NewListing() {
 }
 
 const styles = StyleSheet.create({
+  type: { alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: 78, paddingHorizontal: 4 },
   cat: { width: 92, alignItems: 'center', gap: space(1), paddingVertical: space(3), paddingHorizontal: space(1) },
   thumb: { width: 84, height: 84, borderRadius: radius.md },
   remove: { position: 'absolute', top: 4, end: 4, width: 22, height: 22, borderRadius: 11, backgroundColor: 'rgba(0,0,0,0.65)', alignItems: 'center', justifyContent: 'center' },

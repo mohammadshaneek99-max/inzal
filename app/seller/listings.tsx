@@ -10,6 +10,7 @@ import { useAuth } from '../../src/lib/auth';
 import { errorText } from '../../src/lib/errors';
 import { useQuery } from '../../src/lib/useQuery';
 import { colors, radius, space } from '../../src/theme';
+import { useCurrency } from '../../src/lib/currency';
 
 const statusLabel: Record<string, { text: string; tone: 'success' | 'gold' | 'primary' }> = {
   active: { text: 'منشور', tone: 'success' }, paused: { text: 'موقوف مؤقتاً', tone: 'gold' },
@@ -17,6 +18,7 @@ const statusLabel: Record<string, { text: string; tone: 'success' | 'gold' | 'pr
 };
 
 function MyListingsScreen() {
+  useCurrency();
   const { profile } = useAuth();
   const { data: rows, reload, loading } = useQuery(() => fetchMyListings(profile?.store_id), [] as MyListing[], [profile?.store_id]);
   const [error, setError] = useState<string | null>(null);

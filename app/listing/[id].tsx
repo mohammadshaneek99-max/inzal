@@ -19,6 +19,8 @@ import { useQuery } from '../../src/lib/useQuery';
 import { useIdempotencyKey } from '../../src/lib/useIdempotencyKey';
 import { colors, radius, space } from '../../src/theme';
 import { useCurrency } from '../../src/lib/currency';
+import { useCart } from '../../src/lib/cart';
+import { popularityTypeLabel } from '../../src/data/filters';
 
 const needsPlayerId = ['by_player_id', 'gift_friendship', 'in_match', 'clan_transfer'];
 const deliveryText: Record<string, string> = {
@@ -90,6 +92,20 @@ function ListingScreen() {
   const [shortBy, setShortBy] = useState<number | null>(null);
   const [buyKey, renewBuyKey] = useIdempotencyKey();
   const { data: rares } = useQuery(fetchRareItems, [] as RareItem[]);
+  const cart = useCart();
+  const [cartNote, setCartNote] = useState<string | null>(null);
+
+  const addToCart = () => {
+    if (!l) return;
+    const cover = l.media[0]?.source as { uri?: string } | number | undefined;
+    const result = cart.add({
+      listingId: l.id, title: l.title, price: l.price, storeId: l.storeId, storeName: l.storeName,
+      categorySlug: l.categorySlug, coverUri: typeof cover === 'object' && cover?.uri ? cover.uri : null,
+      deliveryMethod: l.deliveryMethod,
+    });
+    setCartNote(result === 'full' ? 'السلة مليانة (20 منتج كحد أعلى).' : null);
+  };
+  const inCart = l ? cart.has(l.id) : false;
 
   // Coming back from the top-up screen: refresh the balance so the buyer can carry on.
   useFocusEffect(useCallback(() => { if (uid) { reloadWallet(); setShortBy(null); } }, [uid, reloadWallet]));
@@ -149,6 +165,9 @@ function ListingScreen() {
           )}
           {error && <Label size={13} color={colors.danger} align="center">{error}</Label>}
           <Button label={busy ? '...' : `اشترِ عبر الوسيط المضمون • ${money(l.price)}`} icon="shield-checkmark" variant="gold" onPress={busy ? undefined : buy} />
+          {cartNote && <Label size={13} color={colors.warn} align="center">{cartNote}</Label>}
+          <Button label={inCart ? 'بالسلة • اعرض السلة' : 'أضف إلى السلة'} icon={inCart ? 'cart' : 'cart-outline'} variant="outline"
+            onPress={inCart ? () => router.push('/cart') : addToCart} />
           <View style={styles.safe}>
             <Ionicons name="lock-closed" size={13} color={colors.gold} />
             <Label size={12} color={colors.textSoft}>{code === 'USD' ? ar.listing.safeNote : `${ar.listing.safeNote} • الدفع بالدولار ${usd(l.price)}`}</Label>
@@ -172,6 +191,8 @@ function ListingScreen() {
         <Label size={20} weight="heavy">{l.title}</Label>
         <Num size={26} color={colors.gold}>{money(l.price)}</Num>
         <View style={styles.tags}>
+          {l.subcategory === 'planes' && <Pill tone="gold" icon="flash">دعم فوري</Pill>}
+          {l.subcategory && <Pill icon="pricetag">{popularityTypeLabel(l.subcategory) ?? ''}</Pill>}
           <DeliveryTag instant={l.instant} />
           {l.warrantyDays > 0 && <Pill tone="success" icon="shield-checkmark">{`ضمان ${l.warrantyDays} يوم`}</Pill>}
           <Pill icon="cube-outline">{deliveryText[l.deliveryMethod] ?? l.deliveryMethod}</Pill>

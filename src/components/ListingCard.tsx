@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type DimensionValue } from 'react-native';
 import type { ListingCardData } from '../data/api';
+import { useCurrency } from '../lib/currency';
 import { formatCountdown, useCountdown } from '../lib/useCountdown';
 import { colors, radius, space } from '../theme';
 import { Card, Label, Num, VerifiedBadge, money } from './ui';
@@ -30,11 +31,23 @@ export function DeliveryTag({ instant }: { instant: boolean }) {
   );
 }
 
+/** «دعم فوري» tag for popularity planes, where the seller's support answers right away. */
+export function InstantSupportTag() {
+  return (
+    <View style={[styles.tag, { backgroundColor: colors.goldSoft }]} accessibilityLabel="دعم فوري">
+      <Ionicons name="flash" size={11} color={colors.gold} />
+      <Label size={11} weight="bold" color={colors.gold}>دعم فوري</Label>
+    </View>
+  );
+}
+
 /**
  * Product card used for offers and listing grids. The title always gets two full lines, so
  * cards in a row stay the same height and nothing is cut mid-word on one line.
  */
 export function ListingCard({ item, width = 172, subtitle, extra }: { item: ListingCardData; width?: DimensionValue; subtitle?: string; extra?: ReactNode }) {
+  // Subscribed so the price re-formats as soon as the display currency changes.
+  useCurrency();
   return (
     <Pressable accessibilityRole="button" style={{ width }}
       accessibilityLabel={`${item.title}، ${money(item.price)}، ${item.storeName}${item.instant ? '، تسليم فوري' : ''}`}

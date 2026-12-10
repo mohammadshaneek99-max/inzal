@@ -16,6 +16,7 @@ import { useQuery } from '../../src/lib/useQuery';
 import { colors, radius, space } from '../../src/theme';
 import { formatCountdown, useCountdown } from '../../src/lib/useCountdown';
 import { pickMedia, signedUrls, uploadFile, type Picked } from '../../src/lib/upload';
+import { useCurrency } from '../../src/lib/currency';
 
 function Stepper({ stages }: { stages: Stage[] }) {
   return (
@@ -71,6 +72,7 @@ function Checklist({ items, ticked, onToggle }: { items: ChecklistItem[]; ticked
 }
 
 function OrderScreen() {
+  useCurrency();
   const { number } = useLocalSearchParams<{ number: string }>();
   const { session } = useAuth();
   const { data: o, reload } = useQuery<OrderDetail | null>(() => fetchOrder(number, session?.user.id), null, [number, session?.user.id]);

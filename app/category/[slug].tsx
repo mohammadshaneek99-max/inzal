@@ -4,12 +4,12 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { FilterSheet } from '../../src/components/FilterSheet';
 import { Chip, EmptyState } from '../../src/components/kit';
-import { Countdown, ListingCard } from '../../src/components/ListingCard';
+import { Countdown, InstantSupportTag, ListingCard } from '../../src/components/ListingCard';
 import { Card, Label, Num, Screen, ScreenHeader } from '../../src/components/ui';
 import { fetchActiveSeason, fetchRareItems, searchCatalog, type CatalogItem, type RareItem } from '../../src/data/api';
 import { CollectionBadge, GunsBadge, MythicBadge, RareTag, StatChip } from '../../src/components/Badges';
 import {
-  activeFilterCount, categoryKeyFor, emptyFilters, hasAccountFilters, sorts, type CatalogFilters,
+  activeFilterCount, categoryKeyFor, emptyFilters, hasAccountFilters, popularityTypes, sorts, type CatalogFilters, type PopularityType,
 } from '../../src/data/filters';
 import { type CategoryKey } from '../../src/data/mock';
 import { ar } from '../../src/i18n/ar';
@@ -75,6 +75,22 @@ function CategoryBrowse({ k }: { k: CategoryKey }) {
       <ScreenHeader title={k === 'popularity' ? ar.popularity.title : ar.categories[k]} />
 
       {k === 'popularity' && <PopularityBattle />}
+      {k === 'popularity' && (
+        <View style={styles.types} accessibilityRole="tablist">
+          {[{ key: undefined, label: 'الكل', icon: 'apps' }, ...popularityTypes].map((t) => {
+            const on = filters.subcategory === t.key;
+            return (
+              <Pressable key={t.label} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={t.label}
+                onPress={() => setFilters((f) => ({ ...f, subcategory: t.key as PopularityType | undefined }))}
+                style={[styles.type, on && styles.typeOn]}>
+                <Ionicons name={t.icon as never} size={20} color={on ? colors.gold : colors.textSoft} />
+                <Label size={12} weight="bold" color={on ? colors.text : colors.textSoft} align="center" numberOfLines={2}>{t.label}</Label>
+                {t.key === 'planes' && <Label size={10} weight="bold" color={colors.gold}>دعم فوري</Label>}
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
       {k === 'conqueror' && (
         <Card style={styles.banner}>
           <Ionicons name="shield-checkmark" size={24} color={colors.success} />
@@ -124,7 +140,8 @@ function CategoryBrowse({ k }: { k: CategoryKey }) {
       <View style={styles.grid}>
         {rows.map((item) => (
           <View key={item.id} style={styles.cell}>
-            <ListingCard item={item} width="100%" extra={item.account ? <AccountBadges a={item.account} rares={rares} /> : undefined} />
+            <ListingCard item={item} width="100%"
+              extra={item.account ? <AccountBadges a={item.account} rares={rares} /> : item.subcategory === 'planes' ? <InstantSupportTag /> : undefined} />
           </View>
         ))}
       </View>
@@ -165,5 +182,11 @@ const styles = StyleSheet.create({
   count: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -space(1.5) },
   cell: { width: '50%', padding: space(1.5) },
+  types: { flexDirection: 'row', gap: space(2), marginTop: space(3), marginBottom: space(3) },
+  type: {
+    flex: 1, minHeight: 76, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface,
+    alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 4, paddingVertical: space(2),
+  },
+  typeOn: { borderColor: colors.gold, backgroundColor: colors.goldSoft },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, alignItems: 'center' },
 });

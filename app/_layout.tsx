@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { I18nManager, Platform, View } from 'react-native';
 import { AuthProvider } from '../src/lib/auth';
+import { CartProvider } from '../src/lib/cart';
 import { CurrencyProvider } from '../src/lib/currency';
 import { NotificationsProvider } from '../src/lib/notifications';
 import { AppLockProvider } from '../src/lib/appLock';
@@ -35,12 +36,14 @@ export default function RootLayout() {
   return (
     <AuthProvider>
       <CurrencyProvider>
+      <CartProvider>
       <NotificationsProvider>
       <AppLockProvider>
       <StatusBar style="light" />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'default' }} />
       </AppLockProvider>
       </NotificationsProvider>
+      </CartProvider>
       </CurrencyProvider>
     </AuthProvider>
   );

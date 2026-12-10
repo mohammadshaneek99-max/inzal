@@ -12,8 +12,10 @@ import { isLive } from '../../src/lib/supabase';
 import { useQuery } from '../../src/lib/useQuery';
 import { ar } from '../../src/i18n/ar';
 import { colors, radius, space } from '../../src/theme';
+import { useCurrency } from '../../src/lib/currency';
 
 function SellerDashboard() {
+  useCurrency();
   const [online, setOnline] = useState(true);
   const { session, profile } = useAuth();
   const uid = session?.user.id;

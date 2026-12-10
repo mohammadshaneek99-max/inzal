@@ -12,6 +12,7 @@ import { rankNames } from '../data/mock';
 import { colors, radius, space } from '../theme';
 import { Chip, Field } from './kit';
 import { Button, Label } from './ui';
+import { useCurrency } from '../lib/currency';
 
 const toNum = (v: string) => {
   const n = Number(v.replace(/[^\d.]/g, ''));
@@ -53,20 +54,27 @@ export function FilterSheet({ visible, value, accounts, onApply, onClose }: {
   // Text fields keep what was typed; numbers are parsed on apply.
   const [text, setText] = useState({ priceMin: '', priceMax: '', levelMin: '', levelMax: '', collectionMin: '', collectionMax: '' });
   const { data: rares } = useQuery(fetchRareItems, [] as RareItem[]);
+  // Prices are typed in the display currency and sent to the server in USD.
+  const { code, rates } = useCurrency();
+  const rate = rates[code] ?? 1;
+  const toShown = (usdValue?: number) => (usdValue == null ? '' : String(Math.round(usdValue * rate * 100) / 100));
+  const toUsd = (shown: string) => { const n = toNum(shown); return n == null ? undefined : Math.round((n / rate) * 100) / 100; };
+  const unit = { USD: 'بالدولار', JOD: 'بالدينار', SAR: 'بالريال' }[code];
 
   useEffect(() => {
     if (!visible) return;
     setF(value);
     setText({
-      priceMin: value.priceMin?.toString() ?? '', priceMax: value.priceMax?.toString() ?? '',
+      priceMin: toShown(value.priceMin), priceMax: toShown(value.priceMax),
       levelMin: value.levelMin?.toString() ?? '', levelMax: value.levelMax?.toString() ?? '',
       collectionMin: value.collectionMin?.toString() ?? '', collectionMax: value.collectionMax?.toString() ?? '',
     });
-  }, [visible, value]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, value, rate]);
 
   const set = (patch: Partial<CatalogFilters>) => setF((cur) => ({ ...cur, ...patch }));
   const apply = () => onApply({
-    ...f, priceMin: toNum(text.priceMin), priceMax: toNum(text.priceMax),
+    ...f, priceMin: toUsd(text.priceMin), priceMax: toUsd(text.priceMax),
     levelMin: toNum(text.levelMin), levelMax: toNum(text.levelMax),
     collectionMin: toNum(text.collectionMin), collectionMax: toNum(text.collectionMax),
   });
@@ -84,7 +92,7 @@ export function FilterSheet({ visible, value, accounts, onApply, onClose }: {
         </View>
 
         <ScrollView contentContainerStyle={{ gap: space(5), paddingBottom: space(4) }} keyboardShouldPersistTaps="handled">
-          <Section title="السعر بالدولار">
+          <Section title={`السعر ${unit}`}>
             <View style={styles.two}>
               <View style={{ flex: 1 }}><Field placeholder="من" keyboardType="decimal-pad" value={text.priceMin} onChangeText={(v) => setText((t) => ({ ...t, priceMin: v }))} accessibilityLabel="أقل سعر" /></View>
               <View style={{ flex: 1 }}><Field placeholder="إلى" keyboardType="decimal-pad" value={text.priceMax} onChangeText={(v) => setText((t) => ({ ...t, priceMax: v }))} accessibilityLabel="أعلى سعر" /></View>

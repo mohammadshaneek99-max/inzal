@@ -5,7 +5,7 @@ import { publicUrl, uploadFile, type Picked } from '../lib/upload';
 import { parseVideoUrl, type VideoLink } from '../lib/videoLinks';
 import * as mock from './mock';
 import type { AccountListing, CategoryKey, ChatMessage, Conversation, LedgerItem, OrderRow, OrderStatus, Rank } from './mock';
-import { categorySlug, dbSort, hasAccountFilters, toDbFilters, type CatalogFilters } from './filters';
+import { categorySlug, dbSort, hasAccountFilters, toDbFilters, type CatalogFilters, type PopularityType } from './filters';
 
 type Img = number | { uri: string };
 
@@ -64,6 +64,7 @@ export async function categoryId(slug: string): Promise<number | null> {
 // Catalogue search (all eight home categories)
 // ---------------------------------------------------------------------------
 export type CatalogItem = ListingCardData & {
+  subcategory?: PopularityType | null;
   account: null | {
     level: number; collection: number; rank: Rank | null; xSuits: number; mythic: number; guns: string[];
     upgraded: number; maxed: number; vehicles: number; rares: string[];
@@ -92,6 +93,7 @@ export async function searchCatalog(key: CategoryKey, f: CatalogFilters): Promis
     id: r.listing_id, title: r.title, price: Number(r.price_usdt), image: mediaUrl(r.cover_path, categorySlug[key]),
     href: `/listing/${r.listing_id}`, storeName: r.store_name, storeVerified: !!r.store_verified,
     rating: Number(r.store_rating ?? 0), reviews: r.store_reviews ?? 0, instant: !!r.instant, endsAt: null,
+    subcategory: (r.subcategory ?? null) as PopularityType | null,
     account: withAccount ? {
       level: r.account_level ?? 0, collection: r.collection_level ?? 0, rank: (r.highest_rank ?? null) as Rank | null,
       xSuits: r.x_suits ?? 0, mythic: r.mythic_items ?? 0, guns: r.upgraded_gun_list ?? [], upgraded: r.upgradable_guns ?? 0,
@@ -158,6 +160,7 @@ export async function fetchOffers(): Promise<ListingCardData[]> {
 export type ListingReview = { id: string; rating: number; comment: string | null; when: string };
 export type ListingDetail = {
   id: string; title: string; price: number; description: string | null; categorySlug: string;
+  subcategory: PopularityType | null;
   media: { kind: 'image'; source: Img }[];
   video: VideoLink | null;
   deliveryMethod: string; instant: boolean; etaMinutes: number | null; warrantyDays: number;
@@ -175,7 +178,7 @@ export async function fetchListing(id: string): Promise<ListingDetail | null> {
   if (!isLive) {
     const a = mock.accountListings.find((x) => x.id === id) ?? mock.accountListings[0];
     return {
-      id: a.id, title: a.title, price: a.price, description: null, categorySlug: 'accounts',
+      id: a.id, title: a.title, price: a.price, description: null, categorySlug: 'accounts', subcategory: null,
       media: [{ kind: 'image', source: a.image }], video: null, deliveryMethod: 'account_handover', instant: false, etaMinutes: 60, warrantyDays: 7,
       storeId: 'nakhba', storeName: a.store, storeRating: 4.9, storeReviews: 320, storeDeals: 1284, storeDisputed: 3,
       storeVerified: a.verified, storeResponseMinutes: 6, storeSince: '2026-01-01', reviews: [],
@@ -187,7 +190,7 @@ export async function fetchListing(id: string): Promise<ListingDetail | null> {
     };
   }
   const { data, error } = await db().from('listings')
-    .select('id, title, price_usdt, description, cover_path, video_url, delivery_method, delivery_eta_minutes, warranty_days, category:categories(slug, default_warranty_days), store:stores(id, name, tier, rating_weighted, reviews_count, completed_deals, orders_disputed, avg_response_minutes, created_at), specs:account_specs(*), media:listing_media(storage_path, sort_order)')
+    .select('id, title, price_usdt, description, subcategory, cover_path, video_url, delivery_method, delivery_eta_minutes, warranty_days, category:categories(slug, default_warranty_days), store:stores(id, name, tier, rating_weighted, reviews_count, completed_deals, orders_disputed, avg_response_minutes, created_at), specs:account_specs(*), media:listing_media(storage_path, sort_order)')
     .eq('id', id).maybeSingle();
   if (error) throw error;
   if (!data) return null;
@@ -211,6 +214,7 @@ export async function fetchListing(id: string): Promise<ListingDetail | null> {
 
   return {
     id: d.id, title: d.title, price: Number(d.price_usdt), description: d.description, categorySlug: slug, media,
+    subcategory: (d.subcategory ?? null) as PopularityType | null,
     video: parseVideoUrl(d.video_url),
     deliveryMethod: d.delivery_method, etaMinutes: d.delivery_eta_minutes,
     instant: isInstantDelivery(d.delivery_method, d.delivery_eta_minutes),
@@ -236,6 +240,41 @@ export async function placeOrder(listingId: string, opts: { playerUid?: string; 
   });
   if (error) throw error;
   return (data as { order_id: string; order_number: string }[])[0];
+}
+
+/** Current price and availability of the listings in the cart. */
+export type CartListingState = { id: string; price: number; available: boolean; ownStore: boolean };
+export async function fetchCartListings(ids: string[], userId: string | undefined): Promise<Record<string, CartListingState>> {
+  if (!ids.length || !isLive) return {};
+  const { data, error } = await db().from('listings')
+    .select('id, price_usdt, status, store:stores(status, owner_id)').in('id', ids);
+  if (error) throw error;
+  const out: Record<string, CartListingState> = {};
+  for (const l of (data ?? []) as Record<string, any>[]) {
+    out[l.id] = {
+      id: l.id, price: Number(l.price_usdt), ownStore: !!userId && l.store?.owner_id === userId,
+      available: l.status === 'active' && l.store?.status === 'active',
+    };
+  }
+  return out;
+}
+
+export type CheckoutItem = { listingId: string; quantity?: number; playerUid?: string; popularityOpen?: boolean };
+export type CheckoutResult = { orderId: string; number: string; total: number };
+/**
+ * Pays for the whole cart at once. The server prices every item, checks the balance for the
+ * total, and creates one escrow order per item in a single transaction: all or nothing.
+ */
+export async function checkoutCart(items: CheckoutItem[], key: string): Promise<CheckoutResult[]> {
+  const { data, error } = await db().rpc('checkout_cart', {
+    p_items: items.map((i) => ({
+      listing_id: i.listingId, quantity: i.quantity ?? 1, player_uid: i.playerUid ?? null, popularity_open: !!i.popularityOpen,
+    })),
+    p_idempotency_key: key,
+  });
+  if (error) throw error;
+  return ((data ?? []) as { order_id: string; order_number: string; total: number }[])
+    .map((r) => ({ orderId: r.order_id, number: r.order_number, total: Number(r.total) }));
 }
 
 // ---------------------------------------------------------------------------
@@ -597,6 +636,8 @@ export type ListingInput = {
   photos?: Picked[];
   /** YouTube/TikTok link; '' removes it, undefined leaves it unchanged. */
   videoUrl?: string;
+  /** Popularity listings only. */
+  subcategory?: PopularityType;
 };
 
 const specsRow = (s: ListingSpecsInput) => ({
@@ -631,6 +672,7 @@ export async function createListing(p: ListingInput) {
   const cat = await categoryId(p.categorySlug);
   const { data, error } = await db().from('listings').insert({
     store_id: p.storeId, category_id: cat, title: p.title, price_usdt: p.price, description: p.description ?? null, status: 'draft',
+    ...(p.subcategory ? { subcategory: p.subcategory } : {}),
     ...(p.warrantyDays != null ? { warranty_days: p.warrantyDays } : {}),
     ...(p.etaMinutes != null ? { delivery_eta_minutes: p.etaMinutes } : {}),
   }).select('id').single();
@@ -649,6 +691,7 @@ export async function updateListing(id: string, p: Omit<ListingInput, 'storeId' 
   const { error } = await db().from('listings').update({
     title: p.title, price_usdt: p.price, description: p.description ?? null,
     warranty_days: p.warrantyDays ?? null, delivery_eta_minutes: p.etaMinutes ?? null,
+    ...(p.subcategory ? { subcategory: p.subcategory } : {}),
   }).eq('id', id);
   if (error) throw error;
   if (p.specs) {
@@ -678,7 +721,7 @@ export async function setListingStatus(id: string, status: 'active' | 'paused' |
 /** Raw listing fields for the edit form. */
 export async function fetchListingForEdit(id: string) {
   const { data, error } = await db().from('listings')
-    .select('id, title, price_usdt, description, warranty_days, delivery_eta_minutes, cover_path, video_url, category:categories(slug), specs:account_specs(*), media:listing_media(id)')
+    .select('id, title, price_usdt, description, warranty_days, delivery_eta_minutes, cover_path, video_url, subcategory, category:categories(slug), specs:account_specs(*), media:listing_media(id)')
     .eq('id', id).maybeSingle();
   if (error) throw error;
   return data as Record<string, any> | null;
