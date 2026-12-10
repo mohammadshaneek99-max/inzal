@@ -1,7 +1,6 @@
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { randomUUID } from 'expo-crypto';
-import { Platform } from 'react-native';
 import { supabase } from './supabase';
 
 export type Picked = { uri: string; mime: string; ext: string; kind: 'image' | 'video'; width?: number; height?: number };
@@ -57,8 +56,9 @@ export async function uploadFile(bucket: string, folder: string, file: Picked): 
   const { data: auth } = await supabase.auth.getUser();
   const uid = auth.user?.id;
   if (!uid) throw new Error('auth_required');
-  // Photos are always shrunk and re-encoded before they leave the phone.
-  const ready = file.kind === 'image' && Platform.OS !== 'web' ? await compressImage(file) : file;
+  // Photos are always shrunk and re-encoded before upload, on the web too: re-encoding drops
+  // location metadata, and the server strips anything left as a second line of defence.
+  const ready = file.kind === 'image' ? await compressImage(file) : file;
   const path = `${uid}/${folder ? `${folder}/` : ''}${randomUUID()}.${ready.ext}`;
   const body = await (await fetch(ready.uri)).arrayBuffer();
   const { error } = await supabase.storage.from(bucket).upload(path, body, { contentType: ready.mime, upsert: false });
