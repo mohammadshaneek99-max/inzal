@@ -10,6 +10,7 @@ import { useAuth } from '../../src/lib/auth';
 import { useQuery } from '../../src/lib/useQuery';
 import { ar } from '../../src/i18n/ar';
 import { colors, fonts, radius, space } from '../../src/theme';
+import { useCurrency } from '../../src/lib/currency';
 
 function LedgerRow({ item }: { item: LedgerItem }) {
   const income = item.amount > 0;
@@ -29,6 +30,7 @@ function LedgerRow({ item }: { item: LedgerItem }) {
 }
 
 export default function WalletScreen() {
+  useCurrency();
   const { session } = useAuth();
   const needsSignIn = useNeedsSignIn();
   const { data: wallet } = useQuery(() => fetchWallet(session?.user.id), emptyWallet, [session?.user.id]);
@@ -55,7 +57,7 @@ export default function WalletScreen() {
         <Button label={ar.wallet.withdraw} icon="arrow-up-circle-outline" variant="outline" style={{ flex: 1 }} onPress={() => router.push('/withdraw')} />
       </View>
 
-      <SectionTitle title={ar.wallet.recent} action={ar.wallet.seeAll} />
+      <SectionTitle title={ar.wallet.recent} action={ar.wallet.seeAll} onAction={() => router.push('/transactions')} />
       <View style={{ gap: space(2) }}>
         {wallet.ledger.length === 0 ? <EmptyState text="ما في حركات لسا" /> : wallet.ledger.map((item) => <LedgerRow key={item.id} item={item} />)}
       </View>

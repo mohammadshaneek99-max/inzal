@@ -1,10 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import { Modal, Pressable, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 import { type AccountListing, type OrderRow, type OrderStatus, rankNames } from '../data/mock';
 import { ar } from '../i18n/ar';
 import { useAuth } from '../lib/auth';
+import { useCurrency } from '../lib/currency';
 import { isLive } from '../lib/supabase';
 import { colors, fonts, radius, space } from '../theme';
 import type { ComponentType } from 'react';
@@ -138,6 +139,13 @@ export function MenuRow({ icon, label, onPress, tone, trailing }: {
 }
 
 const styles = StyleSheet.create({
+  dialogBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center', padding: space(6) },
+  dialog: {
+    width: '100%', maxWidth: 380, gap: space(3), padding: space(5), borderRadius: radius.xl,
+    backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.lineStrong,
+  },
+  dialogBtn: { flex: 1, height: 46, borderRadius: radius.md, justifyContent: 'center' },
+  dialogCancel: { backgroundColor: colors.surfaceRaised, borderWidth: 1, borderColor: colors.line },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 3, alignSelf: 'flex-start' },
   field: {
     flexDirection: 'row', alignItems: 'center', gap: space(2), minHeight: 52, borderRadius: radius.md, paddingHorizontal: space(4),
@@ -202,6 +210,7 @@ export function useNeedsSignIn() {
 export function requireAuth<P extends object>(Inner: ComponentType<P>, title: string, prompt = 'سجّل دخولك عشان تكمل') {
   function Gated(props: P) {
     const needsSignIn = useNeedsSignIn();
+    useCurrency(); // re-render the screen when the display currency changes
     if (needsSignIn) {
       return <Screen><ScreenHeader title={title} /><SignInPrompt text={prompt} /></Screen>;
     }
@@ -209,4 +218,30 @@ export function requireAuth<P extends object>(Inner: ComponentType<P>, title: st
   }
   Gated.displayName = `requireAuth(${Inner.displayName ?? Inner.name ?? 'Screen'})`;
   return Gated;
+}
+
+/** In-app confirmation (same look on iOS, Android and web) for actions that cannot be undone. */
+export function ConfirmDialog({ visible, title, message, confirmLabel, cancelLabel = 'تراجع', danger, onConfirm, onCancel }: {
+  visible: boolean; title: string; message?: string; confirmLabel: string; cancelLabel?: string; danger?: boolean;
+  onConfirm: () => void; onCancel: () => void;
+}) {
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
+      <View style={styles.dialogBackdrop}>
+        <View style={styles.dialog} accessibilityRole="alert">
+          <Label size={17} weight="heavy" align="center">{title}</Label>
+          {message && <Label size={14} color={colors.textSoft} align="center">{message}</Label>}
+          <View style={{ flexDirection: 'row', gap: space(3), marginTop: space(2) }}>
+            <Pressable accessibilityRole="button" onPress={onConfirm}
+              style={[styles.dialogBtn, { backgroundColor: danger ? colors.danger : colors.primary }]}>
+              <Label size={15} weight="heavy" align="center">{confirmLabel}</Label>
+            </Pressable>
+            <Pressable accessibilityRole="button" onPress={onCancel} style={[styles.dialogBtn, styles.dialogCancel]}>
+              <Label size={15} weight="bold" color={colors.textSoft} align="center">{cancelLabel}</Label>
+            </Pressable>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
 }

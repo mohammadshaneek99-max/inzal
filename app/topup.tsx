@@ -6,12 +6,13 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Chip, Field, requireAuth } from '../src/components/kit';
 import { Button, Card, Label, Num, Screen, ScreenHeader } from '../src/components/ui';
-import { fetchAgents, fetchDepositAddress, requestAgentTopup, type Agent } from '../src/data/api';
+import { fetchAgents, fetchDepositAddress, fetchPaymentMethods, requestAgentTopup, type Agent, type PaymentMethod } from '../src/data/api';
 import { ar } from '../src/i18n/ar';
 import { useAuth } from '../src/lib/auth';
 import { errorText } from '../src/lib/errors';
 import { isLive } from '../src/lib/supabase';
 import { useQuery } from '../src/lib/useQuery';
+import { useIdempotencyKey } from '../src/lib/useIdempotencyKey';
 import { colors, radius, space } from '../src/theme';
 import { textEnd } from '../src/lib/rtl';
 
@@ -33,19 +34,22 @@ function MethodCard({ active, onPress, title, sub, icon }: {
   );
 }
 
-function AgentForm({ agent, onDone }: { agent: Agent; onDone: (ref: string) => void }) {
+function AgentForm({ agent, onDone, methodName }: { agent: Agent; onDone: (ref: string) => void; methodName: (k: string) => string }) {
   const [method, setMethod] = useState(agent.methods[0]);
   const [amount, setAmount] = useState('');
   const [ref, setRef] = useState('');
   const [sender, setSender] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [key, renewKey] = useIdempotencyKey();
 
   const submit = async () => {
     if (!isLive) { onDone('TOP-DEMO'); return; }
     setBusy(true); setError(null);
     try {
-      onDone(await requestAgentTopup({ agentId: agent.id, amount: Number(amount), method, ref: ref.trim(), sender: sender.trim() }));
+      const reference = await requestAgentTopup({ agentId: agent.id, amount: Number(amount), method, ref: ref.trim(), sender: sender.trim(), key });
+      renewKey();
+      onDone(reference);
     } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
   };
 
@@ -57,7 +61,7 @@ function AgentForm({ agent, onDone }: { agent: Agent; onDone: (ref: string) => v
           <Label size={13} color={colors.textSoft} style={{ flex: 1 }}>{agent.instructions}</Label>
         </View>
       )}
-      <View style={styles.wrap}>{agent.methods.map((m) => <Chip key={m} label={m} active={method === m} onPress={() => setMethod(m)} />)}</View>
+      <View style={styles.wrap}>{agent.methods.map((m) => <Chip key={m} label={methodName(m)} active={method === m} onPress={() => setMethod(m)} />)}</View>
       <Field label="المبلغ بالدولار" icon="logo-usd" keyboardType="decimal-pad" value={amount} onChangeText={setAmount} />
       <Field label="رقم التحويل" icon="receipt-outline" value={ref} onChangeText={setRef} />
       <Field label="اسم المحوّل" icon="person-outline" value={sender} onChangeText={setSender} />
@@ -74,6 +78,8 @@ function Topup() {
   const [picked, setPicked] = useState<Agent | null>(null);
   const [sentRef, setSentRef] = useState<string | null>(null);
   const { data: agents } = useQuery(fetchAgents, [] as Agent[]);
+  const { data: methods } = useQuery(fetchPaymentMethods, [] as PaymentMethod[]);
+  const methodName = (k: string) => methods.find((m) => m.key === k)?.name ?? k;
   const { data: address } = useQuery(() => fetchDepositAddress(session?.user.id), null as string | null, [session?.user.id]);
   // Sent here from a product the buyer could not afford yet: offer the way back to it.
   const { returnTo, need } = useLocalSearchParams<{ returnTo?: string; need?: string }>();
@@ -157,22 +163,43 @@ function Topup() {
                     <View style={[styles.dot, { backgroundColor: a.online ? colors.success : colors.muted }]} />
                     <View style={{ flex: 1 }}>
                       <Label size={15} weight="bold">{a.name}</Label>
-                      <Label size={12} color={colors.muted}>{`${a.country} • ${a.methods.join('، ')}`}</Label>
+                      <Label size={12} color={colors.muted}>{`${a.country} • ${a.methods.map(methodName).join('، ')}`}</Label>
                     </View>
                     <Ionicons name={picked?.id === a.id ? 'chevron-down' : 'chevron-back'} size={18} color={colors.muted} />
                   </Card>
                 </Pressable>
               ))}
-              {picked && <AgentForm agent={picked} onDone={setSentRef} />}
+              {picked && <AgentForm agent={picked} onDone={setSentRef} methodName={methodName} />}
             </>
           )}
         </View>
       )}
+
+      <Card style={{ gap: space(3), marginTop: space(5) }}>
+        <Label size={15} weight="heavy">طرق الشحن والعمولات</Label>
+        {methods.map((m) => (
+          <View key={m.key} style={[styles.feeRow, !m.active && { opacity: 0.5 }]}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Label size={14} weight="bold">{m.name}</Label>
+              <Label size={12} color={colors.muted}>
+                {m.active && m.topup
+                  ? `${m.topupFeePercent > 0 ? `عمولة ${m.topupFeePercent}%` : 'بدون عمولة'} • أقل شحن $${m.topupMin}${m.eta ? ` • ${m.eta}` : ''}`
+                  : m.note ?? 'قريباً'}
+              </Label>
+            </View>
+            {m.active && m.topup && <Ionicons name="checkmark-circle" size={18} color={colors.success} />}
+          </View>
+        ))}
+      </Card>
+      <Pressable accessibilityRole="link" onPress={() => router.push('/transactions')} style={{ marginTop: space(4) }}>
+        <Label size={14} weight="bold" color={colors.primaryBright} align="center">سجل المعاملات وحالة كل طلب شحن</Label>
+      </Pressable>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  feeRow: { flexDirection: 'row', alignItems: 'center', gap: space(3), paddingTop: space(2), borderTopWidth: 1, borderColor: colors.line },
   returnCard: { flexDirection: 'row', alignItems: 'center', gap: space(3), marginBottom: space(3), borderColor: colors.gold + '55' },
   returnBtn: { backgroundColor: colors.primary, paddingHorizontal: space(3), height: 36, borderRadius: radius.md, justifyContent: 'center' },
   methods: { flexDirection: 'row', gap: space(3) },

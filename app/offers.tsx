@@ -6,8 +6,10 @@ import { fetchOffers, type ListingCardData } from '../src/data/api';
 import { ar } from '../src/i18n/ar';
 import { useQuery } from '../src/lib/useQuery';
 import { space } from '../src/theme';
+import { useCurrency } from '../src/lib/currency';
 
 export default function OffersScreen() {
+  useCurrency();
   const { data: offers, loading } = useQuery(fetchOffers, [] as ListingCardData[]);
   return (
     <Screen>

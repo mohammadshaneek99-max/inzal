@@ -222,10 +222,10 @@ export async function fetchListing(id: string): Promise<ListingDetail | null> {
   };
 }
 
-export async function placeOrder(listingId: string, opts: { playerUid?: string; popularityOpen?: boolean; quantity?: number } = {}) {
+export async function placeOrder(listingId: string, opts: { playerUid?: string; popularityOpen?: boolean; quantity?: number; key: string }) {
   const { data, error } = await db().rpc('place_order', {
     p_listing_id: listingId, p_quantity: opts.quantity ?? 1, p_player_uid: opts.playerUid ?? null,
-    p_popularity_open: opts.popularityOpen ?? false,
+    p_popularity_open: opts.popularityOpen ?? false, p_idempotency_key: opts.key,
   });
   if (error) throw error;
   return (data as { order_id: string; order_number: string }[])[0];
@@ -236,7 +236,7 @@ export async function placeOrder(listingId: string, opts: { playerUid?: string; 
 // ---------------------------------------------------------------------------
 const ledgerTitles: Record<string, string> = {
   topup: 'شحن رصيد', agent_transfer: 'شحن رصيد', order_hold: 'شراء', order_refund: 'استرجاع مبلغ',
-  order_release: 'إيراد بيع', pending_release: 'أرباح انفكت', withdrawal_hold: 'طلب سحب',
+  order_release: 'إيراد بيع', adjustment: 'تسوية', pending_release: 'أرباح انفكت', withdrawal_hold: 'طلب سحب',
   withdrawal_return: 'سحب مرفوض (رجع الرصيد)', withdrawal_fee: 'رسوم سحب', bond_claim: 'تعويض نزاع', fund_payout: 'تعويض من صندوق الحماية',
 };
 
@@ -279,33 +279,119 @@ export async function fetchDepositAddress(userId: string | undefined): Promise<s
   return data?.address ?? null;
 }
 
-export async function requestAgentTopup(p: { agentId: string; amount: number; method: string; ref: string; sender: string }) {
+export async function requestAgentTopup(p: { agentId: string; amount: number; method: string; ref: string; sender: string; key: string }) {
   const { data, error } = await db().rpc('request_agent_topup', {
     p_agent_id: p.agentId, p_amount: p.amount, p_local_method: p.method, p_local_amount: null,
-    p_transfer_ref: p.ref, p_sender_name: p.sender, p_proof_path: null,
+    p_transfer_ref: p.ref, p_sender_name: p.sender, p_proof_path: null, p_idempotency_key: p.key,
   });
   if (error) throw error;
   return data as string;
 }
 
-export async function fetchPayoutDestination(userId: string | undefined) {
+export type PayoutDestination = { method: string; provider: string | null; destination: string; ready: boolean; readyAt: string };
+export async function fetchPayoutDestination(userId: string | undefined): Promise<PayoutDestination | null> {
   if (!userId) return null;
-  if (!isLive) return { method: 'usdt_trc20', destination: 'TQ8f7hK2m9vYp4zR3nW6cB1xT5uJ8aZ4hN', ready: true };
-  const { data } = await db().from('payout_destinations').select('method, destination, set_at').eq('user_id', userId).maybeSingle();
+  if (!isLive) return { method: 'usdt_trc20', provider: 'usdt_trc20', destination: 'TQ8f7hK2m9vYp4zR3nW6cB1xT5uJ8aZ4hN', ready: true, readyAt: new Date().toISOString() };
+  const { data } = await db().from('payout_destinations').select('method, provider, destination, set_at').eq('user_id', userId).maybeSingle();
   if (!data) return null;
-  return { method: data.method, destination: data.destination, ready: Date.now() - new Date(data.set_at).getTime() > 48 * 3600 * 1000 };
+  const readyAt = new Date(new Date(data.set_at).getTime() + 48 * 3600 * 1000);
+  return {
+    method: data.method, provider: data.provider ?? (data.method === 'usdt_trc20' ? 'usdt_trc20' : null),
+    destination: data.destination, ready: Date.now() > readyAt.getTime(), readyAt: readyAt.toISOString(),
+  };
 }
 
-export async function setPayoutDestination(address: string) {
-  const { error } = await db().rpc('set_payout_destination', { p_method: 'usdt_trc20', p_destination: address });
+/** provider is a payment_methods key: 'usdt_trc20' or a local one such as 'cliq'. */
+export async function setPayoutDestination(provider: string, destination: string) {
+  const usdt = provider === 'usdt_trc20';
+  const { error } = await db().rpc('set_payout_destination', {
+    p_method: usdt ? 'usdt_trc20' : 'local_transfer', p_destination: destination, p_provider: usdt ? null : provider,
+  });
   if (error) throw error;
 }
 
-export async function requestWithdrawal(amount: number) {
-  const { data, error } = await db().rpc('request_withdrawal', { p_amount: amount });
+export type WithdrawalQuote = { amount: number; platformFee: number; providerFee: number; totalFee: number; net: number; min: number };
+/** Fees come from the same database function the real request uses, so the preview always matches. */
+export async function quoteWithdrawal(amount: number): Promise<WithdrawalQuote | null> {
+  if (!isLive || !(amount > 0)) return null;
+  const { data, error } = await db().rpc('quote_withdrawal', { p_amount: amount });
+  if (error) throw error;
+  const q = (data as Record<string, any>[])?.[0];
+  return q ? {
+    amount: Number(q.amount), platformFee: Number(q.platform_fee), providerFee: Number(q.provider_fee),
+    totalFee: Number(q.total_fee), net: Number(q.net), min: Number(q.min_amount),
+  } : null;
+}
+
+export async function requestWithdrawal(amount: number, key: string) {
+  const { data, error } = await db().rpc('request_withdrawal', { p_amount: amount, p_idempotency_key: key });
   if (error) throw error;
   return data as string;
 }
+
+// ---------------------------------------------------------------------------
+// Payment methods and transaction history
+// ---------------------------------------------------------------------------
+export type PaymentMethod = {
+  key: string; name: string; channel: 'local' | 'usdt' | 'card'; topup: boolean; withdraw: boolean;
+  topupFeePercent: number; topupMin: number; withdrawFeePercent: number; withdrawFeeFixed: number; withdrawMin: number;
+  eta: string | null; note: string | null; active: boolean;
+};
+const demoMethods: PaymentMethod[] = [
+  { key: 'cliq', name: 'كليك (CliQ)', channel: 'local', topup: true, withdraw: true, topupFeePercent: 0, topupMin: 5, withdrawFeePercent: 0, withdrawFeeFixed: 0, withdrawMin: 50, eta: 'خلال ساعة', note: null, active: true },
+  { key: 'usdt_trc20', name: 'USDT (TRC20)', channel: 'usdt', topup: true, withdraw: true, topupFeePercent: 0, topupMin: 10, withdrawFeePercent: 0, withdrawFeeFixed: 1, withdrawMin: 50, eta: 'خلال 24 ساعة', note: null, active: true },
+];
+export async function fetchPaymentMethods(): Promise<PaymentMethod[]> {
+  if (!isLive) return demoMethods;
+  const { data, error } = await db().from('payment_methods').select('*').order('sort');
+  if (error) throw error;
+  return (data ?? []).map((m: Record<string, any>) => ({
+    key: m.key, name: m.name_ar, channel: m.channel, topup: m.topup_enabled, withdraw: m.withdraw_enabled,
+    topupFeePercent: Number(m.topup_fee_percent), topupMin: Number(m.topup_min), withdrawFeePercent: Number(m.withdraw_fee_percent),
+    withdrawFeeFixed: Number(m.withdraw_fee_fixed), withdrawMin: Number(m.withdraw_min), eta: m.eta_ar, note: m.note_ar, active: m.is_active,
+  }));
+}
+
+export type TxStatus = 'pending' | 'done' | 'rejected';
+export type Transaction = {
+  id: string; kind: 'topup' | 'withdrawal'; reference: string; amount: number; fee: number; method: string;
+  status: TxStatus; reason: string | null; when: string; at: string;
+};
+export async function fetchTransactions(userId: string | undefined): Promise<Transaction[]> {
+  if (!userId || !isLive) return [];
+  const [t, w] = await Promise.all([
+    db().from('topups').select('id, reference, amount, method, local_method, status, reject_reason, created_at')
+      .eq('user_id', userId).order('created_at', { ascending: false }).limit(50),
+    db().from('withdrawals').select('id, reference, amount, fee, method, provider, status, reject_reason, created_at')
+      .eq('user_id', userId).order('created_at', { ascending: false }).limit(50),
+  ]);
+  if (t.error) throw t.error;
+  if (w.error) throw w.error;
+  const rows: Transaction[] = [
+    ...(t.data ?? []).map((x: Record<string, any>) => ({
+      id: x.id, kind: 'topup' as const, reference: x.reference, amount: Number(x.amount), fee: 0,
+      method: x.method === 'usdt_trc20' ? 'usdt_trc20' : x.local_method ?? 'agent',
+      status: (x.status === 'confirmed' ? 'done' : x.status) as TxStatus, reason: x.reject_reason, when: ago(x.created_at), at: x.created_at,
+    })),
+    ...(w.data ?? []).map((x: Record<string, any>) => ({
+      id: x.id, kind: 'withdrawal' as const, reference: x.reference, amount: Number(x.amount), fee: Number(x.fee),
+      method: x.provider ?? x.method, status: (x.status === 'paid' ? 'done' : x.status) as TxStatus,
+      reason: x.reject_reason, when: ago(x.created_at), at: x.created_at,
+    })),
+  ];
+  return rows.sort((a, b) => b.at.localeCompare(a.at));
+}
+
+// ---------------------------------------------------------------------------
+// Display currencies
+// ---------------------------------------------------------------------------
+export async function fetchFxRates(): Promise<Record<string, number>> {
+  if (!isLive) return { USD: 1, JOD: 0.709, SAR: 3.75 };
+  const { data, error } = await db().from('fx_rates').select('code, per_usd');
+  if (error) throw error;
+  return Object.fromEntries((data ?? []).map((r) => [r.code, Number(r.per_usd)]));
+}
+export const setFxRate = (code: 'JOD' | 'SAR', perUsd: number) => rpc('admin_set_fx_rate', { p_code: code, p_per_usd: perUsd });
 
 // ---------------------------------------------------------------------------
 // Orders
@@ -338,6 +424,7 @@ export type OrderDetail = {
   deadline: string | null;
   inspectionHours: number | null; accepted: boolean; disputeUntil: string | null; disputeReason: string | null;
   sellerResponse: string | null; resolutionNote: string | null; refunded: number; inspectedAt: string | null;
+  deliveryNote: string | null; proofCount: number; deliveredAt: string | null;
   timeline: { key: 'paid' | 'accepted' | 'delivered' | 'completed'; at: string | null; done: boolean }[];
 };
 
@@ -350,6 +437,7 @@ export async function fetchOrder(number: string, userId: string | undefined): Pr
       image: require('../../assets/x/chest-sm.png'), conversationId: 'c1', listingId: null, deliveryMethod: 'account_handover',
       deadline: new Date(Date.now() + o.autoConfirmSeconds * 1000).toISOString(), inspectionHours: 24, accepted: true,
       disputeUntil: null, disputeReason: null, sellerResponse: null, resolutionNote: null, refunded: 0, inspectedAt: null,
+      deliveryNote: 'بيانات الحساب بالمحادثة', proofCount: 0, deliveredAt: null,
       timeline: [...o.timeline],
     };
   }
@@ -367,6 +455,8 @@ export async function fetchOrder(number: string, userId: string | undefined): Pr
     deliveryMethod: o.delivery_method, deadline, inspectionHours, accepted: !!o.accepted_at,
     disputeUntil: o.dispute_until, disputeReason: o.dispute_reason, sellerResponse: o.seller_response,
     resolutionNote: o.resolution_note, refunded: Number(o.refunded_amount ?? 0), inspectedAt: o.inspected_at,
+    deliveryNote: o.delivery_note ?? null, deliveredAt: o.delivered_at,
+    proofCount: (o.delivery_proof_paths ?? []).filter((p: string) => p !== 'chat').length,
     timeline: [
       { key: 'paid', at: clock(o.created_at), done: true },
       { key: 'accepted', at: clock(o.accepted_at), done: !!o.accepted_at },
@@ -384,7 +474,17 @@ export const confirmOrder = (id: string, checklist: string[]) => rpc('buyer_conf
 export const cancelOrder = (id: string) => rpc('buyer_cancel_order', { p_order_id: id });
 export const acceptOrder = (id: string) => rpc('seller_accept_order', { p_order_id: id });
 export const declineOrder = (id: string) => rpc('seller_decline_order', { p_order_id: id });
-export const markDelivered = (id: string, proof: string[]) => rpc('seller_mark_delivered', { p_order_id: id, p_proof_paths: proof });
+export const markDelivered = (id: string, note: string, proof: string[] = []) =>
+  rpc('seller_mark_delivered', { p_order_id: id, p_proof_paths: proof, p_note: note });
+
+/** Calls back whenever this order row changes (the other side accepted, delivered, disputed...). */
+export function subscribeOrder(orderId: string, onChange: () => void) {
+  if (!supabase) return () => {};
+  const ch = supabase.channel(`order:${orderId}`)
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'orders', filter: `id=eq.${orderId}` }, onChange)
+    .subscribe();
+  return () => { supabase?.removeChannel(ch); };
+}
 export const openDispute = (id: string, reason: string) => rpc('open_dispute', { p_order_id: id, p_reason: reason, p_evidence_paths: [] });
 export const respondDispute = (id: string, response: string) => rpc('seller_respond_dispute', { p_order_id: id, p_response: response, p_evidence_paths: [] });
 

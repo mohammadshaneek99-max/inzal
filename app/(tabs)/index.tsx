@@ -12,6 +12,7 @@ import { useQuery } from '../../src/lib/useQuery';
 import { ar } from '../../src/i18n/ar';
 import { colors, fonts, radius, space } from '../../src/theme';
 import { textStart } from '../../src/lib/rtl';
+import { useCurrency } from '../../src/lib/currency';
 
 function CategoryTile({ k }: { k: CategoryKey }) {
   return (
@@ -28,6 +29,7 @@ function CategoryTile({ k }: { k: CategoryKey }) {
 }
 
 export default function Home() {
+  useCurrency();
   const { session } = useAuth();
   const { data: wallet } = useQuery(() => fetchWallet(session?.user.id), emptyWallet, [session?.user.id]);
   const { data: stores } = useQuery(fetchTopStores, []);

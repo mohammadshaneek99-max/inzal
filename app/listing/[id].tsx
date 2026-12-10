@@ -6,7 +6,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { EmptyState, Field } from '../../src/components/kit';
 import { DeliveryTag } from '../../src/components/ListingCard';
-import { Button, Card, Label, Num, Pill, Screen, ScreenHeader, VerifiedBadge, money, type IconName } from '../../src/components/ui';
+import { Button, Card, Label, Num, Pill, Screen, ScreenHeader, usd, VerifiedBadge, money, type IconName } from '../../src/components/ui';
 import { emptyWallet, fetchListing, fetchWallet, placeOrder, type ListingDetail } from '../../src/data/api';
 import { gunLabel, linkLabels, regions, type LinkKind } from '../../src/data/filters';
 import { rankNames } from '../../src/data/mock';
@@ -15,7 +15,9 @@ import { useAuth } from '../../src/lib/auth';
 import { errorText } from '../../src/lib/errors';
 import { isLive } from '../../src/lib/supabase';
 import { useQuery } from '../../src/lib/useQuery';
+import { useIdempotencyKey } from '../../src/lib/useIdempotencyKey';
 import { colors, radius, space } from '../../src/theme';
+import { useCurrency } from '../../src/lib/currency';
 
 const needsPlayerId = ['by_player_id', 'gift_friendship', 'in_match', 'clan_transfer'];
 const deliveryText: Record<string, string> = {
@@ -80,6 +82,7 @@ function Gallery({ media }: { media: ListingDetail['media'] }) {
 }
 
 function ListingScreen() {
+  const { code } = useCurrency();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { session } = useAuth();
   const uid = session?.user.id;
@@ -89,6 +92,7 @@ function ListingScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [shortBy, setShortBy] = useState<number | null>(null);
+  const [buyKey, renewBuyKey] = useIdempotencyKey();
 
   // Coming back from the top-up screen: refresh the balance so the buyer can carry on.
   useFocusEffect(useCallback(() => { if (uid) { reloadWallet(); setShortBy(null); } }, [uid, reloadWallet]));
@@ -105,7 +109,8 @@ function ListingScreen() {
     if (wallet.available < l.price) { setShortBy(Math.round((l.price - wallet.available) * 100) / 100); return; }
     setBusy(true);
     try {
-      const res = await placeOrder(l.id, { playerUid: playerUid.trim() || undefined, popularityOpen: l.categorySlug === 'popularity' });
+      const res = await placeOrder(l.id, { playerUid: playerUid.trim() || undefined, popularityOpen: l.categorySlug === 'popularity', key: buyKey });
+      renewBuyKey();
       router.replace(`/order/${res.order_number}`);
     } catch (e) {
       const hint = (e as { hint?: string })?.hint;
@@ -148,7 +153,7 @@ function ListingScreen() {
           <Button label={busy ? '...' : `اشترِ عبر الوسيط المضمون • ${money(l.price)}`} icon="shield-checkmark" variant="gold" onPress={busy ? undefined : buy} />
           <View style={styles.safe}>
             <Ionicons name="lock-closed" size={13} color={colors.gold} />
-            <Label size={12} color={colors.textSoft}>{ar.listing.safeNote}</Label>
+            <Label size={12} color={colors.textSoft}>{code === 'USD' ? ar.listing.safeNote : `${ar.listing.safeNote} • الدفع بالدولار ${usd(l.price)}`}</Label>
           </View>
         </View>
       }>

@@ -20,6 +20,7 @@ function DisputeScreen() {
 
   const submit = async () => {
     if (!isLive) return;
+    if (details.trim().length < 10) { setError('اشرح المشكلة بـ 10 أحرف على الأقل عشان «دعم إنزال» يقدر يساعدك.'); return; }
     setBusy(true); setError(null);
     try {
       const id = await orderIdByNumber(number);

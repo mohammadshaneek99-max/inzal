@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { I18nManager, Platform, View } from 'react-native';
 import { AuthProvider } from '../src/lib/auth';
+import { CurrencyProvider } from '../src/lib/currency';
 import { colors } from '../src/theme';
 
 // Arabic first: right-to-left everywhere. The real switch is native (expo-localization
@@ -31,8 +32,10 @@ export default function RootLayout() {
 
   return (
     <AuthProvider>
+      <CurrencyProvider>
       <StatusBar style="light" />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'default' }} />
+      </CurrencyProvider>
     </AuthProvider>
   );
 }

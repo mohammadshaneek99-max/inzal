@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
-import { MenuRow, SignInPrompt, useNeedsSignIn } from '../../src/components/kit';
+import { Chip, MenuRow, SignInPrompt, useNeedsSignIn } from '../../src/components/kit';
 import { Card, Label, Num, Pill, Screen, ScreenHeader, money } from '../../src/components/ui';
 import { emptyWallet, fetchWallet } from '../../src/data/api';
 import { ar } from '../../src/i18n/ar';
@@ -9,8 +9,10 @@ import { useAuth } from '../../src/lib/auth';
 import { isLive } from '../../src/lib/supabase';
 import { useQuery } from '../../src/lib/useQuery';
 import { colors, space } from '../../src/theme';
+import { currencies, useCurrency } from '../../src/lib/currency';
 
 export default function MoreScreen() {
+  const { code, setCode } = useCurrency();
   const { session, profile, signOut } = useAuth();
   const needsSignIn = useNeedsSignIn();
   const { data: wallet } = useQuery(() => fetchWallet(session?.user.id), emptyWallet, [session?.user.id]);
@@ -47,6 +49,18 @@ export default function MoreScreen() {
       {isAdmin && !needsSignIn && (
         <Card style={styles.group}>
           <MenuRow icon="speedometer" label={ar.more.admin} onPress={() => router.push('/admin')} />
+        </Card>
+      )}
+      <Card style={[styles.group, { gap: space(2), paddingVertical: space(3) }]}>
+        <Label size={15} weight="bold">عملة العرض</Label>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
+          {currencies.map((c) => <Chip key={c.code} label={`${c.label} (${c.symbol})`} active={code === c.code} onPress={() => setCode(c.code)} />)}
+        </View>
+        <Label size={12} color={colors.muted}>للعرض بس: الرصيد والدفع دايماً بالدولار.</Label>
+      </Card>
+      {!needsSignIn && (
+        <Card style={styles.group}>
+          <MenuRow icon="receipt" label="سجل المعاملات" onPress={() => router.push('/transactions')} />
         </Card>
       )}
       <Card style={styles.group}>

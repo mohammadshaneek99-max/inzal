@@ -1,12 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Field, requireAuth, StatusPill } from '../../src/components/kit';
+import { ConfirmDialog, Field, requireAuth, StatusPill } from '../../src/components/kit';
 import { Button, Card, Label, Num, Screen, ScreenHeader, money } from '../../src/components/ui';
-import { acceptOrder, cancelOrder, confirmOrder, declineOrder, fetchOrder, markDelivered, respondDispute, type OrderDetail } from '../../src/data/api';
+import { acceptOrder, cancelOrder, confirmOrder, declineOrder, fetchOrder, markDelivered, respondDispute, subscribeOrder, type OrderDetail } from '../../src/data/api';
 import { checklistFor, stagesFor, type ChecklistItem, type Stage } from '../../src/data/escrow';
 import { ar } from '../../src/i18n/ar';
 import { useAuth } from '../../src/lib/auth';
@@ -79,6 +79,14 @@ function OrderScreen() {
   const [error, setError] = useState<string | null>(null);
   const [ticked, setTicked] = useState<string[]>([]);
   const [response, setResponse] = useState('');
+  const [deliverOpen, setDeliverOpen] = useState(false);
+  const [deliveryNote, setDeliveryNote] = useState('');
+  const [confirmCancel, setConfirmCancel] = useState(false);
+
+  // Stay current while the other side acts: refresh on focus and on every change to this order.
+  useFocusEffect(useCallback(() => { reload(); }, [reload]));
+  const orderId = o?.id;
+  useEffect(() => (orderId && isLive ? subscribeOrder(orderId, () => { reload(); }) : undefined), [orderId, reload]);
 
   const act = async (fn: () => Promise<void>) => {
     if (!isLive) return;
@@ -118,6 +126,34 @@ function OrderScreen() {
         </Pressable>
       </Card>
 
+      {o.status === 'disputed' && (
+        <Card style={styles.dispute}>
+          <View style={styles.rowCenter}>
+            <Ionicons name="shield-half" size={22} color={colors.danger} />
+            <Label size={16} weight="heavy" style={{ flex: 1 }}>{`نزاع مفتوح • ${money(o.total)} مجمّدة`}</Label>
+          </View>
+          <Label size={13} color={colors.textSoft}>
+            {o.isBuyer
+              ? 'المبلغ مجمّد عند إنزال وما رح يوصل للبائع لحد ما «دعم إنزال» يراجع ويحكم.'
+              : 'المبلغ مجمّد بانتظار مراجعة «دعم إنزال». رد على النزاع ووضّح موقفك بالأدلة.'}
+          </Label>
+          {o.disputeReason && <Label size={13} color={colors.textSoft}>{`سبب النزاع: ${o.disputeReason}`}</Label>}
+          {o.sellerResponse && <Label size={13} color={colors.textSoft}>{`رد البائع: ${o.sellerResponse}`}</Label>}
+          <Label size={12} color={colors.muted}>«دعم إنزال» انضم لمحادثة الطلب وبيراجع الأدلة من الطرفين.</Label>
+          {!o.isBuyer && o.sellerResponse && <Label size={12} color={colors.success}>وصل ردّك. «دعم إنزال» رح يتواصل معك بالمحادثة إذا احتاج إشي.</Label>}
+          {o.conversationId && (
+            <Button label="افتح محادثة النزاع" icon="chatbubbles" variant="outline" onPress={() => router.push(`/chat/${o.conversationId}`)} />
+          )}
+          {!o.isBuyer && !o.sellerResponse && (
+            <View style={{ gap: space(2) }}>
+              <Field label="ردّك على النزاع" multiline value={response} onChangeText={setResponse} placeholder="اشرح شو صار ومتى سلّمت" />
+              <Button label={busy ? '...' : 'أرسل الرد'} icon="send" variant="outline"
+                onPress={busy || response.trim().length < 5 ? undefined : () => act(() => respondDispute(o.id, response.trim()))} />
+            </View>
+          )}
+        </Card>
+      )}
+
       <Card style={styles.item}>
         <View style={{ flex: 1, gap: 2 }}>
           <Label size={16} weight="heavy">{o.title}</Label>
@@ -145,26 +181,19 @@ function OrderScreen() {
         </Card>
       )}
 
-      {o.isBuyer && o.status === 'delivered' && <Checklist items={items} ticked={ticked} onToggle={toggle} />}
-
-      {o.status === 'disputed' && (
-        <Card style={[styles.dispute]}>
+      {(o.deliveryNote || o.proofCount > 0) && ['delivered', 'completed', 'disputed', 'refunded'].includes(o.status) && (
+        <Card style={styles.delivery}>
           <View style={styles.rowCenter}>
-            <Ionicons name="shield-half" size={20} color={colors.danger} />
-            <Label size={15} weight="heavy" style={{ flex: 1 }}>النزاع مفتوح والمبلغ مجمّد</Label>
+            <Ionicons name="cube-outline" size={18} color={colors.success} />
+            <Label size={14} weight="heavy" style={{ flex: 1 }}>{o.isBuyer ? 'ملاحظة التسليم من البائع' : 'ملاحظة التسليم اللي بعثتها'}</Label>
+            {o.deliveredAt && <Label size={11} color={colors.muted}>{new Date(o.deliveredAt).toLocaleString('ar-JO', { hour: 'numeric', minute: '2-digit', day: 'numeric', month: 'short' })}</Label>}
           </View>
-          {o.disputeReason && <Label size={13} color={colors.textSoft}>{`سبب النزاع: ${o.disputeReason}`}</Label>}
-          {o.sellerResponse && <Label size={13} color={colors.textSoft}>{`رد البائع: ${o.sellerResponse}`}</Label>}
-          <Label size={12} color={colors.muted}>«دعم إنزال» انضم لمحادثة الطلب وبيراجع الأدلة من الطرفين.</Label>
-          {!o.isBuyer && !o.sellerResponse && (
-            <View style={{ gap: space(2) }}>
-              <Field label="ردّك على النزاع" multiline value={response} onChangeText={setResponse} placeholder="اشرح شو صار ومتى سلّمت" />
-              <Button label={busy ? '...' : 'أرسل الرد'} icon="send" variant="outline"
-                onPress={busy || response.trim().length < 5 ? undefined : () => act(() => respondDispute(o.id, response.trim()))} />
-            </View>
-          )}
+          {o.deliveryNote && <Label size={14} color={colors.textSoft}>{o.deliveryNote}</Label>}
+          {o.proofCount > 0 && <Label size={12} color={colors.muted}>{`مرفق ${o.proofCount} إثبات`}</Label>}
         </Card>
       )}
+
+      {o.isBuyer && o.status === 'delivered' && <Checklist items={items} ticked={ticked} onToggle={toggle} />}
 
       {(o.status === 'refunded' || (o.status === 'completed' && o.resolutionNote)) && o.resolutionNote && (
         <Card style={{ gap: space(1), marginTop: space(4) }}>
@@ -189,7 +218,9 @@ function OrderScreen() {
         )}
 
         {o.isBuyer && o.status === 'paid' && (
-          <Button label="ألغِ الطلب واسترجع فلوسك" icon="close" variant="outline" onPress={busy ? undefined : () => act(() => cancelOrder(o.id))} />
+          <Pressable accessibilityRole="button" onPress={() => setConfirmCancel(true)} hitSlop={6} style={{ paddingVertical: space(1) }}>
+            <Label size={13} color={colors.muted} align="center" style={{ textDecorationLine: 'underline' }}>ألغِ الطلب واسترجع فلوسك</Label>
+          </Pressable>
         )}
 
         {!o.isBuyer && o.status === 'paid' && (
@@ -198,8 +229,20 @@ function OrderScreen() {
             <Button label={ar.seller.decline} variant="outline" style={{ flex: 1 }} onPress={busy ? undefined : () => act(() => declineOrder(o.id))} />
           </View>
         )}
-        {!o.isBuyer && o.status === 'accepted' && (
-          <Button label="سلّمت الطلب" icon="send" variant="gold" onPress={busy ? undefined : () => act(() => markDelivered(o.id, ['chat']))} />
+        {!o.isBuyer && o.status === 'accepted' && !deliverOpen && (
+          <Button label="سلّمت الطلب" icon="send" variant="gold" onPress={() => setDeliverOpen(true)} />
+        )}
+        {!o.isBuyer && o.status === 'accepted' && deliverOpen && (
+          <Card style={{ gap: space(3) }}>
+            <Field label="ملاحظة التسليم للمشتري" multiline value={deliveryNote} onChangeText={setDeliveryNote}
+              placeholder="شو سلّمت وكيف؟ مثال: بعتلك بيانات الحساب بالمحادثة، الإيميل الأساسي انفك." />
+            <Label size={12} color={colors.muted}>بتظهر للمشتري بشاشة الطلب، وبتنحسب إثبات تسليم إذا صار نزاع.</Label>
+            <View style={{ flexDirection: 'row', gap: space(3) }}>
+              <Button label={busy ? '...' : 'أكّد التسليم'} icon="checkmark" variant="gold" style={{ flex: 2 }}
+                onPress={busy || deliveryNote.trim().length < 5 ? undefined : () => act(async () => { await markDelivered(o.id, deliveryNote.trim()); setDeliverOpen(false); })} />
+              <Button label="تراجع" variant="outline" style={{ flex: 1 }} onPress={() => setDeliverOpen(false)} />
+            </View>
+          </Card>
         )}
 
         {o.isBuyer && (o.status === 'accepted' || o.status === 'delivered' || canDisputeAfter) && (
@@ -209,6 +252,11 @@ function OrderScreen() {
           <Label size={12} color={colors.muted} align="center">{`بتقدر تفتح نزاع لحد ${new Date(o.disputeUntil!).toLocaleDateString('ar-JO')}`}</Label>
         )}
       </View>
+
+      <ConfirmDialog visible={confirmCancel} danger title="متأكد بدك تلغي الطلب؟"
+        message={`رح يرجع ${money(o.total)} لمحفظتك فوراً، والطلب ما بيرجع.`} confirmLabel="ألغِ الطلب"
+        onCancel={() => setConfirmCancel(false)}
+        onConfirm={() => { setConfirmCancel(false); act(() => cancelOrder(o.id)); }} />
     </Screen>
   );
 }
@@ -227,7 +275,8 @@ const styles = StyleSheet.create({
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: space(3), paddingVertical: space(1) },
   box: { width: 26, height: 26, borderRadius: 7, borderWidth: 2, borderColor: colors.lineStrong, alignItems: 'center', justifyContent: 'center' },
   boxOn: { backgroundColor: colors.success, borderColor: colors.success },
-  dispute: { gap: space(2), marginTop: space(4), borderColor: colors.danger + '66' },
+  dispute: { gap: space(2), marginTop: space(3), borderColor: colors.danger + '88', backgroundColor: colors.dangerSoft },
+  delivery: { gap: space(2), marginTop: space(4), borderColor: colors.success + '55' },
   item: { flexDirection: 'row', alignItems: 'center', gap: space(3), marginTop: space(3) },
   itemImage: { width: 84, height: 84, borderRadius: radius.md },
 });

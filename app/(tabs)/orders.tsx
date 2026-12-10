@@ -7,10 +7,12 @@ import { useQuery } from '../../src/lib/useQuery';
 import { Screen, ScreenHeader } from '../../src/components/ui';
 import { ar } from '../../src/i18n/ar';
 import { space } from '../../src/theme';
+import { useCurrency } from '../../src/lib/currency';
 
 type Side = 'buy' | 'sell';
 
 export default function OrdersScreen() {
+  useCurrency();
   const [side, setSide] = useState<Side>('buy');
   const { session, profile } = useAuth();
   const needsSignIn = useNeedsSignIn();

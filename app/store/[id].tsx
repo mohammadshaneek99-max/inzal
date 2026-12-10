@@ -12,6 +12,7 @@ import { useQuery } from '../../src/lib/useQuery';
 import { useState } from 'react';
 import { ar } from '../../src/i18n/ar';
 import { colors, radius, space } from '../../src/theme';
+import { useCurrency } from '../../src/lib/currency';
 
 function Stat({ value, label, icon }: { value: string; label: string; icon: React.ComponentProps<typeof Ionicons>['name'] }) {
   return (
@@ -24,6 +25,7 @@ function Stat({ value, label, icon }: { value: string; label: string; icon: Reac
 }
 
 export default function StoreScreen() {
+  useCurrency();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data } = useQuery(() => fetchStore(id), { store: null, listings: [] } as Awaited<ReturnType<typeof fetchStore>>, [id]);
   const [error, setError] = useState<string | null>(null);

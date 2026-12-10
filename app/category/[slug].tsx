@@ -15,6 +15,7 @@ import { ar } from '../../src/i18n/ar';
 import { textStart } from '../../src/lib/rtl';
 import { useQuery } from '../../src/lib/useQuery';
 import { colors, fonts, radius, space } from '../../src/theme';
+import { useCurrency } from '../../src/lib/currency';
 
 function accountLine(a: NonNullable<CatalogItem['account']>) {
   const parts = [a.rank ? rankNames[a.rank] : null, `مستوى ${a.level}`];
@@ -41,6 +42,7 @@ function PopularityBattle() {
 }
 
 function CategoryBrowse({ k }: { k: CategoryKey }) {
+  useCurrency();
   const accounts = hasAccountFilters(k);
   const [filters, setFilters] = useState<CatalogFilters>(emptyFilters);
   const [sheet, setSheet] = useState(false);

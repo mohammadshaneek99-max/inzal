@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import type { ComponentProps, ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { formatMoney, formatUsd } from '../lib/currency';
 import { textAlignFor, type TextSide } from '../lib/rtl';
 import { colors, fonts, gradients, radius, shadow, space } from '../theme';
 
@@ -28,8 +29,10 @@ export function Num({ children, size = 16, color = colors.text, style }: {
   return <Text style={[{ fontFamily: fonts.number, fontSize: size, color, writingDirection: 'ltr' }, style]}>{children}</Text>;
 }
 
-export const money = (v: number, signed = false) =>
-  `${signed ? (v >= 0 ? '+ ' : '- ') : ''}$${Math.abs(v).toFixed(2)}`;
+/** Amount in the user's display currency (stored and charged in USD). */
+export const money = (v: number, signed = false) => formatMoney(v, signed);
+/** Always in USD: for amounts that are typed in or charged exactly as entered. */
+export const usd = (v: number, signed = false) => formatUsd(v, signed);
 
 export function Price({ value, size = 18, color = colors.gold }: { value: number; size?: number; color?: string }) {
   return <Num size={size} color={color}>{money(value)}</Num>;

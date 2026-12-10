@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Field, requireAuth, Segmented } from '../src/components/kit';
 import { Card, Label, Num, Screen, ScreenHeader, money } from '../src/components/ui';
 import { router } from 'expo-router';
-import { decideWithdrawal, fetchAdminQueues, fetchApplications, resolveDispute, reviewApplication, reviewTopup, type Application } from '../src/data/api';
+import { decideWithdrawal, fetchAdminQueues, fetchApplications, fetchFxRates, resolveDispute, reviewApplication, reviewTopup, setFxRate, type Application } from '../src/data/api';
 import { adminQueues as demoQueues } from '../src/data/mock';
 
 const emptyQueues: typeof demoQueues = { topups: [], withdrawals: [], disputes: [], largeOrders: [] };
@@ -14,7 +14,7 @@ import { useQuery } from '../src/lib/useQuery';
 import { ar } from '../src/i18n/ar';
 import { colors, radius, space } from '../src/theme';
 
-type Tab = 'topups' | 'withdrawals' | 'disputes' | 'stores' | 'large';
+type Tab = 'topups' | 'withdrawals' | 'disputes' | 'stores' | 'fx' | 'large';
 
 function Act({ label, tone, onPress }: { label: string; tone: 'ok' | 'no' | 'plain'; onPress?: () => void }) {
   const bg = tone === 'ok' ? colors.success : tone === 'no' ? 'transparent' : colors.primary;
@@ -57,6 +57,29 @@ function WithdrawalRow({ w, onPay, onReject }: {
   );
 }
 
+/** Display-only exchange rates (balances stay in USD). */
+function FxRates({ onSave }: { onSave: (code: 'JOD' | 'SAR', perUsd: number) => void }) {
+  const { data: rates, reload } = useQuery(fetchFxRates, {} as Record<string, number>);
+  const [draft, setDraft] = useState<Record<string, string>>({});
+  return (
+    <Card style={{ gap: space(4) }}>
+      <Label size={13} color={colors.muted}>كم يساوي الدولار الواحد. بيأثر على العرض بس، الرصيد والدفع بالدولار.</Label>
+      {(['JOD', 'SAR'] as const).map((c) => (
+        <View key={c} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space(3) }}>
+          <View style={{ flex: 1 }}>
+            <Field label={c === 'JOD' ? 'دينار أردني (د.أ)' : 'ريال سعودي (ر.س)'} keyboardType="decimal-pad"
+              placeholder={rates[c]?.toString() ?? ''} value={draft[c] ?? ''} onChangeText={(v) => setDraft((d) => ({ ...d, [c]: v }))} />
+          </View>
+          <Act label="احفظ" tone="ok" onPress={() => {
+            const n = Number(draft[c]);
+            if (n > 0) { onSave(c, n); setTimeout(reload, 600); setDraft((d) => ({ ...d, [c]: '' })); }
+          }} />
+        </View>
+      ))}
+    </Card>
+  );
+}
+
 function AdminScreen() {
   const [tab, setTab] = useState<Tab>('topups');
   const { data: q, reload: reloadQueues } = useQuery(fetchAdminQueues, isLive ? emptyQueues : demoQueues);
@@ -83,6 +106,7 @@ function AdminScreen() {
         { key: 'withdrawals', label: 'سحب', badge: q.withdrawals.length },
         { key: 'disputes', label: 'نزاعات', badge: q.disputes.length },
         { key: 'stores', label: 'متاجر', badge: apps.length },
+        { key: 'fx', label: 'الصرف' },
       ]} />
       {error && <Label size={14} color={colors.danger} align="center" style={{ marginTop: space(3) }}>{error}</Label>}
       <View style={{ gap: space(3), marginTop: space(4) }}>
@@ -113,6 +137,7 @@ function AdminScreen() {
             </View>
           </Card>
         ))}
+        {tab === 'fx' && <FxRates onSave={(c, r) => act(() => setFxRate(c, r))} />}
         {tab === 'large' && q.largeOrders.map((l) => (
           <Row key={l.id} title={l.order} sub={`${l.title} • ${l.when}`} amount={l.amount}>
             <Act label={ar.admin.review} tone="plain" onPress={() => router.push(`/order/${l.order}`)} />
