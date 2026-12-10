@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Chip, Field, requireAuth } from '../../src/components/kit';
 import { Button, Card, Label, Screen, ScreenHeader } from '../../src/components/ui';
 import { categoryIcons, categoryOrder, rankNames, type CategoryKey, type Rank } from '../../src/data/mock';
-import { createListing, fetchListingForEdit, fetchRareItems, MAX_LISTING_PHOTOS, updateListing, type RareItem } from '../../src/data/api';
+import { createListing, fetchListingForEdit, fetchMyStoreIdentity, fetchRareItems, MAX_LISTING_PHOTOS, updateListing, type RareItem } from '../../src/data/api';
 import { parseVideoUrl, videoUrlProblem } from '../../src/lib/videoLinks';
 import { categoryKeyFor, popularityTypes, type PopularityType } from '../../src/data/filters';
 import { pickMedia, type Picked } from '../../src/lib/upload';
@@ -55,6 +55,8 @@ function NewListing() {
   const [videoUrl, setVideoUrl] = useState('');
   const [existing, setExisting] = useState({ photos: 0, cover: false });
   const [subcategory, setSubcategory] = useState<PopularityType | null>(null);
+  const { data: myStore } = useQuery(() => fetchMyStoreIdentity(profile?.store_id), null, [profile?.store_id]);
+  const international = !!myStore && myStore.country !== 'JO' && !myStore.idVerified;
 
   // ?id=… opens the same form to edit an existing listing.
   const { id: editId } = useLocalSearchParams<{ id?: string }>();
@@ -216,6 +218,11 @@ function NewListing() {
         </View>
         <Field label={ar.newListing.name} placeholder="مثال: حساب كونكر مع 5 بدلات X" value={title} onChangeText={setTitle} />
         <Field label={ar.newListing.price} icon="logo-usd" keyboardType="decimal-pad" placeholder="0.00" value={price} onChangeText={setPrice} />
+        {international && (
+          <Label size={12} color={Number(price) > 300 ? colors.danger : colors.warn}>
+            متجرك دولي وغير موثّق بهوية أردنية: الحد الأعلى $300 للمنتج، وأرباحك بتضل معلّقة ضعف مدة الضمان.
+          </Label>
+        )}
 
         {cat === 'accounts' && (
           <Card style={{ gap: space(4) }}>

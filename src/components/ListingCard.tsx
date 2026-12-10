@@ -31,6 +31,16 @@ export function DeliveryTag({ instant }: { instant: boolean }) {
   );
 }
 
+/** «موثق بالهوية»: the store passed the Jordanian ID check with video. */
+export function IdVerifiedTag() {
+  return (
+    <View style={[styles.tag, { backgroundColor: colors.successSoft }]} accessibilityLabel="موثق بالهوية">
+      <Ionicons name="finger-print" size={11} color={colors.success} />
+      <Label size={11} weight="bold" color={colors.success}>موثق بالهوية</Label>
+    </View>
+  );
+}
+
 /** «دعم فوري» tag for popularity planes, where the seller's support answers right away. */
 export function InstantSupportTag() {
   return (
@@ -66,6 +76,7 @@ export function ListingCard({ item, width = 172, subtitle, extra }: { item: List
               <Label size={12} color={colors.textSoft} numberOfLines={1} style={{ flexShrink: 1 }}>{item.storeName}</Label>
               {item.storeVerified && <VerifiedBadge size={13} />}
             </View>
+            {item.storeIdVerified && <IdVerifiedTag />}
             <View style={styles.row}>
               {item.rating > 0 ? (
                 <View style={styles.row}>

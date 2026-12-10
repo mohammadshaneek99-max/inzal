@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { Chip, ConfirmDialog, EmptyState, Field, requireAuth } from '../src/components/kit';
 import { Card, Label, Num, Pill, Screen, ScreenHeader, usd } from '../src/components/ui';
 import {
@@ -17,6 +17,7 @@ import { isLive } from '../src/lib/supabase';
 import { pickMedia, publicUrl, signedUrls, uploadFile } from '../src/lib/upload';
 import { useQuery } from '../src/lib/useQuery';
 import { colors, radius, space } from '../src/theme';
+import { countryName } from '../src/data/countries';
 
 const emptyQueues: typeof demoQueues = { topups: [], withdrawals: [], disputes: [], largeOrders: [] };
 
@@ -66,18 +67,29 @@ function WithdrawalRow({ w, methodName, onPay, onReject }: {
 
 /** Identity documents are in a private bucket; admins get short-lived links. */
 function VerificationCard({ v, onDecide }: { v: Verification; onDecide: (approve: boolean) => void }) {
-  const paths = [v.docPath, v.selfiePath];
+  const paths = [v.docPath, v.selfiePath].filter(Boolean) as string[];
   const { data: urls } = useQuery(() => signedUrls('verification', paths), [] as string[], [paths.join('|')]);
   const [nid, setNid] = useState<string | null>(null);
+  // The video opens in the system player through a short-lived signed link.
+  const playVideo = async () => {
+    if (!v.videoPath) return;
+    const [u] = await signedUrls('verification', [v.videoPath]);
+    if (u) Linking.openURL(u);
+  };
   return (
     <Card style={{ gap: space(3) }}>
       <View style={styles.top}>
         <Label size={15} weight="heavy" style={{ flex: 1 }}>{v.storeName}</Label>
         <Label size={12} color={colors.muted}>{v.when}</Label>
       </View>
+      {v.legalName && <Label size={13} color={colors.textSoft}>{`الاسم على الهوية: ${v.legalName}`}</Label>}
+      <Label size={13} color={v.country === 'JO' ? colors.textSoft : colors.warn}>{`بلد المتجر: ${countryName(v.country)}${v.country === 'JO' ? '' : ' (دولي)'}`}</Label>
       <View style={{ flexDirection: 'row', gap: space(2) }}>
         {urls.map((u, i) => <Image key={u} source={{ uri: u }} style={styles.doc} contentFit="cover" accessibilityLabel={i === 0 ? 'صورة الهوية' : 'سيلفي مع الهوية'} />)}
       </View>
+      {v.videoPath
+        ? <Act label="شغّل فيديو التحقق" tone="plain" onPress={playVideo} />
+        : <Label size={12} color={colors.danger}>بدون فيديو (طلب قديم)</Label>}
       <View style={styles.top}>
         <Label size={13} color={colors.textSoft} style={{ flex: 1 }}>{nid ? `الرقم الوطني: ${nid}` : `الرقم الوطني ينتهي بـ ${v.last4}`}</Label>
         {!nid && (

@@ -94,6 +94,7 @@ export async function searchCatalog(key: CategoryKey, f: CatalogFilters): Promis
     href: `/listing/${r.listing_id}`, storeName: r.store_name, storeVerified: !!r.store_verified,
     rating: Number(r.store_rating ?? 0), reviews: r.store_reviews ?? 0, instant: !!r.instant, endsAt: null,
     subcategory: (r.subcategory ?? null) as PopularityType | null,
+    storeIdVerified: !!r.store_id_verified,
     account: withAccount ? {
       level: r.account_level ?? 0, collection: r.collection_level ?? 0, rank: (r.highest_rank ?? null) as Rank | null,
       xSuits: r.x_suits ?? 0, mythic: r.mythic_items ?? 0, guns: r.upgraded_gun_list ?? [], upgraded: r.upgradable_guns ?? 0,
@@ -119,6 +120,8 @@ export type ListingCardData = {
   id: string; title: string; price: number; image: Img; href: string;
   storeName: string; storeVerified: boolean; rating: number; reviews: number;
   instant: boolean; endsAt: string | null;
+  /** Jordanian ID check approved («موثق بالهوية»). */
+  storeIdVerified?: boolean;
 };
 
 // Delivery counts as instant when the seller promises it within 15 minutes, or, with no
@@ -166,6 +169,7 @@ export type ListingDetail = {
   deliveryMethod: string; instant: boolean; etaMinutes: number | null; warrantyDays: number;
   storeId: string; storeName: string; storeRating: number; storeReviews: number; storeDeals: number;
   storeDisputed: number; storeVerified: boolean; storeResponseMinutes: number | null; storeSince: string | null;
+  storeIdVerified: boolean; storeCountry: string;
   reviews: ListingReview[];
   specs: null | {
     region: string | null; level: number; collection: number; rank: Rank | null; xSuits: number; mythic: number; rares: string[];
@@ -181,7 +185,7 @@ export async function fetchListing(id: string): Promise<ListingDetail | null> {
       id: a.id, title: a.title, price: a.price, description: null, categorySlug: 'accounts', subcategory: null,
       media: [{ kind: 'image', source: a.image }], video: null, deliveryMethod: 'account_handover', instant: false, etaMinutes: 60, warrantyDays: 7,
       storeId: 'nakhba', storeName: a.store, storeRating: 4.9, storeReviews: 320, storeDeals: 1284, storeDisputed: 3,
-      storeVerified: a.verified, storeResponseMinutes: 6, storeSince: '2026-01-01', reviews: [],
+      storeVerified: a.verified, storeResponseMinutes: 6, storeSince: '2026-01-01', reviews: [], storeIdVerified: false, storeCountry: 'JO',
       specs: {
         region: 'global', level: a.level, collection: a.collection, rank: a.rank, xSuits: a.xSuits, mythic: 4, rares: [],
         upgradedGuns: a.upgradedGuns, maxedGuns: 2, guns: ['m416_glacier'], vehicles: 0, killMessages: 0, popularity: a.popularity,
@@ -190,7 +194,7 @@ export async function fetchListing(id: string): Promise<ListingDetail | null> {
     };
   }
   const { data, error } = await db().from('listings')
-    .select('id, title, price_usdt, description, subcategory, cover_path, video_url, delivery_method, delivery_eta_minutes, warranty_days, category:categories(slug, default_warranty_days), store:stores(id, name, tier, rating_weighted, reviews_count, completed_deals, orders_disputed, avg_response_minutes, created_at), specs:account_specs(*), media:listing_media(storage_path, sort_order)')
+    .select('id, title, price_usdt, description, subcategory, cover_path, video_url, delivery_method, delivery_eta_minutes, warranty_days, category:categories(slug, default_warranty_days), store:stores(id, name, tier, rating_weighted, reviews_count, completed_deals, orders_disputed, avg_response_minutes, created_at, id_verified, country), specs:account_specs(*), media:listing_media(storage_path, sort_order)')
     .eq('id', id).maybeSingle();
   if (error) throw error;
   if (!data) return null;
@@ -222,6 +226,7 @@ export async function fetchListing(id: string): Promise<ListingDetail | null> {
     storeId: d.store?.id, storeName: d.store?.name ?? '', storeRating: Number(d.store?.rating_weighted ?? 0),
     storeReviews: d.store?.reviews_count ?? 0, storeDeals: d.store?.completed_deals ?? 0, storeDisputed: d.store?.orders_disputed ?? 0,
     storeVerified: d.store?.tier !== 'new', storeResponseMinutes: d.store?.avg_response_minutes ?? null, storeSince: d.store?.created_at ?? null,
+    storeIdVerified: !!d.store?.id_verified, storeCountry: d.store?.country ?? 'JO',
     reviews: (rv ?? []).map((r: Record<string, any>) => ({ id: r.id, rating: r.rating, comment: r.comment, when: ago(r.created_at) })),
     specs: s ? {
       region: s.region, level: s.account_level ?? 0, collection: s.collection_level ?? 0, rank: s.highest_rank, xSuits: s.x_suits ?? 0,
@@ -257,6 +262,28 @@ export async function fetchCartListings(ids: string[], userId: string | undefine
     };
   }
   return out;
+}
+
+export type WalletSummary = {
+  available: number; escrow: number; pending: number; withdrawing: number;
+  nextReleaseAt: string | null; nextReleaseAmount: number; international: boolean;
+};
+export const emptyWalletSummary: WalletSummary = {
+  available: 0, escrow: 0, pending: 0, withdrawing: 0, nextReleaseAt: null, nextReleaseAmount: 0, international: false,
+};
+/** Balances split the way the wallet screen explains them (from my_wallet_summary on the server). */
+export async function fetchWalletSummary(userId: string | undefined): Promise<WalletSummary> {
+  if (!isLive) return { ...emptyWalletSummary, available: 128.5, escrow: 40, pending: 36, nextReleaseAt: new Date(Date.now() + 3 * 864e5).toISOString(), nextReleaseAmount: 36 };
+  if (!userId) return emptyWalletSummary;
+  const { data, error } = await db().rpc('my_wallet_summary');
+  if (error) throw error;
+  const r = (data as Record<string, any>[] | null)?.[0];
+  if (!r) return emptyWalletSummary;
+  return {
+    available: Number(r.available ?? 0), escrow: Number(r.escrow ?? 0), pending: Number(r.pending ?? 0),
+    withdrawing: Number(r.withdrawing ?? 0), nextReleaseAt: r.next_release_at ?? null,
+    nextReleaseAmount: Number(r.next_release_amount ?? 0), international: !!r.international,
+  };
 }
 
 export type CheckoutItem = { listingId: string; quantity?: number; playerUid?: string; popularityOpen?: boolean };
@@ -803,9 +830,10 @@ export const closeTicket = (id: string) => rpc('close_ticket', { p_ticket_id: id
 // ---------------------------------------------------------------------------
 // Profile, referrals, verification
 // ---------------------------------------------------------------------------
-export async function updateProfile(userId: string, p: { displayName?: string; avatar?: Picked | null }) {
+export async function updateProfile(userId: string, p: { displayName?: string; avatar?: Picked | null; removeAvatar?: boolean }) {
   const patch: Record<string, unknown> = {};
-  if (p.displayName != null) patch.display_name = p.displayName.trim().slice(0, 40);
+  if (p.displayName != null) patch.display_name = p.displayName.trim().replace(/\s+/g, ' ').slice(0, 40);
+  if (p.removeAvatar) patch.avatar_url = null;
   if (p.avatar) patch.avatar_url = publicUrl('avatars', await uploadFile('avatars', '', p.avatar));
   if (!Object.keys(patch).length) return;
   const { error } = await db().from('profiles').update(patch).eq('id', userId);
@@ -819,10 +847,24 @@ export async function fetchReferral() {
   return { code: r?.code as string, invited: r?.invited ?? 0, buyers: r?.invited_buyers ?? 0 };
 }
 export const applyReferral = (code: string) => rpc('apply_referral_code', { p_code: code });
-export async function submitVerification(nationalId: string, idDoc: Picked, selfie: Picked) {
-  const doc = await uploadFile('verification', 'kyc', idDoc);
-  const face = await uploadFile('verification', 'kyc', selfie);
-  await rpc('submit_verification', { p_national_id: nationalId, p_id_document_path: doc, p_selfie_path: face });
+/**
+ * Identity check: the ID photo and a short video of the seller reading the pledge with the ID
+ * in hand, both in the private «verification» bucket (seller and admins only).
+ */
+export async function submitVerification(p: { nationalId: string; legalName: string; idDoc: Picked; video: Picked }) {
+  const doc = await uploadFile('verification', 'kyc', p.idDoc);
+  const video = await uploadFile('verification', 'kyc', p.video);
+  await rpc('submit_verification', {
+    p_national_id: p.nationalId, p_legal_name: p.legalName, p_id_document_path: doc, p_video_path: video,
+  });
+}
+
+/** The seller's own store: name, country and whether it is ID-verified (for the verify screen). */
+export async function fetchMyStoreIdentity(storeId: string | null | undefined) {
+  if (!storeId || !isLive) return null;
+  const { data, error } = await db().from('stores').select('name, country, id_verified').eq('id', storeId).maybeSingle();
+  if (error) throw error;
+  return data ? { name: data.name as string, country: data.country as string, idVerified: !!data.id_verified } : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -868,7 +910,7 @@ export const reviewTopup = (id: string, approve: boolean) =>
 // ---------------------------------------------------------------------------
 // Stores
 // ---------------------------------------------------------------------------
-export type StoreCard = { id: string; name: string; rating: number; reviews: string; deals: number; verified: boolean; image: Img };
+export type StoreCard = { id: string; name: string; rating: number; reviews: string; deals: number; verified: boolean; image: Img; idVerified?: boolean; country?: string };
 
 export async function fetchTopStores(): Promise<StoreCard[]> {
   if (!isLive) return mock.featuredStores.map((s) => ({ ...s, deals: 1284, verified: true }));
@@ -886,14 +928,14 @@ export async function fetchStore(id: string): Promise<{ store: StoreCard | null;
     const s = mock.featuredStores[0];
     return { store: { ...s, deals: 1284, verified: true }, listings: mock.accountListings.filter((a) => a.store === s.name) };
   }
-  const { data: s, error } = await db().from('stores').select('id, name, tier, rating_weighted, reviews_count, completed_deals').eq('id', id).maybeSingle();
+  const { data: s, error } = await db().from('stores').select('id, name, tier, rating_weighted, reviews_count, completed_deals, id_verified, country').eq('id', id).maybeSingle();
   if (error) throw error;
   if (!s) return { store: null, listings: [] };
   const { data: ls } = await db().from('listings')
     .select('id, title, price_usdt, cover_path, category:categories(slug), specs:account_specs(account_level, collection_level, highest_rank, x_suits, upgradable_guns, popularity)')
     .eq('store_id', id).eq('status', 'active').order('published_at', { ascending: false }).limit(40);
   return {
-    store: { id: s.id, name: s.name, rating: Number(s.rating_weighted ?? 0), reviews: String(s.reviews_count ?? 0), deals: s.completed_deals ?? 0, verified: s.tier !== 'new', image: storeArt },
+    store: { id: s.id, name: s.name, rating: Number(s.rating_weighted ?? 0), reviews: String(s.reviews_count ?? 0), deals: s.completed_deals ?? 0, verified: s.tier !== 'new', image: storeArt, idVerified: !!s.id_verified, country: s.country ?? 'JO' },
     listings: (ls ?? []).map((l: Record<string, any>) => {
       const sp = Array.isArray(l.specs) ? l.specs[0] : l.specs;
       return {
@@ -919,13 +961,17 @@ export const reviewApplication = (id: string, approve: boolean) =>
 // ---------------------------------------------------------------------------
 // Admin tools
 // ---------------------------------------------------------------------------
-export type Verification = { storeId: string; storeName: string; last4: string; docPath: string; selfiePath: string; videoPath: string | null; when: string };
+export type Verification = {
+  storeId: string; storeName: string; country: string; legalName: string | null; last4: string;
+  docPath: string; selfiePath: string | null; videoPath: string | null; when: string;
+};
 export async function fetchVerifications(): Promise<Verification[]> {
   if (!isLive) return [];
   const { data, error } = await db().rpc('admin_list_verifications', { p_status: 'pending' });
   if (error) throw error;
   return (data ?? []).map((v: Record<string, any>) => ({
-    storeId: v.store_id, storeName: v.store_name, last4: v.national_id_last4, docPath: v.id_document_path,
+    storeId: v.store_id, storeName: v.store_name, country: v.store_country ?? 'JO', legalName: v.legal_name ?? null,
+    last4: v.national_id_last4, docPath: v.id_document_path,
     selfiePath: v.selfie_path, videoPath: v.video_path ?? null, when: ago(v.submitted_at),
   }));
 }

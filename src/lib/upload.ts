@@ -25,13 +25,16 @@ export async function compressImage(file: Picked): Promise<Picked> {
 }
 
 /** Opens the photo library. Returns nothing if the user cancels or refuses access. */
-export async function pickMedia(opts: { max?: number; video?: boolean; camera?: boolean } = {}): Promise<Picked[]> {
+export async function pickMedia(opts: { max?: number; video?: boolean; camera?: boolean; maxSeconds?: number; frontCamera?: boolean } = {}): Promise<Picked[]> {
   const common: ImagePicker.ImagePickerOptions = {
     mediaTypes: opts.video ? ['videos'] : ['images'],
     quality: 1,
     allowsMultipleSelection: !opts.camera && (opts.max ?? 1) > 1,
     selectionLimit: opts.max ?? 1,
-    videoMaxDuration: 90,
+    videoMaxDuration: opts.maxSeconds ?? 90,
+    // 960x540 keeps a 15-second clip at a few MB, plenty to read an ID and a face.
+    ...(opts.video ? { videoQuality: ImagePicker.UIImagePickerControllerQualityType.IFrame960x540 } : {}),
+    ...(opts.frontCamera ? { cameraType: ImagePicker.CameraType.front } : {}),
   };
   const res = opts.camera
     ? await ImagePicker.launchCameraAsync(common)

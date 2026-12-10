@@ -6,6 +6,7 @@ import { Button, Card, Label, Screen, ScreenHeader } from '../src/components/ui'
 import { errorText } from '../src/lib/errors';
 import { isLive, supabase } from '../src/lib/supabase';
 import { colors, space } from '../src/theme';
+import { countries, INTERNATIONAL_PRICE_CAP, LOCAL_COUNTRY } from '../src/data/countries';
 
 const kinds = [
   { key: 'account', label: 'حسابات' }, { key: 'uc', label: 'شدات' }, { key: 'popularity', label: 'شعبية' },
@@ -19,6 +20,7 @@ function ApplyScreen() {
   const [links, setLinks] = useState('');
   const [picked, setPicked] = useState<string[]>([]);
   const [note, setNote] = useState('');
+  const [country, setCountry] = useState(LOCAL_COUNTRY);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -32,7 +34,7 @@ function ApplyScreen() {
       const contact = links.split(/\s+/).filter(Boolean).slice(0, 6);
       const { error: e } = await supabase.rpc('submit_store_application', {
         p_store_name: name.trim(), p_slug: slug.trim().toLowerCase(), p_contact_links: contact,
-        p_sales_proof_paths: [], p_categories: picked, p_note: note.trim() || null,
+        p_sales_proof_paths: [], p_categories: picked, p_note: note.trim() || null, p_country: country,
       });
       if (e) throw e;
       setDone(true);
@@ -60,6 +62,18 @@ function ApplyScreen() {
         <Field label="اسم المتجر" icon="storefront-outline" value={name} onChangeText={setName} />
         <Field label="رابط المتجر (أحرف إنجليزية)" icon="link-outline" autoCapitalize="none" value={slug} onChangeText={setSlug} placeholder="nakhba" />
         <Field label="روابط صفحاتك أو قناتك (اختياري)" icon="globe-outline" autoCapitalize="none" value={links} onChangeText={setLinks} />
+        <Label size={14} weight="bold" color={colors.textSoft}>بلد المتجر</Label>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
+          {countries.map((c) => <Chip key={c.code} label={`${c.flag} ${c.name}`} active={country === c.code} onPress={() => setCountry(c.code)} />)}
+        </View>
+        {country !== LOCAL_COUNTRY && (
+          <Card style={{ flexDirection: 'row', gap: space(3), alignItems: 'flex-start', borderColor: colors.warn }}>
+            <Ionicons name="earth" size={22} color={colors.warn} />
+            <Label size={13} color={colors.textSoft} style={{ flex: 1 }}>
+              {`متجرك رح يكون «تاجر دولي». لحد ما توثّق بهوية أردنية: سعر المنتج الواحد بحد أعلى $${INTERNATIONAL_PRICE_CAP}، وأرباحك بتضل محجوزة ضعف مدة الضمان قبل ما تقدر تسحبها.`}
+            </Label>
+          </Card>
+        )}
         <Label size={14} weight="bold" color={colors.textSoft}>شو بتبيع؟</Label>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
           {kinds.map((k) => <Chip key={k.key} label={k.label} active={picked.includes(k.key)} onPress={() => toggle(k.key)} />)}

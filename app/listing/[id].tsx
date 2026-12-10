@@ -4,7 +4,8 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { EmptyState, Field } from '../../src/components/kit';
-import { DeliveryTag } from '../../src/components/ListingCard';
+import { DeliveryTag, IdVerifiedTag } from '../../src/components/ListingCard';
+import { countryName } from '../../src/data/countries';
 import { VideoEmbed } from '../../src/components/VideoEmbed';
 import { Button, Card, Label, Num, Pill, Screen, ScreenHeader, usd, VerifiedBadge, money, type IconName } from '../../src/components/ui';
 import { emptyWallet, fetchListing, fetchRareItems, fetchWallet, placeOrder, type ListingDetail, type RareItem } from '../../src/data/api';
@@ -268,6 +269,17 @@ function ListingScreen() {
                 <Label size={16} weight="heavy">{l.storeName}</Label>
                 {l.storeVerified && <VerifiedBadge />}
               </View>
+              {(l.storeIdVerified || l.storeCountry !== 'JO') && (
+                <View style={styles.row}>
+                  {l.storeIdVerified && <IdVerifiedTag />}
+                  {l.storeCountry !== 'JO' && (
+                    <View style={styles.row} accessibilityLabel={`تاجر دولي من ${countryName(l.storeCountry)}`}>
+                      <Ionicons name="earth" size={13} color={colors.warn} />
+                      <Label size={11} weight="bold" color={colors.warn}>{`تاجر دولي • ${countryName(l.storeCountry)}`}</Label>
+                    </View>
+                  )}
+                </View>
+              )}
               {l.storeRating > 0 ? (
                 <View style={styles.row}>
                   <Ionicons name="star" size={13} color={colors.gold} />

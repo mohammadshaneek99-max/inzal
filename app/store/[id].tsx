@@ -13,6 +13,7 @@ import { useState } from 'react';
 import { ar } from '../../src/i18n/ar';
 import { colors, radius, space } from '../../src/theme';
 import { useCurrency } from '../../src/lib/currency';
+import { countryName } from '../../src/data/countries';
 
 function Stat({ value, label, icon }: { value: string; label: string; icon: React.ComponentProps<typeof Ionicons>['name'] }) {
   return (
@@ -50,7 +51,11 @@ export default function StoreScreen() {
             <Label size={20} weight="heavy">{store.name}</Label>
             {store.verified && <VerifiedBadge size={18} />}
           </View>
-          <Pill tone="success">{ar.seller.online}</Pill>
+          <View style={[styles.row, { flexWrap: 'wrap' }]}>
+            <Pill tone="success">{ar.seller.online}</Pill>
+            {store.idVerified && <Pill tone="success" icon="finger-print">موثق بالهوية</Pill>}
+            {store.country && store.country !== 'JO' && <Pill tone="gold" icon="earth">{`تاجر دولي • ${countryName(store.country)}`}</Pill>}
+          </View>
         </View>
       </View>
 

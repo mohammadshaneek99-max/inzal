@@ -1,15 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
-import { Button, Card, Label, Num, Screen, ScreenHeader, SectionTitle, money } from '../../src/components/ui';
-import { emptyWallet, fetchWallet } from '../../src/data/api';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { Button, Card, Label, Num, Screen, ScreenHeader, SectionTitle, money, type IconName } from '../../src/components/ui';
+import { emptyWallet, emptyWalletSummary, fetchWallet, fetchWalletSummary } from '../../src/data/api';
 import { type LedgerItem } from '../../src/data/mock';
 import { EmptyState, SignInPrompt, useNeedsSignIn } from '../../src/components/kit';
 import { useAuth } from '../../src/lib/auth';
 import { useQuery } from '../../src/lib/useQuery';
 import { ar } from '../../src/i18n/ar';
-import { colors, fonts, radius, space } from '../../src/theme';
+import { colors, radius, space } from '../../src/theme';
 import { useCurrency } from '../../src/lib/currency';
 
 function LedgerRow({ item }: { item: LedgerItem }) {
@@ -29,32 +30,79 @@ function LedgerRow({ item }: { item: LedgerItem }) {
   );
 }
 
+/** One of the held balances, with a line saying why it is held and when it frees up. */
+function Bucket({ icon, tone, title, amount, hint }: { icon: IconName; tone: string; title: string; amount: number; hint: string }) {
+  return (
+    <View accessible accessibilityLabel={`${title} ${money(amount)}. ${hint}`}>
+    <Card style={styles.bucket}>
+      <View style={[styles.bucketIcon, { backgroundColor: tone + '22' }]}>
+        <Ionicons name={icon} size={18} color={tone} />
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Label size={14} weight="bold">{title}</Label>
+        <Label size={12} color={colors.muted}>{hint}</Label>
+      </View>
+      <Num size={17} color={amount > 0 ? colors.text : colors.muted}>{money(amount)}</Num>
+    </Card>
+    </View>
+  );
+}
+
+const shortDate = (iso: string) => {
+  const d = new Date(iso);
+  const days = Math.max(0, Math.ceil((d.getTime() - Date.now()) / 864e5));
+  return days <= 0 ? 'اليوم' : days === 1 ? 'بكرا' : `بعد ${days} أيام`;
+};
+
 export default function WalletScreen() {
   useCurrency();
   const { session } = useAuth();
+  const uid = session?.user.id;
   const needsSignIn = useNeedsSignIn();
-  const { data: wallet } = useQuery(() => fetchWallet(session?.user.id), emptyWallet, [session?.user.id]);
+  const { data: wallet, reload: reloadLedger } = useQuery(() => fetchWallet(uid), emptyWallet, [uid]);
+  const { data: sum, reload: reloadSummary } = useQuery(() => fetchWalletSummary(uid), emptyWalletSummary, [uid]);
+  useFocusEffect(useCallback(() => { if (uid) { reloadLedger(); reloadSummary(); } }, [uid, reloadLedger, reloadSummary]));
+
   if (needsSignIn) {
     return <Screen><ScreenHeader title={ar.wallet.title} back={false} /><SignInPrompt text="سجّل دخولك عشان تشوف محفظتك" /></Screen>;
   }
+  const total = sum.available + sum.escrow + sum.pending + sum.withdrawing;
   return (
     <Screen>
       <ScreenHeader title={ar.wallet.title} back={false} />
       <Card glow style={styles.balance}>
         <Image source={require('../../assets/x/wallet.png')} style={styles.walletIcon} contentFit="contain" />
-        <Num size={38} color={colors.gold}>{money(wallet.available)}</Num>
-        <View style={styles.escrow} accessibilityLabel={`${ar.wallet.escrow} ${money(wallet.escrow)}. ${ar.wallet.escrowHint}`}>
-          <Ionicons name="information-circle-outline" size={15} color={colors.muted} />
-          {/* One paragraph, so the colon sits right after the Arabic label and the amount follows it. */}
-          <Label size={13} color={colors.textSoft}>
-            {`${ar.wallet.escrow}: `}<Text style={{ fontFamily: fonts.number }}>{money(wallet.escrow)}</Text>
-          </Label>
-        </View>
+        <Label size={14} weight="bold" color={colors.textSoft}>متاح للسحب والشراء</Label>
+        <Num size={40} color={colors.gold}>{money(sum.available)}</Num>
+        {total > sum.available && (
+          <Label size={12} color={colors.muted}>{`مجموع كل أرصدتك ${money(total)}`}</Label>
+        )}
       </Card>
 
       <View style={styles.actions}>
         <Button label={ar.wallet.topup} icon="add" style={{ flex: 1 }} onPress={() => router.push('/topup')} />
         <Button label={ar.wallet.withdraw} icon="arrow-up-circle-outline" variant="outline" style={{ flex: 1 }} onPress={() => router.push('/withdraw')} />
+      </View>
+
+      <View style={{ gap: space(2), marginTop: space(4) }}>
+        <Bucket icon="lock-closed" tone={colors.primaryBright} title="محجوز بطلباتك" amount={sum.escrow}
+          hint="فلوس مشترياتك عند الوسيط، بتروح للتاجر لما تأكد الاستلام أو بترجعلك إذا انلغى الطلب." />
+        <Bucket icon="hourglass" tone={colors.warn} title="أرباح معلّقة" amount={sum.pending}
+          hint={sum.pending > 0 && sum.nextReleaseAt
+            ? `أرباح مبيعاتك خلال فترة الضمان. أقرب دفعة ${money(sum.nextReleaseAmount)} بتصير متاحة ${shortDate(sum.nextReleaseAt)}.`
+            : 'أرباح مبيعاتك بتضل هون لحد ما تخلص فترة الضمان، وبعدين بتنزل على المتاح لحالها.'} />
+        {sum.withdrawing > 0 && (
+          <Bucket icon="arrow-up-circle" tone={colors.success} title="قيد السحب" amount={sum.withdrawing}
+            hint="طلب سحب عم تعالجه الإدارة. بيوصلك إشعار أول ما ينحوّل." />
+        )}
+        {sum.international && (
+          <Card style={[styles.bucket, { borderColor: colors.warn }]}>
+            <Ionicons name="earth" size={20} color={colors.warn} />
+            <Label size={12} color={colors.textSoft} style={{ flex: 1 }}>
+              متجرك دولي وغير موثّق بهوية أردنية، فأرباحك بتضل معلّقة ضعف مدة الضمان. وثّق متجرك عشان تنحل أسرع.
+            </Label>
+          </Card>
+        )}
       </View>
 
       <SectionTitle title={ar.wallet.recent} action={ar.wallet.seeAll} onAction={() => router.push('/transactions')} />
@@ -74,10 +122,11 @@ export default function WalletScreen() {
 }
 
 const styles = StyleSheet.create({
-  balance: { alignItems: 'center', gap: space(2), paddingVertical: space(6), borderColor: colors.lineStrong },
-  walletIcon: { width: 76, height: 66 },
-  escrow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  balance: { alignItems: 'center', gap: space(1), paddingVertical: space(6), borderColor: colors.lineStrong },
+  walletIcon: { width: 76, height: 66, marginBottom: space(1) },
   actions: { flexDirection: 'row', gap: space(3), marginTop: space(4) },
+  bucket: { flexDirection: 'row', alignItems: 'center', gap: space(3), padding: space(3) },
+  bucketIcon: { width: 38, height: 38, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: space(3), paddingVertical: space(3) },
   rowIcon: { width: 38, height: 38, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   secure: { flexDirection: 'row', alignItems: 'center', gap: space(3), marginTop: space(4) },
