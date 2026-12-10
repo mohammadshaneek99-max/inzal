@@ -1,97 +1,113 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Card, IconButton, Label, Num } from '../../src/components/ui';
-import { categoryIcons, categoryOrder, type CategoryKey } from '../../src/data/mock';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Card, IconButton, Label, Num, Pill, Rating, Screen, SectionTitle, VerifiedBadge, money } from '../../src/components/ui';
+import { categoryIcons, categoryOrder, featuredStores, offers, wallet, type CategoryKey } from '../../src/data/mock';
 import { ar } from '../../src/i18n/ar';
-import { colors, fonts, gradients, radius, space } from '../../src/theme';
+import { colors, fonts, radius, space } from '../../src/theme';
 
 function CategoryTile({ k }: { k: CategoryKey }) {
-  const isPhoto = k === 'accounts';
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={ar.categories[k]}
-      onPress={() => router.push(k === 'popularity' ? '/category/popularity' : `/category/${k}`)}
-      style={({ pressed }) => [styles.tile, pressed && { transform: [{ scale: 0.97 }] }]}>
-      <View style={[styles.tileIcon, isPhoto && styles.tilePhoto]}>
-        <Image source={categoryIcons[k]} style={isPhoto ? StyleSheet.absoluteFill : { width: 42, height: 42 }}
-          contentFit={isPhoto ? 'cover' : 'contain'} accessibilityIgnoresInvertColors />
-      </View>
-      <Label size={13} weight="bold" style={{ textAlign: 'center' }}>{ar.categories[k]}</Label>
+    <Pressable accessibilityRole="button" accessibilityLabel={ar.categories[k]} style={styles.tileWrap}
+      onPress={() => router.push(k === 'accounts' ? '/listing/acc-7741' : `/category/${k}`)}>
+      {({ pressed }) => (
+        <Card style={[styles.tile, pressed && { transform: [{ scale: 0.96 }] }]}>
+          <Image source={categoryIcons[k]} style={styles.tileIcon} contentFit="contain" accessibilityIgnoresInvertColors />
+          <Label size={13} weight="bold" align="center">{ar.categories[k]}</Label>
+        </Card>
+      )}
     </Pressable>
   );
 }
 
 export default function Home() {
+  const store = featuredStores[0];
+  const offer = offers[0];
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
-      <ScrollView contentContainerStyle={{ padding: space(4), paddingBottom: space(8) }} showsVerticalScrollIndicator={false}>
-        <LinearGradient colors={gradients.hero} start={{ x: 1, y: 0 }} end={{ x: 0, y: 1 }} style={styles.hero}>
-          <View style={styles.heroTop}>
-            <View style={{ alignItems: 'flex-start' }}>
-              <Label size={34} weight="heavy" color={colors.primaryBright} style={styles.brand}>{ar.appName}</Label>
-              <Label size={13} weight="bold" color={colors.gold}>{ar.tagline}</Label>
+    <Screen>
+      <View style={styles.top}>
+        <IconButton icon="menu" label={ar.home.menu} onPress={() => router.push('/more')} />
+        <Image source={require('../../assets/x/logo.png')} style={styles.logo} contentFit="contain"
+          accessibilityLabel={`${ar.appName} - ${ar.tagline}`} />
+        <IconButton icon="notifications-outline" label={ar.home.notifications} />
+      </View>
+
+      <View style={styles.search}>
+        <Ionicons name="search" size={20} color={colors.muted} />
+        <TextInput placeholder={ar.searchPlaceholder} placeholderTextColor={colors.muted}
+          style={styles.searchInput} accessibilityLabel={ar.searchPlaceholder} />
+      </View>
+
+      <Pressable accessibilityRole="button" accessibilityLabel={`${ar.home.myBalance} ${money(wallet.available)}`}
+        onPress={() => router.push('/wallet')} style={styles.balance}>
+        <Image source={require('../../assets/x/wallet.png')} style={{ width: 30, height: 30 }} contentFit="contain" />
+        <Num size={18} color={colors.gold}>{money(wallet.available)}</Num>
+        <Ionicons name="chevron-back" size={18} color={colors.muted} />
+      </Pressable>
+
+      <View style={styles.grid}>
+        {categoryOrder.map((k) => <CategoryTile key={k} k={k} />)}
+      </View>
+
+      <SectionTitle title={ar.home.onlineStores} leading={<View style={styles.liveDot} />} />
+      <Pressable accessibilityRole="button" accessibilityLabel={store.name} onPress={() => router.push('/listing/acc-7741')}>
+        <Card style={styles.store}>
+          <Image source={store.image} style={styles.storeImage} contentFit="contain" />
+          <View style={{ flex: 1, gap: 4 }}>
+            <View style={styles.row}>
+              <Label size={16} weight="heavy">{store.name}</Label>
+              <VerifiedBadge />
             </View>
-            <IconButton icon="notifications-outline" label="الإشعارات" onPress={() => router.push('/more')} />
+            <Rating value={store.rating} count={store.reviews} />
           </View>
-          <View style={styles.heroBody}>
-            <Label size={19} weight="heavy" style={{ flex: 1, lineHeight: 30 }}>{ar.heroTitle}</Label>
-            <Image source={require('../../assets/brand-mark.png')} style={styles.heroMark} contentFit="contain" />
+          <Pill tone="success">{ar.home.online}</Pill>
+          <Ionicons name="chevron-back" size={20} color={colors.muted} />
+        </Card>
+      </Pressable>
+
+      <SectionTitle title={ar.home.offers} leading={<Ionicons name="time-outline" size={18} color={colors.text} />} />
+      <Pressable accessibilityRole="button" accessibilityLabel={offer.title} onPress={() => router.push('/category/uc')}>
+        <Card style={styles.offer}>
+          <View style={{ flex: 1, gap: space(3) }}>
+            <Label size={18} weight="heavy">{offer.title}</Label>
+            <View style={styles.offerPrice}>
+              <Num size={17} color={colors.gold}>{money(offer.price)}</Num>
+              <Num size={12} color={colors.muted} style={{ textDecorationLine: 'line-through' }}>{money(offer.was)}</Num>
+            </View>
           </View>
-        </LinearGradient>
-
-        <Pressable accessibilityRole="search" style={styles.search} onPress={() => {}}>
-          <TextInput placeholder={ar.searchPlaceholder} placeholderTextColor={colors.muted}
-            style={styles.searchInput} accessibilityLabel={ar.searchPlaceholder} />
-          <Ionicons name="search" size={20} color={colors.muted} />
-        </Pressable>
-
-        <View style={styles.grid}>
-          {categoryOrder.map((k) => <CategoryTile key={k} k={k} />)}
-        </View>
-
-        <View style={styles.statsRow}>
-          <Card style={[styles.stat, { borderColor: 'rgba(34,197,94,0.35)' }]}>
-            <View style={{ flex: 1 }}>
-              <Label size={13} weight="bold" color={colors.textSoft}>{ar.onlineStores}</Label>
-              <Num size={20} color={colors.success}>1,247</Num>
-            </View>
-            <Image source={require('../../assets/ic/bag.webp')} style={styles.statIcon} contentFit="contain" />
-          </Card>
-          <Card style={[styles.stat, { backgroundColor: colors.surfaceRaised, borderColor: colors.lineStrong }]}>
-            <View style={{ flex: 1 }}>
-              <Label size={13} weight="bold" color={colors.textSoft}>{ar.readyToDeliver}</Label>
-              <Label size={20} weight="heavy">{ar.readyFast}</Label>
-            </View>
-            <Image source={require('../../assets/ic/bolt.webp')} style={styles.statIcon} contentFit="contain" />
-          </Card>
-        </View>
-      </ScrollView>
-    </SafeAreaView>
+          <Image source={offer.image} style={styles.offerImage} contentFit="cover" />
+        </Card>
+      </Pressable>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  hero: { borderRadius: radius.xl, padding: space(4), borderWidth: 1, borderColor: colors.lineStrong, overflow: 'hidden' },
-  heroTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  brand: { lineHeight: 40, textShadowColor: 'rgba(139,92,246,0.6)', textShadowRadius: 14 },
-  heroBody: { flexDirection: 'row', alignItems: 'center', gap: space(3), marginTop: space(3) },
-  heroMark: { width: 120, height: 96 },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 72, marginHorizontal: -space(2) },
+  logo: { width: 170, height: 62 },
   search: {
-    flexDirection: 'row', alignItems: 'center', gap: space(2), marginTop: space(4), height: 50, borderRadius: radius.pill,
+    flexDirection: 'row', alignItems: 'center', gap: space(2), height: 50, borderRadius: radius.pill, marginTop: space(2),
     backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, paddingHorizontal: space(4),
   },
   searchInput: { flex: 1, color: colors.text, fontFamily: fonts.regular, fontSize: 15, textAlign: 'right', outlineStyle: 'none' } as never,
-  grid: { flexDirection: 'row', flexWrap: 'wrap', marginTop: space(4), rowGap: space(3) },
-  tile: { width: '25%', alignItems: 'center', gap: space(2) },
-  tileIcon: {
-    width: 66, height: 66, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: colors.surfaceRaised, borderWidth: 1, borderColor: colors.line,
+  balance: {
+    flexDirection: 'row', alignItems: 'center', gap: space(3), alignSelf: 'center', marginTop: space(4),
+    paddingHorizontal: space(5), height: 50, borderRadius: radius.md, backgroundColor: colors.surfaceRaised,
+    borderWidth: 1, borderColor: colors.line,
   },
-  tilePhoto: { overflow: 'hidden', borderColor: colors.primaryBright, borderWidth: 1.5 },
-  statsRow: { flexDirection: 'row', gap: space(3), marginTop: space(5) },
-  stat: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space(2), paddingVertical: space(3) },
-  statIcon: { width: 40, height: 40 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', marginTop: space(4), marginHorizontal: -space(1) },
+  tileWrap: { width: '25%', padding: space(1) },
+  tile: { alignItems: 'center', gap: space(1), paddingVertical: space(3), paddingHorizontal: 2, borderRadius: radius.md },
+  tileIcon: { width: 44, height: 44 },
+  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.success },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  store: { flexDirection: 'row', alignItems: 'center', gap: space(3), paddingVertical: space(3) },
+  storeImage: { width: 52, height: 52 },
+  offer: { flexDirection: 'row', alignItems: 'center', gap: space(3), padding: space(3), overflow: 'hidden' },
+  offerImage: { width: 130, height: 80, borderRadius: radius.md },
+  offerPrice: {
+    flexDirection: 'row', alignItems: 'center', gap: space(2), alignSelf: 'flex-start', paddingHorizontal: space(3), paddingVertical: 6,
+    borderRadius: radius.sm, backgroundColor: colors.goldSoft, borderWidth: 1, borderColor: 'rgba(247,183,49,0.4)',
+  },
 });

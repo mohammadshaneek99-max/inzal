@@ -14,15 +14,15 @@ export default function TabsLayout() {
         headerShown: false,
         tabBarActiveTintColor: colors.primaryBright,
         tabBarInactiveTintColor: colors.muted,
-        tabBarStyle: { backgroundColor: '#130F27', borderTopColor: colors.line, height: 84, paddingTop: 8 },
+        tabBarStyle: { backgroundColor: '#100B24', borderTopColor: colors.line, height: 84, paddingTop: 8 },
         tabBarLabelStyle: { fontFamily: fonts.bold, fontSize: 12 },
         sceneStyle: { backgroundColor: colors.bg },
       }}>
       <Tabs.Screen name="index" options={{ title: ar.tabs.home, tabBarIcon: icon('home') }} />
-      <Tabs.Screen name="orders" options={{ title: ar.tabs.orders, tabBarIcon: icon('receipt') }} />
+      <Tabs.Screen name="orders" options={{ title: ar.tabs.orders, tabBarIcon: icon('bag-handle') }} />
       <Tabs.Screen name="chats" options={{ title: ar.tabs.chats, tabBarIcon: icon('chatbubbles') }} />
       <Tabs.Screen name="wallet" options={{ title: ar.tabs.wallet, tabBarIcon: icon('wallet') }} />
-      <Tabs.Screen name="more" options={{ title: ar.tabs.more, tabBarIcon: icon('grid') }} />
+      <Tabs.Screen name="more" options={{ title: ar.tabs.more, tabBarIcon: icon('ellipsis-horizontal') }} />
     </Tabs>
   );
 }

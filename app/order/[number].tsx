@@ -1,98 +1,114 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
+import { Image } from 'expo-image';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Card, GradientButton, Label, Num, Pill, ScreenHeader } from '../../src/components/ui';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Button, Card, Label, Num, Pill, Screen, ScreenHeader, money } from '../../src/components/ui';
 import { order } from '../../src/data/mock';
 import { ar } from '../../src/i18n/ar';
 import { colors, radius, space } from '../../src/theme';
 
-function useCountdown(seconds: number) {
-  const [left, setLeft] = useState(seconds);
+const clock = (s: number) =>
+  [Math.floor(s / 3600), Math.floor((s % 3600) / 60), s % 60].map((n) => String(n).padStart(2, '0')).join(':');
+
+function useCountdown(start: number) {
+  const [left, setLeft] = useState(start);
   useEffect(() => {
-    const t = setInterval(() => setLeft((s) => Math.max(0, s - 1)), 1000);
+    const t = setInterval(() => setLeft((v) => Math.max(0, v - 1)), 1000);
     return () => clearInterval(t);
   }, []);
-  return `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
+  return left;
 }
 
-export default function OrderDetails() {
+export default function OrderScreen() {
+  const { number } = useLocalSearchParams<{ number: string }>();
+  const orderNumber = number ?? order.number;
+  const left = useCountdown(order.autoConfirmSeconds);
   const [copied, setCopied] = useState(false);
-  const eta = useCountdown(order.etaSeconds);
-  const stepState = (i: number) => (i <= 1 ? 'done' : i === 2 ? 'current' : 'todo');
+
+  const copy = async () => {
+    await Clipboard.setStringAsync(orderNumber);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
+    <Screen>
       <ScreenHeader title={ar.order.title} />
-      <ScrollView contentContainerStyle={{ padding: space(4), paddingTop: 0, gap: space(4) }}>
-        <Card glow style={{ alignItems: 'center', gap: space(3), backgroundColor: colors.surfaceRaised }}>
+
+      <Card style={styles.numberCard}>
+        <View style={{ flex: 1 }}>
           <Label size={13} color={colors.muted}>{ar.order.number}</Label>
-          <Pressable accessibilityRole="button" accessibilityLabel={ar.order.copied} style={styles.numberRow}
-            onPress={async () => { await Clipboard.setStringAsync(order.number); setCopied(true); }}>
-            <Num size={30}>{order.number}</Num>
-            <Ionicons name={copied ? 'checkmark-done' : 'copy-outline'} size={22} color={copied ? colors.success : colors.textSoft} />
-          </Pressable>
-          <Pill tone="success">
-            <Ionicons name="time-outline" size={15} color={colors.success} />
-            <Label size={13} weight="bold" color={colors.success}>قيد التنفيذ</Label>
-          </Pill>
-        </Card>
-
-        <Card style={{ gap: space(1) }}>
-          {order.timeline.map((step, i) => {
-            const state = stepState(i);
-            return (
-              <View key={step.key} style={styles.step}>
-                <View style={styles.stepRail}>
-                  <View style={[styles.dot, state === 'done' && styles.dotDone, state === 'current' && styles.dotCurrent]}>
-                    {state === 'done' && <Ionicons name="checkmark" size={14} color="#fff" />}
-                  </View>
-                  {i < order.timeline.length - 1 && <View style={[styles.rail, state === 'done' && { backgroundColor: colors.success }]} />}
-                </View>
-                <View style={{ flex: 1, paddingBottom: space(3) }}>
-                  <Label weight="bold" color={state === 'todo' ? colors.muted : colors.text}>{ar.order.steps[step.key]}</Label>
-                  {step.at && <Num size={12} color={colors.muted} style={{ textAlign: 'right' }}>{step.at}</Num>}
-                </View>
-              </View>
-            );
-          })}
-        </Card>
-
-        <Card style={styles.eta}>
-          <View style={{ flex: 1 }}>
-            <Label size={14} color={colors.textSoft} weight="bold">{ar.order.eta}</Label>
-            <Num size={34} color={colors.gold} style={{ textAlign: 'right' }}>{eta}</Num>
-          </View>
-          <Ionicons name="stopwatch-outline" size={44} color={colors.gold} />
-        </Card>
-
-        <Card style={styles.keep}>
-          <Ionicons name="information-circle" size={20} color={colors.primaryBright} />
-          <Label size={13} color={colors.textSoft} style={{ flex: 1, lineHeight: 21 }}>{ar.order.keepNumber}</Label>
-        </Card>
-
-        <GradientButton label={ar.order.contact} icon="chatbubble-ellipses" />
-        <View style={{ flexDirection: 'row', gap: space(3) }}>
-          <GradientButton label={ar.order.confirm} variant="outline" style={{ flex: 1 }} />
-          <GradientButton label={ar.order.dispute} variant="outline" style={{ flex: 1 }} />
+          <Num size={26}>{orderNumber}</Num>
         </View>
-      </ScrollView>
-    </SafeAreaView>
+        <Pressable accessibilityRole="button" accessibilityLabel={ar.order.copy} onPress={copy} style={styles.copyBtn}>
+          <Ionicons name={copied ? 'checkmark' : 'copy-outline'} size={20} color="#C4B5FD" />
+        </Pressable>
+      </Card>
+
+      <View style={{ alignItems: 'center', marginVertical: space(4) }}>
+        <Pill tone="success" icon="checkmark" center>{ar.order.statusDelivered}</Pill>
+      </View>
+
+      <View style={styles.timeline}>
+        {order.timeline.map((step, i) => {
+          const last = i === order.timeline.length - 1;
+          return (
+            <View key={step.key} style={styles.step}>
+              <View style={styles.rail}>
+                <View style={[styles.node, step.done ? styles.nodeDone : styles.nodeTodo]}>
+                  {step.done && <Ionicons name="checkmark" size={15} color={colors.text} />}
+                </View>
+                {!last && <View style={[styles.line, order.timeline[i + 1].done ? styles.lineDone : null]} />}
+              </View>
+              <View style={{ flex: 1, paddingBottom: last ? 0 : space(4) }}>
+                <Label size={16} weight="heavy" color={step.done ? colors.text : colors.muted}>{ar.order.steps[step.key]}</Label>
+                {step.at && <Label size={12} color={colors.muted}>{step.at}</Label>}
+              </View>
+            </View>
+          );
+        })}
+      </View>
+
+      <Card style={styles.timer}>
+        <View style={styles.timerLabel}>
+          <Ionicons name="time-outline" size={15} color={colors.muted} />
+          <Label size={13} color={colors.muted}>{ar.order.autoConfirm}</Label>
+        </View>
+        <Num size={26} style={{ fontVariant: ['tabular-nums'] }}>{clock(left)}</Num>
+      </Card>
+
+      <Card style={styles.item}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Label size={16} weight="heavy">{order.title}</Label>
+          <Label size={13} color={colors.muted}>{order.subtitle}</Label>
+          <Num size={20} color={colors.gold} style={{ marginTop: space(2) }}>{money(order.total)}</Num>
+        </View>
+        <Image source={require('../../assets/x/chest-sm.png')} style={styles.itemImage} contentFit="cover" />
+      </Card>
+
+      <View style={{ gap: space(3), marginTop: space(4) }}>
+        <Button label={ar.order.contact} icon="chatbubble-ellipses" variant="outline" />
+        <Button label={ar.order.confirm} icon="checkmark" />
+      </View>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  numberRow: { flexDirection: 'row', alignItems: 'center', gap: space(2) },
+  numberCard: { flexDirection: 'row', alignItems: 'center', gap: space(3) },
+  copyBtn: { width: 44, height: 44, borderRadius: radius.md, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
+  timeline: { paddingHorizontal: space(2) },
   step: { flexDirection: 'row', gap: space(3) },
-  stepRail: { alignItems: 'center', width: 26 },
-  dot: {
-    width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: colors.muted,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  dotDone: { backgroundColor: colors.success, borderColor: colors.success },
-  dotCurrent: { borderColor: colors.primaryBright, backgroundColor: colors.primarySoft },
-  rail: { flex: 1, width: 2, backgroundColor: colors.line, marginVertical: 2 },
-  eta: { flexDirection: 'row', alignItems: 'center', borderColor: 'rgba(245,184,46,0.35)', backgroundColor: colors.goldSoft },
-  keep: { flexDirection: 'row', gap: space(2), alignItems: 'flex-start', borderRadius: radius.md },
+  rail: { alignItems: 'center', width: 26 },
+  node: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  nodeDone: { backgroundColor: colors.success },
+  nodeTodo: { borderWidth: 2, borderColor: colors.lineStrong, backgroundColor: colors.bg },
+  line: { width: 2, flex: 1, backgroundColor: colors.lineStrong, marginVertical: 2 },
+  lineDone: { backgroundColor: colors.success },
+  timer: { alignItems: 'center', gap: space(1), marginTop: space(5) },
+  timerLabel: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  item: { flexDirection: 'row', alignItems: 'center', gap: space(3), marginTop: space(3) },
+  itemImage: { width: 84, height: 84, borderRadius: radius.md },
 });

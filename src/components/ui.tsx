@@ -2,18 +2,19 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import type { ComponentProps, ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, fonts, gradients, radius, shadow, space } from '../theme';
 
-type IconName = ComponentProps<typeof Ionicons>['name'];
+export type IconName = ComponentProps<typeof Ionicons>['name'];
 
-export function Label({ children, style, size = 15, weight = 'regular', color = colors.text, numberOfLines }: {
+export function Label({ children, style, size = 15, weight = 'regular', color = colors.text, numberOfLines, align = 'right' }: {
   children: ReactNode; style?: StyleProp<TextStyle>; size?: number; weight?: 'regular' | 'bold' | 'heavy';
-  color?: string; numberOfLines?: number;
+  color?: string; numberOfLines?: number; align?: 'right' | 'center' | 'left';
 }) {
   return (
     <Text numberOfLines={numberOfLines}
-      style={[{ fontFamily: fonts[weight], fontSize: size, color, textAlign: 'right', writingDirection: 'rtl' }, style]}>
+      style={[{ fontFamily: fonts[weight], fontSize: size, lineHeight: Math.round(size * 1.45), color, textAlign: align, writingDirection: 'rtl' }, style]}>
       {children}
     </Text>
   );
@@ -26,31 +27,59 @@ export function Num({ children, size = 16, color = colors.text, style }: {
   return <Text style={[{ fontFamily: fonts.number, fontSize: size, color, writingDirection: 'ltr' }, style]}>{children}</Text>;
 }
 
+export const money = (v: number, signed = false) =>
+  `${signed ? (v >= 0 ? '+ ' : '- ') : ''}$${Math.abs(v).toFixed(2)}`;
+
 export function Price({ value, size = 18, color = colors.gold }: { value: number; size?: number; color?: string }) {
-  return <Num size={size} color={color}>{`$ ${value.toFixed(2)}`}</Num>;
+  return <Num size={size} color={color}>{money(value)}</Num>;
 }
 
-export function Card({ children, style, glow }: { children: ReactNode; style?: StyleProp<ViewStyle>; glow?: boolean }) {
-  return <View style={[styles.card, glow && styles.cardGlow, style]}>{children}</View>;
+/** Full-screen background with the soft purple glow at the top. */
+export function Screen({ children, scroll = true, footer }: { children: ReactNode; scroll?: boolean; footer?: ReactNode }) {
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <LinearGradient colors={gradients.screen} style={StyleSheet.absoluteFill} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 0.45 }} />
+      <SafeAreaView style={{ flex: 1 }} edges={['top']}>
+        {scroll ? (
+          <ScrollView contentContainerStyle={{ paddingHorizontal: space(4), paddingBottom: space(8) }} showsVerticalScrollIndicator={false}>
+            {children}
+          </ScrollView>
+        ) : children}
+        {footer}
+      </SafeAreaView>
+    </View>
+  );
 }
 
-export function GradientButton({ label, icon, onPress, style, variant = 'primary' }: {
+export function Card({ children, style, glow, active }: {
+  children: ReactNode; style?: StyleProp<ViewStyle>; glow?: boolean; active?: boolean;
+}) {
+  return (
+    <LinearGradient colors={gradients.card} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}
+      style={[styles.card, glow && shadow.glow, active && styles.cardActive, style]}>
+      {children}
+    </LinearGradient>
+  );
+}
+
+export function Button({ label, icon, onPress, style, variant = 'primary' }: {
   label: string; icon?: IconName; onPress?: () => void; style?: StyleProp<ViewStyle>; variant?: 'primary' | 'outline' | 'gold';
 }) {
+  const fg = variant === 'gold' ? '#1E1400' : variant === 'outline' ? '#C4B5FD' : colors.text;
   const content = (
     <View style={styles.btnRow}>
-      <Label weight="bold" size={16} color={variant === 'gold' ? '#2B1D00' : colors.text}>{label}</Label>
-      {icon && <Ionicons name={icon} size={20} color={variant === 'gold' ? '#2B1D00' : colors.text} />}
+      {icon && <Ionicons name={icon} size={20} color={fg} />}
+      <Label weight="heavy" size={17} color={fg}>{label}</Label>
     </View>
   );
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
-      style={({ pressed }) => [{ opacity: pressed ? 0.85 : 1 }, style]}>
+      style={({ pressed }) => [{ opacity: pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.985 : 1 }] }, style]}>
       {variant === 'outline' ? (
         <View style={[styles.btn, styles.btnOutline]}>{content}</View>
       ) : (
         <LinearGradient colors={variant === 'gold' ? gradients.gold : gradients.primary} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-          style={[styles.btn, variant === 'primary' && shadow.glow]}>
+          style={[styles.btn, variant === 'gold' ? shadow.gold : shadow.glow]}>
           {content}
         </LinearGradient>
       )}
@@ -58,49 +87,80 @@ export function GradientButton({ label, icon, onPress, style, variant = 'primary
   );
 }
 
-export function IconButton({ icon, onPress, label }: { icon: IconName; onPress?: () => void; label: string }) {
+export function IconButton({ icon, onPress, label, size = 24 }: { icon: IconName; onPress?: () => void; label: string; size?: number }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={8} style={styles.iconBtn}>
-      <Ionicons name={icon} size={22} color={colors.text} />
+      <Ionicons name={icon} size={size} color={colors.text} />
     </Pressable>
   );
 }
 
-export function ScreenHeader({ title, back = true, right }: { title: string; back?: boolean; right?: ReactNode }) {
+/** Title sits on the right next to the back arrow, as in the approved design. */
+export function ScreenHeader({ title, back = true }: { title: string; back?: boolean }) {
   return (
     <View style={styles.header}>
-      <View style={styles.headerSide}>{back ? <IconButton icon="chevron-forward" label="رجوع" onPress={() => router.back()} /> : null}</View>
-      <Label size={19} weight="heavy" style={{ textAlign: 'center' }}>{title}</Label>
-      <View style={[styles.headerSide, { alignItems: 'flex-end' }]}>{right}</View>
+      {back && <IconButton icon="arrow-forward" label="رجوع" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />}
+      <Label size={20} weight="heavy">{title}</Label>
     </View>
   );
 }
 
-export function Pill({ children, tone = 'primary' }: { children: ReactNode; tone?: 'primary' | 'success' | 'gold' }) {
+export function SectionTitle({ title, leading, action, onAction }: {
+  title: string; leading?: ReactNode; action?: string; onAction?: () => void;
+}) {
+  return (
+    <View style={styles.section}>
+      <View style={styles.sectionTitle}>
+        <Label size={17} weight="heavy">{title}</Label>
+        {leading}
+      </View>
+      {action && (
+        <Pressable onPress={onAction} hitSlop={8} accessibilityRole="button">
+          <Label size={13} weight="bold" color={colors.primaryBright}>{action}</Label>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+export function Pill({ children, tone = 'primary', icon, center }: {
+  children: string; tone?: 'primary' | 'success' | 'gold'; icon?: IconName; center?: boolean;
+}) {
   const bg = tone === 'success' ? colors.successSoft : tone === 'gold' ? colors.goldSoft : colors.primarySoft;
   const fg = tone === 'success' ? colors.success : tone === 'gold' ? colors.gold : '#C4B5FD';
-  const border = tone === 'success' ? 'rgba(34,197,94,0.45)' : tone === 'gold' ? 'rgba(245,184,46,0.45)' : colors.lineStrong;
+  const border = tone === 'success' ? 'rgba(34,197,94,0.5)' : tone === 'gold' ? 'rgba(247,183,49,0.5)' : colors.lineStrong;
   return (
-    <View style={[styles.pill, { backgroundColor: bg, borderColor: border }]}>
-      {typeof children === 'string' ? <Label size={13} weight="bold" color={fg}>{children}</Label> : children}
+    <View style={[styles.pill, { backgroundColor: bg, borderColor: border }, center && { alignSelf: 'center' }]}>
+      <Label size={13} weight="bold" color={fg}>{children}</Label>
+      {icon && <Ionicons name={icon} size={14} color={fg} />}
+    </View>
+  );
+}
+
+export function VerifiedBadge({ size = 16 }: { size?: number }) {
+  return <Ionicons name="checkmark-circle" size={size} color="#3B82F6" accessibilityLabel="متجر موثّق" />;
+}
+
+export function Rating({ value, count }: { value: number; count: string }) {
+  return (
+    <View style={styles.rating}>
+      <Num size={13} color={colors.textSoft}>{value.toFixed(1)}</Num>
+      <Ionicons name="star" size={13} color={colors.gold} />
+      <Num size={12} color={colors.muted}>{`(${count})`}</Num>
     </View>
   );
 }
 
 export const styles = StyleSheet.create({
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.line,
-    padding: space(4),
-  },
-  cardGlow: { borderColor: colors.lineStrong, ...shadow.glow },
-  btn: { minHeight: 52, borderRadius: radius.md, paddingHorizontal: space(5), alignItems: 'center', justifyContent: 'center' },
-  btnOutline: { borderWidth: 1.5, borderColor: colors.primaryBright, backgroundColor: 'transparent' },
+  card: { borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line, padding: space(4) },
+  cardActive: { borderColor: colors.primaryBright, borderWidth: 1.5 },
+  btn: { minHeight: 54, borderRadius: radius.md, paddingHorizontal: space(5), alignItems: 'center', justifyContent: 'center' },
+  btnOutline: { borderWidth: 1.5, borderColor: colors.primaryBright, backgroundColor: 'rgba(124,58,237,0.08)' },
   btnRow: { flexDirection: 'row', alignItems: 'center', gap: space(2) },
   iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space(2), height: 56 },
-  headerSide: { width: 56 },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 5, alignSelf: 'flex-start' },
+  header: { flexDirection: 'row', alignItems: 'center', gap: space(1), height: 56, marginHorizontal: -space(2) },
+  section: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space(6), marginBottom: space(3) },
+  sectionTitle: { flexDirection: 'row', alignItems: 'center', gap: space(2) },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 4, alignSelf: 'flex-start' },
+  rating: { flexDirection: 'row', alignItems: 'center', gap: 4 },
 });

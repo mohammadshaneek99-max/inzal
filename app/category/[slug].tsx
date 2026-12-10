@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Card, GradientButton, Label, Num, Price, ScreenHeader } from '../../src/components/ui';
+import { Card, Button, Label, Num, Price, ScreenHeader } from '../../src/components/ui';
 import { popularityPacks } from '../../src/data/mock';
 import { ar } from '../../src/i18n/ar';
 import { colors, radius, space } from '../../src/theme';
@@ -34,14 +34,14 @@ export default function CategoryScreen() {
             </View>
           </Card>
         ))}
-        <GradientButton label={ar.popularity.lastMinute} icon="flash" variant="gold" />
+        <Button label={ar.popularity.lastMinute} icon="flash" variant="gold" />
       </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  battle: { flexDirection: 'row', alignItems: 'center', borderColor: 'rgba(245,184,46,0.35)', backgroundColor: colors.goldSoft },
+  battle: { flexDirection: 'row', alignItems: 'center', borderColor: 'rgba(245,184,46,0.35)', backgroundColor: undefined },
   pack: { padding: 0, overflow: 'hidden' },
   packImage: { width: '100%', height: 150 },
   packFooter: { flexDirection: 'row', alignItems: 'center', padding: space(3), gap: space(3) },

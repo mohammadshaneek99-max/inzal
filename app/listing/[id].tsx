@@ -1,0 +1,81 @@
+import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
+import { router } from 'expo-router';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Button, Card, Label, Num, Rating, Screen, ScreenHeader, VerifiedBadge, money, type IconName } from '../../src/components/ui';
+import { listing, order } from '../../src/data/mock';
+import { ar } from '../../src/i18n/ar';
+import { colors, radius, space } from '../../src/theme';
+
+function Spec({ icon, label, value }: { icon: IconName; label: string; value: string }) {
+  return (
+    <Card style={styles.spec}>
+      <View style={styles.specTop}>
+        <Label size={12} color={colors.textSoft} numberOfLines={1} style={{ flex: 1 }}>{label}</Label>
+        <Ionicons name={icon} size={20} color="#A78BFA" />
+      </View>
+      <Label size={20} weight="heavy">{value}</Label>
+    </Card>
+  );
+}
+
+export default function ListingScreen() {
+  const store = listing.store;
+  return (
+    <Screen
+      footer={
+        <View style={styles.footer}>
+          <Button label={ar.listing.buy} icon="shield-checkmark" variant="gold" onPress={() => router.push(`/order/${order.number}`)} />
+          <View style={styles.safe}>
+            <Ionicons name="shield-checkmark" size={14} color={colors.gold} />
+            <Label size={13} color={colors.textSoft}>{ar.listing.safeNote}</Label>
+          </View>
+        </View>
+      }>
+      <ScreenHeader title={listing.title} />
+
+      <View style={styles.hero}>
+        <Image source={require('../../assets/x/chest-hero.png')} style={StyleSheet.absoluteFill} contentFit="cover" />
+        <LinearGradient colors={['transparent', 'rgba(13,9,32,0.9)']} style={styles.heroShade} />
+        <Num size={30} color={colors.gold} style={styles.heroPrice}>{money(listing.price)}</Num>
+      </View>
+
+      <View style={styles.specs}>
+        <Spec icon="bar-chart" label={ar.listing.level} value={String(listing.level)} />
+        <Spec icon="shirt" label={ar.listing.outfits} value={String(listing.outfits)} />
+        <Spec icon="link" label={ar.listing.binding} value={listing.binding} />
+        <Spec icon="flash" label={ar.listing.upgradedGuns} value={String(listing.upgradedGuns)} />
+      </View>
+
+      <Pressable accessibilityRole="button" accessibilityLabel={store.name}>
+        <Card style={styles.store}>
+          <Image source={store.image} style={{ width: 50, height: 50 }} contentFit="contain" />
+          <View style={{ flex: 1, gap: 4 }}>
+            <View style={styles.row}>
+              <Label size={16} weight="heavy">{store.name}</Label>
+              <VerifiedBadge />
+            </View>
+            <Rating value={store.rating} count={store.reviews} />
+          </View>
+          <Ionicons name="chevron-back" size={20} color={colors.muted} />
+        </Card>
+      </Pressable>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  hero: {
+    height: 230, borderRadius: radius.xl, overflow: 'hidden', borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface,
+  },
+  heroShade: { position: 'absolute', start: 0, end: 0, bottom: 0, height: 90 },
+  heroPrice: { position: 'absolute', bottom: space(3), end: space(4) },
+  specs: { flexDirection: 'row', flexWrap: 'wrap', gap: space(2), marginTop: space(3) },
+  spec: { width: '48.5%', gap: space(1), paddingVertical: space(3) },
+  specTop: { flexDirection: 'row', alignItems: 'center', gap: space(2) },
+  store: { flexDirection: 'row', alignItems: 'center', gap: space(3), marginTop: space(3), paddingVertical: space(3) },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  footer: { paddingHorizontal: space(4), paddingTop: space(3), paddingBottom: space(4), gap: space(2), backgroundColor: colors.bg },
+  safe: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+});

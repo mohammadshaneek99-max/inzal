@@ -1,83 +1,70 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Card, GradientButton, Label, Num, ScreenHeader } from '../../src/components/ui';
+import { StyleSheet, View } from 'react-native';
+import { Button, Card, Label, Num, Screen, ScreenHeader, SectionTitle, money } from '../../src/components/ui';
 import { wallet, type LedgerItem } from '../../src/data/mock';
 import { ar } from '../../src/i18n/ar';
 import { colors, radius, space } from '../../src/theme';
 
-const ledgerIcon: Record<LedgerItem['icon'], keyof typeof Ionicons.glyphMap> = {
-  uc: 'logo-usd', sale: 'trending-up', skin: 'shirt', topup: 'arrow-down',
-};
-
-function Row({ item }: { item: LedgerItem }) {
-  const positive = item.amount > 0;
+function LedgerRow({ item }: { item: LedgerItem }) {
+  const income = item.amount > 0;
+  const tone = income ? colors.success : colors.danger;
   return (
-    <View style={styles.row}>
-      <View style={styles.rowIcon}><Ionicons name={ledgerIcon[item.icon]} size={20} color={positive ? colors.success : colors.gold} /></View>
-      <View style={{ flex: 1 }}>
-        <Label weight="bold">{item.title}</Label>
-        <Num size={12} color={colors.muted} style={{ textAlign: 'right' }}>{item.when}</Num>
+    <Card style={styles.row}>
+      <View style={[styles.rowIcon, { backgroundColor: income ? colors.successSoft : colors.dangerSoft }]}>
+        <Ionicons name={income ? 'arrow-up' : 'cart'} size={18} color={tone} />
       </View>
-      <Num size={16} color={positive ? colors.success : colors.danger}>
-        {`${positive ? '+' : '-'} $${Math.abs(item.amount).toFixed(2)}`}
-      </Num>
-    </View>
+      <View style={{ flex: 1 }}>
+        <Label size={15} weight="bold">{item.title}</Label>
+        <Label size={12} color={colors.muted}>{item.when}</Label>
+      </View>
+      <Num size={15} color={tone}>{money(item.amount, true)}</Num>
+    </Card>
   );
 }
 
-export default function Wallet() {
+export default function WalletScreen() {
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
+    <Screen>
       <ScreenHeader title={ar.wallet.title} back={false} />
-      <ScrollView contentContainerStyle={{ padding: space(4), paddingTop: 0, gap: space(4) }}>
-        <Card glow style={styles.balanceCard}>
-          <View style={{ flex: 1 }}>
-            <Label size={14} color={colors.textSoft} weight="bold">{ar.wallet.balance}</Label>
-            <Num size={36} color={colors.gold} style={{ textAlign: 'right' }}>{`$ ${wallet.available.toFixed(2)}`}</Num>
-            <View style={styles.subBalances}>
-              <Label size={12} color={colors.muted}>{`${ar.wallet.escrow}: $${wallet.escrow.toFixed(2)}`}</Label>
-            </View>
-          </View>
-          <Image source={require('../../assets/ic/money.webp')} style={{ width: 72, height: 72 }} contentFit="contain" />
-        </Card>
-
-        <View style={styles.actions}>
-          <GradientButton label={ar.wallet.topup} icon="add-circle" style={{ flex: 1 }} onPress={() => router.push('/topup')} />
-          <GradientButton label={ar.wallet.withdraw} icon="arrow-up-circle-outline" variant="outline" style={{ flex: 1 }} />
+      <Card glow style={styles.balance}>
+        <Image source={require('../../assets/x/wallet.png')} style={styles.walletIcon} contentFit="contain" />
+        <Num size={38} color={colors.gold}>{money(wallet.available)}</Num>
+        <View style={styles.escrow} accessibilityLabel={`${ar.wallet.escrow} ${money(wallet.escrow)}. ${ar.wallet.escrowHint}`}>
+          <Ionicons name="information-circle-outline" size={15} color={colors.muted} />
+          <Label size={13} color={colors.textSoft}>{`${ar.wallet.escrow}:`}</Label>
+          <Num size={13} color={colors.textSoft}>{money(wallet.escrow)}</Num>
         </View>
+      </Card>
 
-        <View style={styles.sectionHead}>
-          <Label size={17} weight="heavy">{ar.wallet.recent}</Label>
-          <Label size={13} weight="bold" color={colors.primaryBright}>{ar.wallet.seeAll}</Label>
+      <View style={styles.actions}>
+        <Button label={ar.wallet.topup} icon="add" style={{ flex: 1 }} onPress={() => router.push('/topup')} />
+        <Button label={ar.wallet.withdraw} icon="arrow-up-circle-outline" variant="outline" style={{ flex: 1 }} />
+      </View>
+
+      <SectionTitle title={ar.wallet.recent} action={ar.wallet.seeAll} />
+      <View style={{ gap: space(2) }}>
+        {wallet.ledger.map((item) => <LedgerRow key={item.id} item={item} />)}
+      </View>
+
+      <Card style={styles.secure}>
+        <Ionicons name="shield-checkmark" size={30} color={colors.success} />
+        <View style={{ flex: 1 }}>
+          <Label size={14} weight="bold">{ar.wallet.secure}</Label>
+          <Label size={12} color={colors.muted}>{ar.wallet.secureSub}</Label>
         </View>
-        <Card style={{ paddingVertical: space(1) }}>
-          {wallet.ledger.map((item, i) => (
-            <View key={item.id} style={i > 0 && styles.divider}><Row item={item} /></View>
-          ))}
-        </Card>
-
-        <Card style={styles.secure}>
-          <Label size={15} weight="bold" style={{ flex: 1, lineHeight: 24 }}>{ar.wallet.secure}</Label>
-          <Image source={require('../../assets/ic/shield.webp')} style={{ width: 44, height: 44 }} contentFit="contain" />
-        </Card>
-      </ScrollView>
-    </SafeAreaView>
+      </Card>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  balanceCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surfaceRaised, padding: space(5) },
-  subBalances: { marginTop: space(1) },
-  actions: { flexDirection: 'row', gap: space(3) },
-  sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  balance: { alignItems: 'center', gap: space(2), paddingVertical: space(6), borderColor: colors.lineStrong },
+  walletIcon: { width: 76, height: 66 },
+  escrow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  actions: { flexDirection: 'row', gap: space(3), marginTop: space(4) },
   row: { flexDirection: 'row', alignItems: 'center', gap: space(3), paddingVertical: space(3) },
-  rowIcon: {
-    width: 42, height: 42, borderRadius: radius.md, backgroundColor: colors.surfaceHigh,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  divider: { borderTopWidth: 1, borderTopColor: colors.line },
-  secure: { flexDirection: 'row', alignItems: 'center', gap: space(3), borderColor: 'rgba(34,197,94,0.35)', backgroundColor: colors.successSoft },
+  rowIcon: { width: 38, height: 38, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  secure: { flexDirection: 'row', alignItems: 'center', gap: space(3), marginTop: space(4) },
 });

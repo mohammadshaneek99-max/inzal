@@ -1,106 +1,115 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
+import { Image } from 'expo-image';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Card, GradientButton, Label, Num, Pill, ScreenHeader } from '../src/components/ui';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Card, Label, Num, Screen, ScreenHeader } from '../src/components/ui';
 import { agents, usdtAddress } from '../src/data/mock';
 import { ar } from '../src/i18n/ar';
 import { colors, radius, space } from '../src/theme';
 
-type Method = 'usdt' | 'agent';
+type Method = 'usdt' | 'agents';
 
-function MethodCard({ selected, onPress, title, subtitle, badge }: {
-  selected: boolean; onPress: () => void; title: string; subtitle: string; badge: { text: string; bg: string; fg: string };
+function MethodCard({ active, onPress, title, sub, icon }: {
+  active: boolean; onPress: () => void; title: string; sub: string; icon: React.ReactNode;
 }) {
   return (
-    <Pressable accessibilityRole="radio" accessibilityState={{ selected }} accessibilityLabel={title} onPress={onPress}
-      style={[styles.method, selected && styles.methodOn]}>
-      <View style={[styles.badge, { backgroundColor: badge.bg }]}><Label size={15} weight="heavy" color={badge.fg}>{badge.text}</Label></View>
-      <View style={{ flex: 1 }}>
-        <Label size={16} weight="bold">{title}</Label>
-        <Label size={12} color={colors.muted}>{subtitle}</Label>
-      </View>
-      <Ionicons name={selected ? 'checkmark-circle' : 'ellipse-outline'} size={24} color={selected ? colors.success : colors.muted} />
+    <Pressable accessibilityRole="radio" accessibilityState={{ selected: active }} accessibilityLabel={title}
+      onPress={onPress} style={{ flex: 1 }}>
+      <Card active={active} glow={active} style={styles.method}>
+        {active && (
+          <View style={styles.check}><Ionicons name="checkmark" size={14} color={colors.text} /></View>
+        )}
+        {icon}
+        <Label size={15} weight="heavy" align="center">{title}</Label>
+        <Label size={13} color={colors.textSoft} align="center">{sub}</Label>
+      </Card>
     </Pressable>
   );
 }
 
+const short = (a: string) => `${a.slice(0, 12)}...`;
+
 export default function Topup() {
   const [method, setMethod] = useState<Method>('usdt');
   const [copied, setCopied] = useState(false);
-  const short = `${usdtAddress.slice(0, 8)}...${usdtAddress.slice(-6)}`;
+
+  const copy = async () => {
+    await Clipboard.setStringAsync(usdtAddress);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
+    <Screen>
       <ScreenHeader title={ar.topup.title} />
-      <ScrollView contentContainerStyle={{ padding: space(4), paddingTop: 0, gap: space(3) }}>
-        <Label size={15} weight="bold" color={colors.textSoft}>{ar.topup.choose}</Label>
-        <MethodCard selected={method === 'usdt'} onPress={() => setMethod('usdt')} title="USDT (TRC20)"
-          subtitle="تلقائي خلال دقائق" badge={{ text: '₮', bg: '#26A17B', fg: '#fff' }} />
-        <MethodCard selected={method === 'agent'} onPress={() => setMethod('agent')} title={ar.topup.agentTitle}
-          subtitle="كليك • زين كاش • فودافون كاش • STC Pay" badge={{ text: 'P2P', bg: colors.primary, fg: '#fff' }} />
+      <View style={styles.methods}>
+        <MethodCard active={method === 'usdt'} onPress={() => setMethod('usdt')} title={ar.topup.usdt} sub={ar.topup.usdtSub}
+          icon={<View style={styles.tether}><Label size={22} weight="heavy" color={colors.text} align="center">₮</Label></View>} />
+        <MethodCard active={method === 'agents'} onPress={() => setMethod('agents')} title={ar.topup.agents} sub={ar.topup.agentsSub}
+          icon={<Ionicons name="people" size={38} color="#A78BFA" />} />
+      </View>
 
-        {method === 'usdt' ? (
-          <Card style={{ gap: space(3) }}>
-            <Label size={14} weight="bold" color={colors.textSoft}>{ar.topup.usdtAddress}</Label>
+      {method === 'usdt' ? (
+        <>
+          <Card style={styles.addressCard}>
+            <Label size={15} weight="heavy">{ar.topup.address}</Label>
             <View style={styles.addressRow}>
-              <Num size={15} style={{ flex: 1, textAlign: 'left' }}>{short}</Num>
-              <Pressable accessibilityRole="button" accessibilityLabel={ar.topup.copy}
-                onPress={async () => { await Clipboard.setStringAsync(usdtAddress); setCopied(true); }}
-                style={styles.copyBtn}>
-                <Label size={14} weight="bold">{copied ? '✓' : ar.topup.copy}</Label>
+              <Num size={15} color={colors.textSoft} style={{ flex: 1, textAlign: 'left' }}>{short(usdtAddress)}</Num>
+              <Pressable accessibilityRole="button" accessibilityLabel={ar.topup.copy} onPress={copy} style={styles.copyBtn}>
+                <Ionicons name={copied ? 'checkmark' : 'copy-outline'} size={20} color={colors.text} />
               </Pressable>
             </View>
-            <View style={styles.qr} accessibilityLabel="رمز QR لعنوان المحفظة">
-              <Ionicons name="qr-code" size={150} color="#111" />
-            </View>
-            <View style={styles.note}>
-              <Ionicons name="shield-checkmark" size={20} color={colors.success} />
-              <Label size={13} color={colors.textSoft} style={{ flex: 1, lineHeight: 21 }}>{ar.topup.usdtNote}</Label>
+            <View style={styles.qr}>
+              <Image source={require('../assets/x/qr-demo.png')} style={{ width: 150, height: 150 }} contentFit="contain"
+                accessibilityLabel="رمز QR لعنوان المحفظة" />
             </View>
           </Card>
-        ) : (
-          <View style={{ gap: space(3) }}>
-            <Label size={13} color={colors.muted} style={{ lineHeight: 21 }}>{ar.topup.agentNote}</Label>
-            {agents.map((a) => (
-              <Card key={a.id} style={styles.agent}>
-                <View style={{ flex: 1, gap: 4 }}>
-                  <Label size={16} weight="bold">{`${a.name} • ${a.country}`}</Label>
-                  <Label size={13} color={colors.muted}>{a.methods.join(' • ')}</Label>
-                </View>
-                <View style={{ alignItems: 'flex-end', gap: 6 }}>
-                  <Pill tone={a.online ? 'success' : 'primary'}>{a.online ? ar.onlineNow : 'غير متصل'}</Pill>
-                  <Num size={12} color={colors.muted}>{`fee ${a.fee}%`}</Num>
-                </View>
-              </Card>
-            ))}
+          <View style={styles.warning}>
+            <Ionicons name="alert-circle-outline" size={24} color={colors.warn} />
+            <Label size={13} color={colors.textSoft} style={{ flex: 1 }}>{ar.topup.warning}</Label>
           </View>
-        )}
-
-        <GradientButton label={method === 'usdt' ? ar.topup.copied : ar.topup.send} icon="paper-plane" style={{ marginTop: space(2) }}
-          onPress={async () => { if (method === 'usdt') { await Clipboard.setStringAsync(usdtAddress); setCopied(true); } }} />
-      </ScrollView>
-    </SafeAreaView>
+        </>
+      ) : (
+        <View style={{ gap: space(2), marginTop: space(4) }}>
+          <Label size={13} color={colors.muted}>{ar.topup.agentNote}</Label>
+          {agents.map((a) => (
+            <Card key={a.id} style={styles.agent}>
+              <View style={[styles.dot, { backgroundColor: a.online ? colors.success : colors.muted }]} />
+              <View style={{ flex: 1 }}>
+                <Label size={15} weight="bold">{a.name}</Label>
+                <Label size={12} color={colors.muted}>{`${a.country} • ${a.methods.join('، ')}`}</Label>
+              </View>
+              <Label size={12} weight="bold" color={a.online ? colors.success : colors.muted}>
+                {a.online ? ar.topup.agentOnline : ar.topup.agentOffline}
+              </Label>
+            </Card>
+          ))}
+        </View>
+      )}
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  method: {
-    flexDirection: 'row', alignItems: 'center', gap: space(3), padding: space(4), borderRadius: radius.lg,
-    backgroundColor: colors.surface, borderWidth: 1.5, borderColor: colors.line,
+  methods: { flexDirection: 'row', gap: space(3) },
+  method: { alignItems: 'center', gap: space(1), paddingVertical: space(5), minHeight: 140, justifyContent: 'center' },
+  check: {
+    position: 'absolute', top: -1, start: -1, width: 26, height: 26, borderTopStartRadius: radius.lg, borderBottomEndRadius: radius.sm,
+    backgroundColor: colors.success, alignItems: 'center', justifyContent: 'center',
   },
-  methodOn: { borderColor: colors.success, backgroundColor: 'rgba(34,197,94,0.06)' },
-  badge: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
+  tether: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#26A17B', alignItems: 'center', justifyContent: 'center' },
+  addressCard: { marginTop: space(4), gap: space(3) },
   addressRow: {
-    flexDirection: 'row', alignItems: 'center', gap: space(2), backgroundColor: colors.surfaceRaised,
-    borderRadius: radius.md, padding: space(2), paddingStart: space(4),
+    flexDirection: 'row', alignItems: 'center', gap: space(2), paddingStart: space(3), paddingEnd: space(1), height: 50,
+    borderRadius: radius.md, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line,
   },
-  copyBtn: { backgroundColor: colors.primary, borderRadius: radius.sm, paddingHorizontal: space(4), paddingVertical: space(2) },
-  qr: { alignSelf: 'center', backgroundColor: '#fff', borderRadius: radius.md, padding: space(3) },
-  note: {
-    flexDirection: 'row', gap: space(2), alignItems: 'flex-start', padding: space(3), borderRadius: radius.md,
-    backgroundColor: colors.successSoft, borderWidth: 1, borderColor: 'rgba(34,197,94,0.3)',
+  copyBtn: { width: 40, height: 40, borderRadius: radius.sm, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  qr: { alignSelf: 'center', padding: space(2), backgroundColor: '#fff', borderRadius: radius.md },
+  warning: {
+    flexDirection: 'row', alignItems: 'center', gap: space(3), marginTop: space(4), padding: space(4), borderRadius: radius.lg,
+    backgroundColor: colors.warnSoft, borderWidth: 1, borderColor: 'rgba(245,165,36,0.35)',
   },
-  agent: { flexDirection: 'row', alignItems: 'center', gap: space(3) },
+  agent: { flexDirection: 'row', alignItems: 'center', gap: space(3), paddingVertical: space(3) },
+  dot: { width: 10, height: 10, borderRadius: 5 },
 });
