@@ -8,6 +8,7 @@ import { Button, Card, Label, Num, Screen, ScreenHeader, usd } from '../../src/c
 import { fetchDisputeDetail, resolveDispute, type DisputeDetail } from '../../src/data/api';
 import { useAuth } from '../../src/lib/auth';
 import { errorText } from '../../src/lib/errors';
+import { AdminMfaGate } from '../../src/components/AdminMfaGate';
 import { signedUrls } from '../../src/lib/upload';
 import { useQuery } from '../../src/lib/useQuery';
 import { colors, radius, space } from '../../src/theme';
@@ -95,4 +96,11 @@ const styles = StyleSheet.create({
   img: { width: 96, height: 96, borderRadius: radius.md },
 });
 
-export default requireAuth(AdminDisputeScreen, 'ملف النزاع');
+// Admin actions need a session confirmed with two-step verification (the server enforces it too).
+function GatedAdminDisputeScreen() {
+  const { profile } = useAuth();
+  if (profile?.role !== 'admin') return <AdminDisputeScreen />;
+  return <AdminMfaGate title="ملف النزاع"><AdminDisputeScreen /></AdminMfaGate>;
+}
+
+export default requireAuth(GatedAdminDisputeScreen, 'ملف النزاع');

@@ -66,6 +66,8 @@ const messages: Record<string, string> = {
   account_specs_required: 'عبّي مواصفات الحساب قبل النشر.',
   name_too_similar: 'اسم المتجر قريب كثير من متجر موجود.',
   slug_taken: 'الرابط مستعمل، جرّب غيره.',
+  rate_limited: 'طلبات كثير ورا بعض. استنى شوي وجرّب كمان مرة.',
+  admin_mfa_required: 'لازم تفعّل التحقق بخطوتين وتدخل الرمز قبل ما تستعمل لوحة الإدارة.',
 };
 
 export function errorText(e: unknown): string {
@@ -75,5 +77,7 @@ export function errorText(e: unknown): string {
   if (err?.message?.includes('Email not confirmed')) return 'افتح بريدك وأكّد الحساب أول.';
   if (err?.message?.includes('User already registered')) return 'في حساب بهالبريد. سجّل دخول.';
   if (err?.message?.includes('Password should be')) return 'كلمة السر لازم تكون 8 أحرف على الأقل.';
+  if (err?.message?.includes('known to be weak')) return 'كلمة السر هاي مسرّبة ومعروفة. اختار كلمة سر ثانية.';
+  if (/rate limit|too many requests/i.test(err?.message ?? '')) return 'محاولات كثير. استنى شوي وجرّب كمان مرة.';
   return 'صار خطأ. جرّب كمان مرة.';
 }

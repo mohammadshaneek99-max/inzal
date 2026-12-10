@@ -1,4 +1,5 @@
 import * as AppleAuthentication from 'expo-apple-authentication';
+import * as Crypto from 'expo-crypto';
 import { Platform } from 'react-native';
 import { supabase } from './supabase';
 
@@ -13,12 +14,22 @@ export async function appleAvailable(): Promise<boolean> {
   }
 }
 
+/** A fresh random nonce: Apple signs its hash into the token, Supabase checks it against the raw value. */
+async function makeNonce(): Promise<{ raw: string; hashed: string }> {
+  const raw = Array.from(Crypto.getRandomBytes(32), (b) => b.toString(16).padStart(2, '0')).join('');
+  const hashed = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, raw);
+  return { raw, hashed };
+}
+
 // Apple returns the name only on the very first sign-in, so it is saved to the profile right away.
+// The nonce ties the token to this sign-in attempt, so a stolen token cannot be replayed.
 export async function signInWithApple(): Promise<SocialResult> {
   if (!supabase) throw new Error('offline');
+  const nonce = await makeNonce();
   let credential: AppleAuthentication.AppleAuthenticationCredential;
   try {
     credential = await AppleAuthentication.signInAsync({
+      nonce: nonce.hashed,
       requestedScopes: [
         AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
         AppleAuthentication.AppleAuthenticationScope.EMAIL,
@@ -30,7 +41,9 @@ export async function signInWithApple(): Promise<SocialResult> {
   }
   if (!credential.identityToken) throw new Error('apple_no_token');
 
-  const { data, error } = await supabase.auth.signInWithIdToken({ provider: 'apple', token: credential.identityToken });
+  const { data, error } = await supabase.auth.signInWithIdToken({
+    provider: 'apple', token: credential.identityToken, nonce: nonce.raw,
+  });
   if (error) throw error;
 
   const fullName = [credential.fullName?.givenName, credential.fullName?.familyName].filter(Boolean).join(' ').trim();

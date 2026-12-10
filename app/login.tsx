@@ -8,6 +8,7 @@ import { Field } from '../src/components/kit';
 import { Button, Label, Screen } from '../src/components/ui';
 import { ar } from '../src/i18n/ar';
 import { errorText } from '../src/lib/errors';
+import { isLeakedPassword, LEAKED_PASSWORD_TEXT, passwordTooWeak, WEAK_PASSWORD_TEXT } from '../src/lib/passwordCheck';
 import { appleAvailable, googleAvailable, signInWithApple, signInWithGoogle } from '../src/lib/socialAuth';
 import { supabase } from '../src/lib/supabase';
 import { colors, fonts, radius, space } from '../src/theme';
@@ -60,6 +61,8 @@ export default function LoginScreen() {
     setBusy(true); setMessage(null);
     try {
       if (signup) {
+        if (passwordTooWeak(password)) { setMessage({ ok: false, text: WEAK_PASSWORD_TEXT }); return; }
+        if (await isLeakedPassword(password)) { setMessage({ ok: false, text: LEAKED_PASSWORD_TEXT }); return; }
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(), password, options: { data: { full_name: name.trim() } },
         });

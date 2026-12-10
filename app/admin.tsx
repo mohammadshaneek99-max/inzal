@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { Chip, ConfirmDialog, EmptyState, Field, requireAuth } from '../src/components/kit';
 import { Card, Label, Num, Pill, Screen, ScreenHeader, usd } from '../src/components/ui';
@@ -14,6 +14,7 @@ import { ar } from '../src/i18n/ar';
 import { useAuth } from '../src/lib/auth';
 import { errorText } from '../src/lib/errors';
 import { isLive } from '../src/lib/supabase';
+import { AdminMfaGate } from '../src/components/AdminMfaGate';
 import { pickMedia, publicUrl, signedUrls, uploadFile } from '../src/lib/upload';
 import { useQuery } from '../src/lib/useQuery';
 import { colors, radius, space } from '../src/theme';
@@ -301,8 +302,15 @@ function FxRates({ onSave }: { onSave: (code: 'JOD' | 'SAR', perUsd: number) => 
   );
 }
 
+/** Rendered by the gate once two-step verification passes; hands control back to the panel. */
+function MfaPassed({ onPass }: { onPass: () => void }) {
+  useEffect(() => { onPass(); }, [onPass]);
+  return null;
+}
+
 function AdminScreen() {
   const { profile } = useAuth();
+  const [mfaOk, setMfaOk] = useState(false);
   const [tab, setTab] = useState<Tab>('disputes');
   const { data: q, reload: reloadQueues } = useQuery(fetchAdminQueues, isLive ? emptyQueues : demoQueues);
   const { data: apps, reload: reloadApps } = useQuery(fetchApplications, [] as Application[]);
@@ -321,6 +329,9 @@ function AdminScreen() {
 
   if (isLive && profile?.role !== 'admin') {
     return <Screen><ScreenHeader title={ar.admin.title} /><EmptyState text="هاي الصفحة للإدارة بس" icon="lock-closed-outline" /></Screen>;
+  }
+  if (isLive && !mfaOk) {
+    return <AdminMfaGate title={ar.admin.title}><MfaPassed onPass={() => { setMfaOk(true); reload(); }} /></AdminMfaGate>;
   }
 
   const tabs: { key: Tab; label: string; badge?: number }[] = [

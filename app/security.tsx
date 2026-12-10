@@ -7,6 +7,7 @@ import { Button, Card, Label, Pill, Screen, ScreenHeader } from '../src/componen
 import { useAppLock } from '../src/lib/appLock';
 import { useAuth } from '../src/lib/auth';
 import { errorText } from '../src/lib/errors';
+import { isLeakedPassword, LEAKED_PASSWORD_TEXT, passwordTooWeak, WEAK_PASSWORD_TEXT } from '../src/lib/passwordCheck';
 import { supabase } from '../src/lib/supabase';
 import { colors, space } from '../src/theme';
 
@@ -23,10 +24,11 @@ function SecurityScreen() {
   const [deleteMsg, setDeleteMsg] = useState<string | null>(null);
 
   const changePassword = async () => {
-    if (pw.length < 8) { setMsg({ ok: false, text: 'كلمة السر لازم تكون 8 أحرف على الأقل.' }); return; }
+    if (passwordTooWeak(pw)) { setMsg({ ok: false, text: WEAK_PASSWORD_TEXT }); return; }
     if (pw !== pw2) { setMsg({ ok: false, text: 'كلمتين السر مش متطابقات.' }); return; }
     setBusy(true); setMsg(null);
     try {
+      if (await isLeakedPassword(pw)) { setMsg({ ok: false, text: LEAKED_PASSWORD_TEXT }); return; }
       const { error } = await supabase!.auth.updateUser({ password: pw });
       if (error) throw error;
       setPw(''); setPw2(''); setMsg({ ok: true, text: 'تغيّرت كلمة السر.' });
