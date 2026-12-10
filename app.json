@@ -19,7 +19,7 @@
       "package": "jo.shaneek.inzal",
       "adaptiveIcon": {
         "backgroundColor": "#100C22",
-        "foregroundImage": "./assets/icon.png"
+        "foregroundImage": "./assets/adaptive-icon.png"
       }
     },
     "web": {
@@ -45,6 +45,20 @@
               "ar"
             ]
           }
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "إنزال بيحتاج يوصل لصورك عشان ترفع صور المنتجات وإثباتات التسليم.",
+          "cameraPermission": "إنزال بيحتاج الكاميرا عشان تصوّر إثبات التسليم أو مستندات التوثيق.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "إنزال بيستخدم Face ID عشان يقفل التطبيق ويحمي محفظتك."
         }
       ]
     ],

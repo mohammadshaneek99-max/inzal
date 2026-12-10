@@ -61,6 +61,10 @@ function SellerDashboard() {
       </View>
 
       <Button label={ar.seller.add} icon="add-circle" variant="gold" style={{ marginTop: space(4) }} onPress={() => router.push('/seller/new')} />
+      <View style={{ flexDirection: 'row', gap: space(3), marginTop: space(3) }}>
+        <Button label="منتجاتي" icon="cube-outline" variant="outline" style={{ flex: 1 }} onPress={() => router.push('/seller/listings')} />
+        <Button label="توثيق المتجر" icon="shield-checkmark-outline" variant="outline" style={{ flex: 1 }} onPress={() => router.push('/seller/verify')} />
+      </View>
 
       {error && <Label size={14} color={colors.danger} align="center" style={{ marginTop: space(3) }}>{error}</Label>}
       <SectionTitle title={ar.seller.toAccept} />

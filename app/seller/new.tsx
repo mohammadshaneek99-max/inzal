@@ -1,17 +1,19 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Chip, Field, requireAuth } from '../../src/components/kit';
 import { Button, Card, Label, Screen, ScreenHeader } from '../../src/components/ui';
 import { categoryIcons, categoryOrder, rankNames, type CategoryKey, type Rank } from '../../src/data/mock';
-import { createListing } from '../../src/data/api';
+import { createListing, fetchListingForEdit, updateListing } from '../../src/data/api';
+import { categoryKeyFor } from '../../src/data/filters';
+import { pickMedia, type Picked } from '../../src/lib/upload';
 import { gunCatalog, linkLabels, regions, type LinkKind, type Region } from '../../src/data/filters';
 import { ar } from '../../src/i18n/ar';
 import { useAuth } from '../../src/lib/auth';
 import { errorText } from '../../src/lib/errors';
 import { isLive } from '../../src/lib/supabase';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { colors, radius, space } from '../../src/theme';
 
 const ranks = Object.keys(rankNames) as Rank[];
@@ -39,6 +41,37 @@ function NewListing() {
   const [eta, setEta] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [photos, setPhotos] = useState<Picked[]>([]);
+  const [video, setVideo] = useState<Picked | null>(null);
+  const [existing, setExisting] = useState({ photos: 0, video: false, cover: false });
+
+  // ?id=… opens the same form to edit an existing listing.
+  const { id: editId } = useLocalSearchParams<{ id?: string }>();
+  useEffect(() => {
+    if (!editId || !isLive) return;
+    fetchListingForEdit(editId).then((d) => {
+      if (!d) return;
+      const k = categoryKeyFor(d.category?.slug); if (k) setCat(k);
+      setTitle(d.title ?? ''); setPrice(String(d.price_usdt ?? '')); setDescription(d.description ?? '');
+      setWarranty(d.warranty_days != null ? String(d.warranty_days) : ''); setEta(d.delivery_eta_minutes != null ? String(d.delivery_eta_minutes) : '');
+      setExisting({ photos: (d.media ?? []).length, video: !!d.video_url, cover: !!d.cover_path });
+      const sp = Array.isArray(d.specs) ? d.specs[0] : d.specs;
+      if (sp) {
+        setRank(sp.highest_rank ?? 'conqueror'); setLevel(String(sp.account_level ?? '')); setCollection(String(sp.collection_level ?? ''));
+        setXSuits(String(sp.x_suits ?? '')); setGuns(String(sp.upgradable_guns ?? '')); setRegion(sp.region ?? 'global');
+        setMythic(String(sp.mythic_items ?? '')); setGunList(sp.upgraded_gun_list ?? []);
+        setLinks({ email: sp.link_email, phone: sp.link_phone, facebook: sp.link_facebook, twitter: sp.link_twitter });
+      }
+    }).catch((e) => setError(errorText(e)));
+  }, [editId]);
+
+  const addPhotos = async () => {
+    const left = 8 - existing.photos - photos.length;
+    if (left <= 0) return;
+    const picked = await pickMedia({ max: left });
+    setPhotos((p) => [...p, ...picked].slice(0, 8));
+  };
+  const addVideo = async () => { const [v] = await pickMedia({ video: true }); if (v) setVideo(v); };
 
   // Home grid keys map to database category slugs.
   const slugFor: Record<CategoryKey, string> = {
@@ -49,25 +82,28 @@ function NewListing() {
   const publish = async () => {
     if (!isLive) return;
     if (!profile?.store_id) { setError('لازم يكون عندك متجر مفعّل أول.'); return; }
+    if (!editId && photos.length === 0) { setError('أضف صورة وحدة على الأقل للمنتج.'); return; }
     setBusy(true); setError(null);
     try {
-      await createListing({
-        storeId: profile.store_id, categorySlug: slugFor[cat], title: title.trim(), price: Number(price),
-        description: description.trim() || undefined,
+      const fields = {
+        title: title.trim(), price: Number(price), description: description.trim() || undefined,
         warrantyDays: warranty.trim() ? Number(warranty) || 0 : undefined,
         etaMinutes: eta.trim() ? Number(eta) || 0 : undefined,
         specs: cat === 'accounts' ? {
           rank, level: Number(level) || 1, collection: Number(collection) || 0, xSuits: Number(xSuits) || 0, guns: Number(guns) || 0,
           region, mythic: Number(mythic) || 0, gunList, links,
         } : undefined,
-      });
+        photos, video,
+      };
+      if (editId) await updateListing(editId, { ...fields, hasCover: existing.cover });
+      else await createListing({ storeId: profile.store_id, categorySlug: slugFor[cat], ...fields });
       router.back();
     } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
   };
 
   return (
     <Screen>
-      <ScreenHeader title={ar.newListing.title} />
+      <ScreenHeader title={editId ? 'تعديل المنتج' : ar.newListing.title} />
       <Label size={15} weight="heavy" style={{ marginBottom: space(3) }}>{ar.newListing.category}</Label>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -space(4) }}
         contentContainerStyle={{ gap: space(2), paddingHorizontal: space(4) }}>
@@ -82,10 +118,32 @@ function NewListing() {
       </ScrollView>
 
       <View style={{ gap: space(4), marginTop: space(5) }}>
-        <Pressable accessibilityRole="button" accessibilityLabel={ar.newListing.addPhotos} style={styles.photos}>
-          <Ionicons name="images-outline" size={30} color="#A78BFA" />
-          <Label size={14} weight="bold" color={colors.textSoft}>{ar.newListing.addPhotos}</Label>
-        </Pressable>
+        <View style={{ gap: space(2) }}>
+          {(photos.length > 0 || existing.photos > 0) && (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space(2) }}>
+              {photos.map((ph, i) => (
+                <View key={ph.uri}>
+                  <Image source={{ uri: ph.uri }} style={styles.thumb} contentFit="cover" />
+                  <Pressable accessibilityRole="button" accessibilityLabel="شيل الصورة" onPress={() => setPhotos((p) => p.filter((_, j) => j !== i))} style={styles.remove}>
+                    <Ionicons name="close" size={14} color={colors.text} />
+                  </Pressable>
+                  {i === 0 && !existing.cover && <View style={styles.coverTag}><Label size={10} weight="bold">الغلاف</Label></View>}
+                </View>
+              ))}
+            </ScrollView>
+          )}
+          {existing.photos > 0 && <Label size={12} color={colors.muted}>{`موجود ${existing.photos} صور من قبل`}</Label>}
+          <View style={{ flexDirection: 'row', gap: space(2) }}>
+            <Pressable accessibilityRole="button" accessibilityLabel={ar.newListing.addPhotos} onPress={addPhotos} style={[styles.photos, { flex: 2 }]}>
+              <Ionicons name="images-outline" size={26} color="#A78BFA" />
+              <Label size={13} weight="bold" color={colors.textSoft}>{`${ar.newListing.addPhotos} (${existing.photos + photos.length}/8)`}</Label>
+            </Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="أضف فيديو المخزن" onPress={addVideo} style={[styles.photos, { flex: 1 }]}>
+              <Ionicons name={video || existing.video ? 'checkmark-circle' : 'videocam-outline'} size={26} color={video || existing.video ? colors.success : '#A78BFA'} />
+              <Label size={13} weight="bold" color={colors.textSoft}>{video ? 'تم اختيار الفيديو' : existing.video ? 'استبدل الفيديو' : 'فيديو المخزن'}</Label>
+            </Pressable>
+          </View>
+        </View>
         <Field label={ar.newListing.name} placeholder="مثال: حساب كونكر مع 5 بدلات X" value={title} onChangeText={setTitle} />
         <Field label={ar.newListing.price} icon="logo-usd" keyboardType="decimal-pad" placeholder="0.00" value={price} onChangeText={setPrice} />
 
@@ -136,15 +194,18 @@ function NewListing() {
         <Field label={ar.newListing.description} multiline placeholder="اكتب تفاصيل المنتج وطريقة التسليم" value={description} onChangeText={setDescription} />
       </View>
       {error && <Label size={14} color={colors.danger} align="center" style={{ marginTop: space(3) }}>{error}</Label>}
-      <Button label={busy ? '...' : ar.newListing.publish} icon="cloud-upload" variant="gold" style={{ marginTop: space(5) }} onPress={busy ? undefined : publish} />
+      <Button label={busy ? '...' : editId ? 'احفظ التعديلات' : ar.newListing.publish} icon="cloud-upload" variant="gold" style={{ marginTop: space(5) }} onPress={busy ? undefined : publish} />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   cat: { width: 92, alignItems: 'center', gap: space(1), paddingVertical: space(3), paddingHorizontal: space(1) },
+  thumb: { width: 84, height: 84, borderRadius: radius.md },
+  remove: { position: 'absolute', top: 4, end: 4, width: 22, height: 22, borderRadius: 11, backgroundColor: 'rgba(0,0,0,0.65)', alignItems: 'center', justifyContent: 'center' },
+  coverTag: { position: 'absolute', bottom: 4, start: 4, backgroundColor: colors.primary, borderRadius: 6, paddingHorizontal: 6 },
   photos: {
-    height: 130, borderRadius: radius.lg, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.lineStrong,
+    height: 110, borderRadius: radius.lg, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.lineStrong,
     alignItems: 'center', justifyContent: 'center', gap: space(2), backgroundColor: colors.surface,
   },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space(2) },

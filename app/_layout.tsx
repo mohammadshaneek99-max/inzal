@@ -6,6 +6,8 @@ import { useEffect } from 'react';
 import { I18nManager, Platform, View } from 'react-native';
 import { AuthProvider } from '../src/lib/auth';
 import { CurrencyProvider } from '../src/lib/currency';
+import { NotificationsProvider } from '../src/lib/notifications';
+import { AppLockProvider } from '../src/lib/appLock';
 import { colors } from '../src/theme';
 
 // Arabic first: right-to-left everywhere. The real switch is native (expo-localization
@@ -33,8 +35,12 @@ export default function RootLayout() {
   return (
     <AuthProvider>
       <CurrencyProvider>
+      <NotificationsProvider>
+      <AppLockProvider>
       <StatusBar style="light" />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'default' }} />
+      </AppLockProvider>
+      </NotificationsProvider>
       </CurrencyProvider>
     </AuthProvider>
   );

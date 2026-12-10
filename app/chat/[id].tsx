@@ -13,6 +13,19 @@ import { ar } from '../../src/i18n/ar';
 import { colors, fonts, radius, space } from '../../src/theme';
 import { textStart } from '../../src/lib/rtl';
 import { requireAuth } from '../../src/components/kit';
+import { Image } from 'expo-image';
+import { pickMedia, signedUrls, uploadFile } from '../../src/lib/upload';
+
+/** Chat photos live in a private bucket; members get short-lived links. */
+function Attachments({ paths }: { paths: string[] }) {
+  const { data: urls } = useQuery(() => signedUrls('chat-media', paths), [] as string[], [paths.join('|')]);
+  if (!urls.length) return null;
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
+      {urls.map((u) => <Image key={u} source={{ uri: u }} style={{ width: 160, height: 160, borderRadius: radius.md }} contentFit="cover" />)}
+    </View>
+  );
+}
 
 function Bubble({ m }: { m: ChatMessage }) {
   if (m.system) {
@@ -37,6 +50,7 @@ function Bubble({ m }: { m: ChatMessage }) {
   }
   return (
     <View style={[styles.bubble, m.mine ? styles.mine : styles.theirs]}>
+      {m.attachments && m.attachments.length > 0 && <Attachments paths={m.attachments} />}
       <Label size={15}>{m.body}</Label>
       <Label size={11} color={m.mine ? '#DDD3FF' : colors.muted} align={m.mine ? 'end' : 'start'}>{m.at}</Label>
     </View>
@@ -70,6 +84,18 @@ function ChatScreen() {
       setText(body);
     }
   };
+  const sendPhoto = async () => {
+    if (!isLive) return;
+    const picked = await pickMedia({ max: 3 });
+    if (!picked.length) return;
+    try {
+      setError(null);
+      const paths: string[] = [];
+      for (const p of picked) paths.push(await uploadFile('chat-media', id, p));
+      await sendMessage(id, '📷 صورة', paths);
+      reload();
+    } catch (e) { setError(errorText(e)); }
+  };
   const shown = [...messages, ...local];
 
   return (
@@ -94,7 +120,7 @@ function ChatScreen() {
           {error && <Label size={13} color={colors.danger} align="center">{error}</Label>}
         </ScrollView>
         <View style={styles.composer}>
-          <Pressable accessibilityRole="button" accessibilityLabel="أرفق صورة" style={styles.iconBtn}>
+          <Pressable accessibilityRole="button" accessibilityLabel="أرفق صورة" style={styles.iconBtn} onPress={sendPhoto}>
             <Ionicons name="image-outline" size={22} color={colors.textSoft} />
           </Pressable>
           <TextInput value={text} onChangeText={setText} placeholder={ar.chats.placeholder} placeholderTextColor={colors.muted}

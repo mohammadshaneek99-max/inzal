@@ -1,6 +1,7 @@
 // Live data access. Every function falls back to the demo data when the app has no
 // database keys (web previews), so screens work the same in both modes.
 import { isLive, supabase } from '../lib/supabase';
+import { publicUrl, uploadFile, type Picked } from '../lib/upload';
 import * as mock from './mock';
 import type { AccountListing, CategoryKey, ChatMessage, Conversation, LedgerItem, OrderRow, OrderStatus, Rank } from './mock';
 import { categorySlug, dbSort, hasAccountFilters, toDbFilters, type CatalogFilters } from './filters';
@@ -424,7 +425,7 @@ export type OrderDetail = {
   deadline: string | null;
   inspectionHours: number | null; accepted: boolean; disputeUntil: string | null; disputeReason: string | null;
   sellerResponse: string | null; resolutionNote: string | null; refunded: number; inspectedAt: string | null;
-  deliveryNote: string | null; proofCount: number; deliveredAt: string | null;
+  deliveryNote: string | null; proofCount: number; proofPaths: string[]; deliveredAt: string | null;
   timeline: { key: 'paid' | 'accepted' | 'delivered' | 'completed'; at: string | null; done: boolean }[];
 };
 
@@ -437,7 +438,7 @@ export async function fetchOrder(number: string, userId: string | undefined): Pr
       image: require('../../assets/x/chest-sm.png'), conversationId: 'c1', listingId: null, deliveryMethod: 'account_handover',
       deadline: new Date(Date.now() + o.autoConfirmSeconds * 1000).toISOString(), inspectionHours: 24, accepted: true,
       disputeUntil: null, disputeReason: null, sellerResponse: null, resolutionNote: null, refunded: 0, inspectedAt: null,
-      deliveryNote: 'بيانات الحساب بالمحادثة', proofCount: 0, deliveredAt: null,
+      deliveryNote: 'بيانات الحساب بالمحادثة', proofCount: 0, proofPaths: [], deliveredAt: null,
       timeline: [...o.timeline],
     };
   }
@@ -457,6 +458,7 @@ export async function fetchOrder(number: string, userId: string | undefined): Pr
     resolutionNote: o.resolution_note, refunded: Number(o.refunded_amount ?? 0), inspectedAt: o.inspected_at,
     deliveryNote: o.delivery_note ?? null, deliveredAt: o.delivered_at,
     proofCount: (o.delivery_proof_paths ?? []).filter((p: string) => p !== 'chat').length,
+    proofPaths: (o.delivery_proof_paths ?? []).filter((p: string) => p !== 'chat'),
     timeline: [
       { key: 'paid', at: clock(o.created_at), done: true },
       { key: 'accepted', at: clock(o.accepted_at), done: !!o.accepted_at },
@@ -526,17 +528,19 @@ export async function fetchConversations(userId: string | undefined): Promise<Co
 export async function fetchMessages(conversationId: string, userId: string | undefined): Promise<ChatMessage[]> {
   if (!userId) return [];
   if (!isLive) return mock.chatMessages;
-  const { data, error } = await db().from('messages').select('id, sender_id, body, created_at, kind')
+  const { data, error } = await db().from('messages').select('id, sender_id, body, created_at, kind, attachment_paths')
     .eq('conversation_id', conversationId).order('id', { ascending: true }).limit(200);
   if (error) throw error;
   return (data ?? []).map((m) => ({
     id: String(m.id), mine: m.sender_id === userId, body: m.body ?? '📷', at: clock(m.created_at) ?? '',
-    system: m.kind === 'system', support: m.kind === 'support',
+    system: m.kind === 'system', support: m.kind === 'support', attachments: m.attachment_paths ?? [],
   }));
 }
 
-export async function sendMessage(conversationId: string, body: string) {
-  const { error } = await db().from('messages').insert({ conversation_id: conversationId, body });
+export async function sendMessage(conversationId: string, body: string, attachments: string[] = []) {
+  const { error } = await db().from('messages').insert({
+    conversation_id: conversationId, body, ...(attachments.length ? { attachment_paths: attachments } : {}),
+  });
   if (error) throw error;
 }
 
@@ -576,14 +580,43 @@ export async function fetchSellerStats(userId: string | undefined, storeId: stri
   };
 }
 
-export async function createListing(p: {
+type ListingSpecsInput = {
+  rank: Rank; level: number; collection: number; xSuits: number; guns: number; region: 'global' | 'korea';
+  mythic: number; gunList: string[]; links: Record<'email' | 'phone' | 'facebook' | 'twitter', 'changeable' | 'delayed' | 'locked' | 'none'>;
+};
+export type ListingInput = {
   storeId: string; categorySlug: string; title: string; price: number; description?: string;
-  warrantyDays?: number; etaMinutes?: number;
-  specs?: {
-    rank: Rank; level: number; collection: number; xSuits: number; guns: number; region: 'global' | 'korea';
-    mythic: number; gunList: string[]; links: Record<'email' | 'phone' | 'facebook' | 'twitter', 'changeable' | 'delayed' | 'locked' | 'none'>;
-  };
-}) {
+  warrantyDays?: number; etaMinutes?: number; specs?: ListingSpecsInput;
+  photos?: Picked[]; video?: Picked | null;
+};
+
+const specsRow = (s: ListingSpecsInput) => ({
+  account_level: s.level, collection_level: s.collection, highest_rank: s.rank,
+  x_suits: s.xSuits, upgradable_guns: Math.max(s.guns, s.gunList.length), region: s.region,
+  mythic_items: s.mythic, upgraded_gun_list: s.gunList,
+  link_email: s.links.email, link_phone: s.links.phone, link_facebook: s.links.facebook, link_twitter: s.links.twitter,
+  third_link_free: Object.values(s.links).some((v) => v === 'none'),
+});
+
+/** Photos go to listing-media/<uid>/<listing id>/…; the first one becomes the cover. */
+async function attachMedia(listingId: string, photos: Picked[], video: Picked | null | undefined, replaceCover: boolean) {
+  const paths: string[] = [];
+  for (const ph of photos) paths.push(await uploadFile('listing-media', listingId, ph));
+  if (paths.length) {
+    const { count } = await db().from('listing_media').select('id', { count: 'exact', head: true }).eq('listing_id', listingId);
+    const { error } = await db().from('listing_media').insert(paths.map((storage_path, i) => ({ listing_id: listingId, storage_path, sort_order: (count ?? 0) + i })));
+    if (error) throw error;
+  }
+  const patch: Record<string, unknown> = {};
+  if (paths[0] && replaceCover) patch.cover_path = paths[0];
+  if (video) patch.video_url = publicUrl('listing-media', await uploadFile('listing-media', listingId, video));
+  if (Object.keys(patch).length) {
+    const { error } = await db().from('listings').update(patch).eq('id', listingId);
+    if (error) throw error;
+  }
+}
+
+export async function createListing(p: ListingInput) {
   const cat = await categoryId(p.categorySlug);
   const { data, error } = await db().from('listings').insert({
     store_id: p.storeId, category_id: cat, title: p.title, price_usdt: p.price, description: p.description ?? null, status: 'draft',
@@ -592,19 +625,164 @@ export async function createListing(p: {
   }).select('id').single();
   if (error) throw error;
   if (p.specs) {
-    const { error: e2 } = await db().from('account_specs').insert({
-      listing_id: data.id, account_level: p.specs.level, collection_level: p.specs.collection, highest_rank: p.specs.rank,
-      x_suits: p.specs.xSuits, upgradable_guns: Math.max(p.specs.guns, p.specs.gunList.length), region: p.specs.region,
-      mythic_items: p.specs.mythic, upgraded_gun_list: p.specs.gunList,
-      link_email: p.specs.links.email, link_phone: p.specs.links.phone, link_facebook: p.specs.links.facebook,
-      link_twitter: p.specs.links.twitter,
-      third_link_free: Object.values(p.specs.links).some((v) => v === 'none'),
-    });
+    const { error: e2 } = await db().from('account_specs').insert({ listing_id: data.id, ...specsRow(p.specs) });
     if (e2) throw e2;
   }
+  await attachMedia(data.id, p.photos ?? [], p.video, true);
   const { error: e3 } = await db().from('listings').update({ status: 'active' }).eq('id', data.id);
   if (e3) throw e3;
   return data.id as string;
+}
+
+export async function updateListing(id: string, p: Omit<ListingInput, 'storeId' | 'categorySlug'> & { hasCover: boolean }) {
+  const { error } = await db().from('listings').update({
+    title: p.title, price_usdt: p.price, description: p.description ?? null,
+    warranty_days: p.warrantyDays ?? null, delivery_eta_minutes: p.etaMinutes ?? null,
+  }).eq('id', id);
+  if (error) throw error;
+  if (p.specs) {
+    const { error: e2 } = await db().from('account_specs').upsert({ listing_id: id, ...specsRow(p.specs) });
+    if (e2) throw e2;
+  }
+  await attachMedia(id, p.photos ?? [], p.video, !p.hasCover);
+}
+
+export type MyListing = { id: string; title: string; price: number; status: string; stock: number | null; views: number; image: Img };
+export async function fetchMyListings(storeId: string | null | undefined): Promise<MyListing[]> {
+  if (!storeId || !isLive) return [];
+  const { data, error } = await db().from('listings')
+    .select('id, title, price_usdt, status, stock, views_count, cover_path, category:categories(slug)')
+    .eq('store_id', storeId).neq('status', 'removed').order('created_at', { ascending: false });
+  if (error) throw error;
+  return (data ?? []).map((l: Record<string, any>) => ({
+    id: l.id, title: l.title, price: Number(l.price_usdt), status: l.status, stock: l.stock, views: l.views_count ?? 0,
+    image: mediaUrl(l.cover_path, l.category?.slug),
+  }));
+}
+export async function setListingStatus(id: string, status: 'active' | 'paused' | 'removed') {
+  const { error } = await db().from('listings').update({ status }).eq('id', id);
+  if (error) throw error;
+}
+
+/** Raw listing fields for the edit form. */
+export async function fetchListingForEdit(id: string) {
+  const { data, error } = await db().from('listings')
+    .select('id, title, price_usdt, description, warranty_days, delivery_eta_minutes, cover_path, video_url, category:categories(slug), specs:account_specs(*), media:listing_media(id)')
+    .eq('id', id).maybeSingle();
+  if (error) throw error;
+  return data as Record<string, any> | null;
+}
+
+// ---------------------------------------------------------------------------
+// Notifications
+// ---------------------------------------------------------------------------
+export type AppNotification = { id: string; kind: string; title: string; body: string; href: string | null; read: boolean; when: string };
+function describeNotification(kind: string, p: Record<string, any>): { title: string; body: string; href: string | null } {
+  const order = p?.number ? `/order/${p.number}` : null;
+  switch (kind) {
+    case 'order_new': return { title: 'طلب جديد على متجرك', body: `الطلب ${p.number} بانتظار قبولك.`, href: order };
+    case 'order_update': return {
+      title: p.status === 'accepted' ? 'البائع قبل طلبك' : p.status === 'delivered' ? 'البائع سلّم طلبك' : p.status === 'completed' ? 'اكتمل الطلب' : 'تحديث على طلبك',
+      body: p.status === 'delivered' ? `افحص الطلب ${p.number} وأكّد الاستلام.` : `الطلب ${p.number ?? ''}`, href: order };
+    case 'dispute_update': return { title: p.status === 'opened' ? 'انفتح نزاع' : 'تحديث على النزاع', body: `الطلب ${p.number ?? ''}`, href: order };
+    case 'new_message': return { title: 'رسالة جديدة', body: 'عندك رسالة جديدة بالمحادثات.', href: p?.conversation_id ? `/chat/${p.conversation_id}` : null };
+    case 'topup_update': return { title: p.status === 'confirmed' ? 'انضاف الرصيد' : p.status === 'rejected' ? 'انرفض طلب الشحن' : 'طلب شحن', body: p.reference ?? '', href: '/transactions' };
+    case 'withdrawal_update': return { title: p.status === 'paid' ? 'انحوّل السحب' : 'تحديث على السحب', body: p.reference ?? '', href: '/transactions' };
+    case 'ticket_reply': return { title: 'ردّ الدعم على تذكرتك', body: p.number ?? '', href: p?.ticket_id ? `/support/${p.ticket_id}` : '/support' };
+    case 'ticket_new': return { title: 'تذكرة دعم جديدة', body: p.number ?? '', href: p?.ticket_id ? `/support/${p.ticket_id}` : null };
+    case 'topup_review': return { title: 'طلب شحن USDT للمراجعة', body: `${p.reference ?? ''} • $${p.amount ?? ''}`, href: '/admin' };
+    case 'large_order': return { title: 'طلب كبير', body: `${p.number} • $${p.total}`, href: order };
+    default: return { title: 'إشعار', body: '', href: null };
+  }
+}
+export async function fetchNotifications(userId: string | undefined): Promise<AppNotification[]> {
+  if (!userId || !isLive) return [];
+  const { data, error } = await db().from('notifications').select('id, kind, payload, read_at, created_at')
+    .eq('user_id', userId).order('created_at', { ascending: false }).limit(60);
+  if (error) throw error;
+  return (data ?? []).map((n) => ({ id: String(n.id), kind: n.kind, read: !!n.read_at, when: ago(n.created_at), ...describeNotification(n.kind, n.payload ?? {}) }));
+}
+export async function markNotificationsRead() {
+  if (!isLive) return;
+  await db().rpc('mark_all_notifications_read');
+}
+export function subscribeNotifications(userId: string, onNew: () => void) {
+  if (!supabase) return () => {};
+  const ch = supabase.channel(`notifications:${userId}`)
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` }, onNew)
+    .subscribe();
+  return () => { supabase?.removeChannel(ch); };
+}
+
+// ---------------------------------------------------------------------------
+// Support tickets
+// ---------------------------------------------------------------------------
+export type Ticket = { id: string; number: string; topic: string; subject: string; status: 'open' | 'answered' | 'closed'; when: string };
+export type TicketMessage = { id: string; body: string; fromSupport: boolean; mine: boolean; when: string };
+export async function fetchTickets(userId: string | undefined): Promise<Ticket[]> {
+  if (!userId || !isLive) return [];
+  const { data, error } = await db().from('support_tickets').select('id, number, topic, subject, status, updated_at')
+    .order('updated_at', { ascending: false }).limit(50);
+  if (error) throw error;
+  return (data ?? []).map((t) => ({ id: t.id, number: t.number, topic: t.topic, subject: t.subject, status: t.status, when: ago(t.updated_at) }));
+}
+export async function fetchTicket(id: string, userId: string | undefined) {
+  if (!userId || !isLive) return null;
+  const [{ data: t }, { data: m }] = await Promise.all([
+    db().from('support_tickets').select('id, number, subject, status, order_number').eq('id', id).maybeSingle(),
+    db().from('support_messages').select('id, body, from_support, sender_id, created_at').eq('ticket_id', id).order('id'),
+  ]);
+  if (!t) return null;
+  return {
+    id: t.id, number: t.number, subject: t.subject, status: t.status as Ticket['status'], orderNumber: t.order_number as string | null,
+    messages: (m ?? []).map((x) => ({ id: String(x.id), body: x.body, fromSupport: x.from_support, mine: x.sender_id === userId, when: ago(x.created_at) })) as TicketMessage[],
+  };
+}
+export async function openTicket(topic: string, subject: string, body: string, orderNumber?: string) {
+  const { data, error } = await db().rpc('open_ticket', { p_topic: topic, p_subject: subject, p_body: body, p_order_number: orderNumber ?? null });
+  if (error) throw error;
+  return data as string;
+}
+export const replyTicket = (id: string, body: string) => rpc('reply_ticket', { p_ticket_id: id, p_body: body });
+export const closeTicket = (id: string) => rpc('close_ticket', { p_ticket_id: id });
+
+// ---------------------------------------------------------------------------
+// Profile, referrals, verification
+// ---------------------------------------------------------------------------
+export async function updateProfile(userId: string, p: { displayName?: string; avatar?: Picked | null }) {
+  const patch: Record<string, unknown> = {};
+  if (p.displayName != null) patch.display_name = p.displayName.trim().slice(0, 40);
+  if (p.avatar) patch.avatar_url = publicUrl('avatars', await uploadFile('avatars', '', p.avatar));
+  if (!Object.keys(patch).length) return;
+  const { error } = await db().from('profiles').update(patch).eq('id', userId);
+  if (error) throw error;
+}
+export async function fetchReferral() {
+  if (!isLive) return { code: 'INZ123', invited: 0, buyers: 0 };
+  const { data, error } = await db().rpc('my_referral');
+  if (error) throw error;
+  const r = (data as Record<string, any>[])?.[0];
+  return { code: r?.code as string, invited: r?.invited ?? 0, buyers: r?.invited_buyers ?? 0 };
+}
+export const applyReferral = (code: string) => rpc('apply_referral_code', { p_code: code });
+export async function submitVerification(nationalId: string, idDoc: Picked, selfie: Picked) {
+  const doc = await uploadFile('verification', 'kyc', idDoc);
+  const face = await uploadFile('verification', 'kyc', selfie);
+  await rpc('submit_verification', { p_national_id: nationalId, p_id_document_path: doc, p_selfie_path: face });
+}
+
+// ---------------------------------------------------------------------------
+// USDT top-up to the platform address
+// ---------------------------------------------------------------------------
+export async function fetchUsdtDeposit(): Promise<{ address: string; min: number } | null> {
+  if (!isLive) return { address: mock.usdtAddress, min: 10 };
+  const { data } = await db().from('payment_methods').select('deposit_address, topup_min, is_active, topup_enabled').eq('key', 'usdt_trc20').maybeSingle();
+  return data?.deposit_address && data.is_active && data.topup_enabled ? { address: data.deposit_address, min: Number(data.topup_min) } : null;
+}
+export async function requestUsdtTopup(amount: number, txid: string, key: string) {
+  const { data, error } = await db().rpc('request_usdt_topup', { p_amount: amount, p_txid: txid, p_idempotency_key: key });
+  if (error) throw error;
+  return data as string;
 }
 
 // ---------------------------------------------------------------------------
@@ -613,13 +791,13 @@ export async function createListing(p: {
 export async function fetchAdminQueues() {
   if (!isLive) return mock.adminQueues;
   const [t, w, d, l] = await Promise.all([
-    db().from('topups').select('id, reference, amount, local_method, transfer_ref, sender_name, created_at').eq('status', 'pending').order('created_at'),
+    db().from('topups').select('id, reference, amount, method, local_method, transfer_ref, chain_tx_hash, sender_name, created_at').eq('status', 'pending').order('created_at'),
     db().from('withdrawals').select('id, reference, amount, destination, created_at, user:profiles(display_name)').eq('status', 'pending').order('created_at'),
     db().from('orders').select('id, number, dispute_reason, total, disputed_at, conversation_id').eq('status', 'disputed').order('disputed_at'),
     db().from('orders').select('id, number, total, listing_snapshot, created_at').gte('total', 1000).in('status', ['paid', 'accepted', 'delivered']).order('created_at', { ascending: false }),
   ]);
   return {
-    topups: (t.data ?? []).map((x: Record<string, any>) => ({ id: x.id, user: x.sender_name ?? '', method: x.local_method ?? '', amount: Number(x.amount), ref: x.transfer_ref ?? x.reference, when: ago(x.created_at) })),
+    topups: (t.data ?? []).map((x: Record<string, any>) => ({ id: x.id, user: x.sender_name ?? (x.method === 'usdt_trc20' ? 'USDT TRC20' : ''), method: x.method === 'usdt_trc20' ? `TXID ${x.chain_tx_hash ?? ''}` : x.local_method ?? '', amount: Number(x.amount), ref: x.transfer_ref ?? x.reference, when: ago(x.created_at) })),
     withdrawals: (w.data ?? []).map((x: Record<string, any>) => ({ id: x.id, user: x.user?.display_name ?? '', amount: Number(x.amount), address: `${String(x.destination).slice(0, 6)}...${String(x.destination).slice(-5)}`, when: ago(x.created_at) })),
     disputes: (d.data ?? []).map((x: Record<string, any>) => ({ id: x.id, order: x.number, reason: x.dispute_reason ?? '', amount: Number(x.total), when: ago(x.disputed_at), conversationId: (x.conversation_id ?? null) as string | null })),
     largeOrders: (l.data ?? []).map((x: Record<string, any>) => ({ id: x.id, order: x.number, amount: Number(x.total), title: x.listing_snapshot?.title ?? '', when: ago(x.created_at) })),

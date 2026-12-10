@@ -1,14 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
-import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Chip, Field, requireAuth } from '../src/components/kit';
 import { Button, Card, Label, Num, Screen, ScreenHeader } from '../src/components/ui';
-import { fetchAgents, fetchDepositAddress, fetchPaymentMethods, requestAgentTopup, type Agent, type PaymentMethod } from '../src/data/api';
+import { fetchAgents, fetchPaymentMethods, fetchUsdtDeposit, requestAgentTopup, requestUsdtTopup, type Agent, type PaymentMethod } from '../src/data/api';
 import { ar } from '../src/i18n/ar';
-import { useAuth } from '../src/lib/auth';
 import { errorText } from '../src/lib/errors';
 import { isLive } from '../src/lib/supabase';
 import { useQuery } from '../src/lib/useQuery';
@@ -71,27 +69,86 @@ function AgentForm({ agent, onDone, methodName }: { agent: Agent; onDone: (ref: 
   );
 }
 
-function Topup() {
-  const { session } = useAuth();
-  const [method, setMethod] = useState<Method>('agents');
+/**
+ * USDT (TRC20) to the platform address: the buyer sends, then pastes the transaction ID.
+ * The TXID is mandatory and can only be used once (unique in the database); an admin checks
+ * it on-chain before the balance is added.
+ */
+function UsdtForm({ address, min }: { address: string; min: number }) {
   const [copied, setCopied] = useState(false);
+  const [amount, setAmount] = useState('');
+  const [txid, setTxid] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [ref, setRef] = useState<string | null>(null);
+  const [key, renewKey] = useIdempotencyKey();
+  const cleanTx = txid.trim();
+  const validTx = /^[0-9a-fA-F]{64}$/.test(cleanTx);
+
+  const copy = async () => {
+    await Clipboard.setStringAsync(address);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  };
+  const submit = async () => {
+    if (!isLive) return;
+    setBusy(true); setError(null);
+    try { const r = await requestUsdtTopup(Number(amount), cleanTx, key); renewKey(); setRef(r); }
+    catch (e) { setError(errorText(e)); } finally { setBusy(false); }
+  };
+
+  if (ref) {
+    return (
+      <Card style={{ alignItems: 'center', gap: space(2), marginTop: space(4) }}>
+        <Ionicons name="checkmark-circle" size={44} color={colors.success} />
+        <Label size={16} weight="heavy" align="center">وصل طلب الشحن</Label>
+        <Num size={15} color={colors.gold}>{ref}</Num>
+        <Label size={13} color={colors.muted} align="center">بنتأكد من التحويل على الشبكة وبينضاف الرصيد. بتتابع حالته بسجل المعاملات.</Label>
+      </Card>
+    );
+  }
+  return (
+    <>
+      <Card style={styles.addressCard}>
+        <Label size={15} weight="heavy">1. حوّل USDT على شبكة TRC20 لهالعنوان</Label>
+        <View style={styles.addressRow}>
+          <Num size={13} color={colors.textSoft} style={{ flex: 1, textAlign: textEnd }}>{address}</Num>
+          <Pressable accessibilityRole="button" accessibilityLabel={ar.topup.copy} onPress={copy} style={styles.copyBtn}>
+            <Ionicons name={copied ? 'checkmark' : 'copy-outline'} size={20} color={colors.text} />
+          </Pressable>
+        </View>
+        <Label size={12} color={colors.muted}>{`أقل شحن $${min}. أي شبكة غير TRC20 بتضيّع المبلغ.`}</Label>
+      </Card>
+      <Card style={[styles.addressCard, { gap: space(4) }]}>
+        <Label size={15} weight="heavy">2. اكتب المبلغ ورقم العملية (TXID)</Label>
+        <Field label="المبلغ اللي حوّلته (USDT)" icon="logo-usd" keyboardType="decimal-pad" value={amount} onChangeText={setAmount} />
+        <Field label="رقم العملية TXID (إجباري)" icon="receipt-outline" autoCapitalize="none" autoCorrect={false}
+          value={txid} onChangeText={setTxid} placeholder="64 حرف ورقم من محفظتك" />
+        {cleanTx.length > 0 && !validTx && <Label size={12} color={colors.danger}>رقم العملية لازم يكون 64 حرف ورقم (0-9 و a-f).</Label>}
+        {error && <Label size={13} color={colors.danger}>{error}</Label>}
+        <Button label={busy ? '...' : 'أرسلت المبلغ'} icon="send"
+          onPress={busy || !validTx || !(Number(amount) >= min) ? undefined : submit} />
+      </Card>
+      <View style={styles.warning}>
+        <Ionicons name="alert-circle-outline" size={24} color={colors.warn} />
+        <Label size={13} color={colors.textSoft} style={{ flex: 1 }}>{ar.topup.warning}</Label>
+      </View>
+    </>
+  );
+}
+
+function Topup() {
+  const [method, setMethod] = useState<Method>('agents');
   const [picked, setPicked] = useState<Agent | null>(null);
   const [sentRef, setSentRef] = useState<string | null>(null);
   const { data: agents } = useQuery(fetchAgents, [] as Agent[]);
   const { data: methods } = useQuery(fetchPaymentMethods, [] as PaymentMethod[]);
   const methodName = (k: string) => methods.find((m) => m.key === k)?.name ?? k;
-  const { data: address } = useQuery(() => fetchDepositAddress(session?.user.id), null as string | null, [session?.user.id]);
+  const { data: deposit } = useQuery(fetchUsdtDeposit, null as Awaited<ReturnType<typeof fetchUsdtDeposit>>);
   // Sent here from a product the buyer could not afford yet: offer the way back to it.
   const { returnTo, need } = useLocalSearchParams<{ returnTo?: string; need?: string }>();
   const backTo = typeof returnTo === 'string' && /^\/listing\/[\w-]+$/.test(returnTo) ? returnTo : null;
   const goBack = () => (router.canGoBack() ? router.back() : backTo && router.replace(backTo as never));
-
-  const copy = async () => {
-    if (!address) return;
-    await Clipboard.setStringAsync(address);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
-  };
 
   return (
     <Screen>
@@ -115,32 +172,11 @@ function Topup() {
           icon={<Ionicons name="people" size={38} color="#A78BFA" />} />
       </View>
 
-      {method === 'usdt' && (address ? (
-        <>
-          <Card style={styles.addressCard}>
-            <Label size={15} weight="heavy">{ar.topup.address}</Label>
-            <View style={styles.addressRow}>
-              <Num size={15} color={colors.textSoft} style={{ flex: 1, textAlign: textEnd }}>{`${address.slice(0, 12)}...`}</Num>
-              <Pressable accessibilityRole="button" accessibilityLabel={ar.topup.copy} onPress={copy} style={styles.copyBtn}>
-                <Ionicons name={copied ? 'checkmark' : 'copy-outline'} size={20} color={colors.text} />
-              </Pressable>
-            </View>
-            {!isLive && (
-              <View style={styles.qr}>
-                <Image source={require('../assets/x/qr-demo.png')} style={{ width: 150, height: 150 }} contentFit="contain" accessibilityLabel="رمز QR لعنوان المحفظة" />
-              </View>
-            )}
-          </Card>
-          <View style={styles.warning}>
-            <Ionicons name="alert-circle-outline" size={24} color={colors.warn} />
-            <Label size={13} color={colors.textSoft} style={{ flex: 1 }}>{ar.topup.warning}</Label>
-          </View>
-        </>
-      ) : (
+      {method === 'usdt' && (deposit ? <UsdtForm address={deposit.address} min={deposit.min} /> : (
         <Card style={[styles.addressCard, { alignItems: 'center' }]}>
           <Ionicons name="time-outline" size={36} color={colors.gold} />
-          <Label size={15} weight="heavy" align="center">الشحن المباشر بـ USDT قريبًا</Label>
-          <Label size={13} color={colors.muted} align="center">هسه اشحن عن طريق وكلاء الشحن، والرصيد بينضاف بعد ما يتأكد التحويل.</Label>
+          <Label size={15} weight="heavy" align="center">الشحن المباشر بـ USDT مش متاح هسه</Label>
+          <Label size={13} color={colors.muted} align="center">اشحن عن طريق وكلاء الشحن، والرصيد بينضاف بعد ما يتأكد التحويل.</Label>
         </Card>
       ))}
 

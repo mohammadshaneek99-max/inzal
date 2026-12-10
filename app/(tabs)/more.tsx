@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Chip, MenuRow, SignInPrompt, useNeedsSignIn } from '../../src/components/kit';
 import { Card, Label, Num, Pill, Screen, ScreenHeader, money } from '../../src/components/ui';
 import { emptyWallet, fetchWallet } from '../../src/data/api';
@@ -10,9 +10,11 @@ import { isLive } from '../../src/lib/supabase';
 import { useQuery } from '../../src/lib/useQuery';
 import { colors, space } from '../../src/theme';
 import { currencies, useCurrency } from '../../src/lib/currency';
+import { useNotifications } from '../../src/lib/notifications';
 
 export default function MoreScreen() {
   const { code, setCode } = useCurrency();
+  const { unread } = useNotifications();
   const { session, profile, signOut } = useAuth();
   const needsSignIn = useNeedsSignIn();
   const { data: wallet } = useQuery(() => fetchWallet(session?.user.id), emptyWallet, [session?.user.id]);
@@ -25,7 +27,10 @@ export default function MoreScreen() {
       <ScreenHeader title={ar.more.title} back={false} />
       {needsSignIn ? <SignInPrompt text="سجّل دخولك عشان تشوف حسابك" /> : (
         <Card glow style={styles.profile}>
-          <Image source={require('../../assets/x/n_accounts.png')} style={styles.avatar} contentFit="contain" />
+          <Pressable accessibilityRole="button" accessibilityLabel="الملف الشخصي" onPress={() => router.push('/profile')}>
+            <Image source={profile?.avatar_url ? { uri: profile.avatar_url } : require('../../assets/x/n_accounts.png')}
+              style={[styles.avatar, profile?.avatar_url ? { borderRadius: 32 } : null]} contentFit={profile?.avatar_url ? 'cover' : 'contain'} />
+          </Pressable>
           <View style={{ flex: 1, gap: 4 }}>
             <Label size={18} weight="heavy">{profile?.display_name ?? ''}</Label>
             <Label size={12} color={colors.muted}>{`عضو منذ ${year}`}</Label>
@@ -60,10 +65,16 @@ export default function MoreScreen() {
       </Card>
       {!needsSignIn && (
         <Card style={styles.group}>
+          <MenuRow icon="person-circle" label="الملف الشخصي" onPress={() => router.push('/profile')} />
+          <MenuRow icon="lock-closed" label="الأمان" onPress={() => router.push('/security')} />
+          <MenuRow icon="notifications" label="الإشعارات" trailing={unread ? String(unread) : undefined} onPress={() => router.push('/notifications')} />
           <MenuRow icon="receipt" label="سجل المعاملات" onPress={() => router.push('/transactions')} />
+          <MenuRow icon="gift" label="ادعُ أصحابك" tone="gold" onPress={() => router.push('/referral')} />
         </Card>
       )}
       <Card style={styles.group}>
+        <MenuRow icon="help-circle" label="مركز المساعدة" onPress={() => router.push('/help')} />
+        {!needsSignIn && <MenuRow icon="chatbubbles" label="الدعم الفني" onPress={() => router.push('/support')} />}
         <MenuRow icon="document-text" label={ar.more.terms} />
         {!needsSignIn && (
           <MenuRow icon="log-out" label={ar.more.logout} tone="danger"

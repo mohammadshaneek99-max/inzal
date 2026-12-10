@@ -15,6 +15,7 @@ import { isLive } from '../../src/lib/supabase';
 import { useQuery } from '../../src/lib/useQuery';
 import { colors, radius, space } from '../../src/theme';
 import { formatCountdown, useCountdown } from '../../src/lib/useCountdown';
+import { pickMedia, signedUrls, uploadFile, type Picked } from '../../src/lib/upload';
 
 function Stepper({ stages }: { stages: Stage[] }) {
   return (
@@ -82,6 +83,9 @@ function OrderScreen() {
   const [deliverOpen, setDeliverOpen] = useState(false);
   const [deliveryNote, setDeliveryNote] = useState('');
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [proofs, setProofs] = useState<Picked[]>([]);
+  const proofKey = o?.proofPaths.join('|') ?? '';
+  const { data: proofUrls } = useQuery(() => signedUrls('chat-media', o?.proofPaths ?? []), [] as string[], [proofKey]);
 
   // Stay current while the other side acts: refresh on focus and on every change to this order.
   useFocusEffect(useCallback(() => { reload(); }, [reload]));
@@ -189,7 +193,11 @@ function OrderScreen() {
             {o.deliveredAt && <Label size={11} color={colors.muted}>{new Date(o.deliveredAt).toLocaleString('ar-JO', { hour: 'numeric', minute: '2-digit', day: 'numeric', month: 'short' })}</Label>}
           </View>
           {o.deliveryNote && <Label size={14} color={colors.textSoft}>{o.deliveryNote}</Label>}
-          {o.proofCount > 0 && <Label size={12} color={colors.muted}>{`مرفق ${o.proofCount} إثبات`}</Label>}
+          {proofUrls.length > 0 && (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
+              {proofUrls.map((u) => <Image key={u} source={{ uri: u }} style={styles.proof} contentFit="cover" accessibilityLabel="صورة إثبات التسليم" />)}
+            </View>
+          )}
         </Card>
       )}
 
@@ -237,9 +245,24 @@ function OrderScreen() {
             <Field label="ملاحظة التسليم للمشتري" multiline value={deliveryNote} onChangeText={setDeliveryNote}
               placeholder="شو سلّمت وكيف؟ مثال: بعتلك بيانات الحساب بالمحادثة، الإيميل الأساسي انفك." />
             <Label size={12} color={colors.muted}>بتظهر للمشتري بشاشة الطلب، وبتنحسب إثبات تسليم إذا صار نزاع.</Label>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
+              {proofs.map((p) => <Image key={p.uri} source={{ uri: p.uri }} style={styles.proof} contentFit="cover" />)}
+              {proofs.length < 4 && (
+                <Pressable accessibilityRole="button" accessibilityLabel="أرفق صور إثبات" style={styles.addProof}
+                  onPress={async () => { const picked = await pickMedia({ max: 4 - proofs.length }); setProofs((p) => [...p, ...picked].slice(0, 4)); }}>
+                  <Ionicons name="camera-outline" size={22} color="#A78BFA" />
+                  <Label size={11} color={colors.textSoft} align="center">صور إثبات</Label>
+                </Pressable>
+              )}
+            </View>
             <View style={{ flexDirection: 'row', gap: space(3) }}>
               <Button label={busy ? '...' : 'أكّد التسليم'} icon="checkmark" variant="gold" style={{ flex: 2 }}
-                onPress={busy || deliveryNote.trim().length < 5 ? undefined : () => act(async () => { await markDelivered(o.id, deliveryNote.trim()); setDeliverOpen(false); })} />
+                onPress={busy || (deliveryNote.trim().length < 5 && proofs.length === 0) ? undefined : () => act(async () => {
+                  const paths: string[] = [];
+                  for (const p of proofs) paths.push(await uploadFile('chat-media', o.conversationId ?? o.id, p));
+                  await markDelivered(o.id, deliveryNote.trim(), paths);
+                  setDeliverOpen(false); setProofs([]);
+                })} />
               <Button label="تراجع" variant="outline" style={{ flex: 1 }} onPress={() => setDeliverOpen(false)} />
             </View>
           </Card>
@@ -276,6 +299,8 @@ const styles = StyleSheet.create({
   box: { width: 26, height: 26, borderRadius: 7, borderWidth: 2, borderColor: colors.lineStrong, alignItems: 'center', justifyContent: 'center' },
   boxOn: { backgroundColor: colors.success, borderColor: colors.success },
   dispute: { gap: space(2), marginTop: space(3), borderColor: colors.danger + '88', backgroundColor: colors.dangerSoft },
+  proof: { width: 72, height: 72, borderRadius: radius.md },
+  addProof: { width: 72, height: 72, borderRadius: radius.md, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.lineStrong, alignItems: 'center', justifyContent: 'center', gap: 2 },
   delivery: { gap: space(2), marginTop: space(4), borderColor: colors.success + '55' },
   item: { flexDirection: 'row', alignItems: 'center', gap: space(3), marginTop: space(3) },
   itemImage: { width: 84, height: 84, borderRadius: radius.md },

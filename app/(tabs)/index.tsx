@@ -13,6 +13,7 @@ import { ar } from '../../src/i18n/ar';
 import { colors, fonts, radius, space } from '../../src/theme';
 import { textStart } from '../../src/lib/rtl';
 import { useCurrency } from '../../src/lib/currency';
+import { useNotifications } from '../../src/lib/notifications';
 
 function CategoryTile({ k }: { k: CategoryKey }) {
   return (
@@ -31,6 +32,7 @@ function CategoryTile({ k }: { k: CategoryKey }) {
 export default function Home() {
   useCurrency();
   const { session } = useAuth();
+  const { unread } = useNotifications();
   const { data: wallet } = useQuery(() => fetchWallet(session?.user.id), emptyWallet, [session?.user.id]);
   const { data: stores } = useQuery(fetchTopStores, []);
   const { data: offers } = useQuery(fetchOffers, [] as ListingCardData[]);
@@ -43,7 +45,11 @@ export default function Home() {
         <View style={styles.topSpacer} />
         <Image source={require('../../assets/x/logo.png')} style={styles.logo} contentFit="contain"
           accessibilityLabel={`${ar.appName} - ${ar.tagline}`} />
-        <IconButton icon="notifications-outline" label={ar.home.notifications} />
+        <View>
+          <IconButton icon="notifications-outline" label={unread ? `${ar.home.notifications}، ${unread} جديدة` : ar.home.notifications}
+            onPress={() => router.push(session ? '/notifications' : '/login')} />
+          {unread > 0 && <View style={styles.bellBadge}><Num size={10}>{unread > 9 ? '9+' : unread}</Num></View>}
+        </View>
       </View>
 
       <View style={styles.search}>
@@ -102,6 +108,7 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 72, marginHorizontal: -space(2) },
   logo: { width: 170, height: 62 },
   topSpacer: { width: 44 },
+  bellBadge: { position: 'absolute', top: 4, end: 2, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: colors.danger, alignItems: 'center', justifyContent: 'center' },
   search: {
     flexDirection: 'row', alignItems: 'center', gap: space(2), height: 50, borderRadius: radius.pill, marginTop: space(2),
     backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, paddingHorizontal: space(4),

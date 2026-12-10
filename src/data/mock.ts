@@ -107,7 +107,7 @@ export const conversations: Conversation[] = [
   { id: 'c2', name: 'متجر الأسطورة', last: 'البدلات كلها موجودة بالحساب', when: 'أمس', unread: 0, online: false, image: require('../../assets/x/chest-sm.png') },
   { id: 'c3', name: 'دعم إنزال', last: 'أهلًا، كيف بنقدر نساعدك؟', when: 'الإثنين', unread: 0, online: true, image: require('../../assets/icon.png') },
 ];
-export type ChatMessage = { id: string; mine: boolean; body: string; at: string; system?: boolean; support?: boolean };
+export type ChatMessage = { id: string; mine: boolean; body: string; at: string; system?: boolean; support?: boolean; attachments?: string[] };
 export const chatMessages: ChatMessage[] = [
   { id: 'm0', mine: false, system: true, body: 'تم إنشاء الطلب INZ-482915 والمبلغ محجوز بأمان', at: '10:24 م' },
   { id: 'm1', mine: false, body: 'أهلًا، استلمت طلبك، بجهز الحساب هسه', at: '10:30 م' },
