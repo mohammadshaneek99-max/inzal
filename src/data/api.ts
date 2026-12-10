@@ -792,13 +792,13 @@ export async function fetchAdminQueues() {
   if (!isLive) return mock.adminQueues;
   const [t, w, d, l] = await Promise.all([
     db().from('topups').select('id, reference, amount, method, local_method, transfer_ref, chain_tx_hash, sender_name, created_at').eq('status', 'pending').order('created_at'),
-    db().from('withdrawals').select('id, reference, amount, destination, created_at, user:profiles(display_name)').eq('status', 'pending').order('created_at'),
+    db().from('withdrawals').select('id, reference, amount, fee, method, provider, destination, created_at, user:profiles(display_name)').eq('status', 'pending').order('created_at'),
     db().from('orders').select('id, number, dispute_reason, total, disputed_at, conversation_id').eq('status', 'disputed').order('disputed_at'),
     db().from('orders').select('id, number, total, listing_snapshot, created_at').gte('total', 1000).in('status', ['paid', 'accepted', 'delivered']).order('created_at', { ascending: false }),
   ]);
   return {
     topups: (t.data ?? []).map((x: Record<string, any>) => ({ id: x.id, user: x.sender_name ?? (x.method === 'usdt_trc20' ? 'USDT TRC20' : ''), method: x.method === 'usdt_trc20' ? `TXID ${x.chain_tx_hash ?? ''}` : x.local_method ?? '', amount: Number(x.amount), ref: x.transfer_ref ?? x.reference, when: ago(x.created_at) })),
-    withdrawals: (w.data ?? []).map((x: Record<string, any>) => ({ id: x.id, user: x.user?.display_name ?? '', amount: Number(x.amount), address: `${String(x.destination).slice(0, 6)}...${String(x.destination).slice(-5)}`, when: ago(x.created_at) })),
+    withdrawals: (w.data ?? []).map((x: Record<string, any>) => ({ id: x.id, user: x.user?.display_name ?? '', amount: Number(x.amount), fee: Number(x.fee ?? 0), method: String(x.provider ?? x.method), address: String(x.destination), when: ago(x.created_at) })),
     disputes: (d.data ?? []).map((x: Record<string, any>) => ({ id: x.id, order: x.number, reason: x.dispute_reason ?? '', amount: Number(x.total), when: ago(x.disputed_at), conversationId: (x.conversation_id ?? null) as string | null })),
     largeOrders: (l.data ?? []).map((x: Record<string, any>) => ({ id: x.id, order: x.number, amount: Number(x.total), title: x.listing_snapshot?.title ?? '', when: ago(x.created_at) })),
   };
@@ -861,3 +861,65 @@ export async function fetchApplications(): Promise<Application[]> {
 }
 export const reviewApplication = (id: string, approve: boolean) =>
   rpc('admin_review_application', { p_application_id: id, p_approve: approve, p_note: null });
+
+// ---------------------------------------------------------------------------
+// Admin tools
+// ---------------------------------------------------------------------------
+export type Verification = { storeId: string; storeName: string; last4: string; docPath: string; selfiePath: string; videoPath: string | null; when: string };
+export async function fetchVerifications(): Promise<Verification[]> {
+  if (!isLive) return [];
+  const { data, error } = await db().rpc('admin_list_verifications', { p_status: 'pending' });
+  if (error) throw error;
+  return (data ?? []).map((v: Record<string, any>) => ({
+    storeId: v.store_id, storeName: v.store_name, last4: v.national_id_last4, docPath: v.id_document_path,
+    selfiePath: v.selfie_path, videoPath: v.video_path ?? null, when: ago(v.submitted_at),
+  }));
+}
+export const reviewVerification = (storeId: string, approve: boolean) => rpc('admin_review_verification', { p_store_id: storeId, p_approve: approve });
+export async function revealNationalId(storeId: string) {
+  const { data, error } = await db().rpc('admin_reveal_national_id', { p_store_id: storeId, p_purpose: 'مراجعة طلب التوثيق' });
+  if (error) throw error;
+  return data as string;
+}
+
+export type AdminListing = { id: string; title: string; price: number; status: string; store: string; category: string; image: Img };
+export async function adminSearchListings(q: string): Promise<AdminListing[]> {
+  if (!isLive) return [];
+  let query = db().from('listings').select('id, title, price_usdt, status, cover_path, category:categories(slug, name_ar), store:stores(name)')
+    .neq('status', 'removed').order('created_at', { ascending: false }).limit(40);
+  if (q.trim()) query = query.ilike('title', `%${q.trim().replace(/[%_]/g, '')}%`);
+  const { data, error } = await query;
+  if (error) throw error;
+  return (data ?? []).map((l: Record<string, any>) => ({
+    id: l.id, title: l.title, price: Number(l.price_usdt), status: l.status, store: l.store?.name ?? '',
+    category: l.category?.name_ar ?? '', image: mediaUrl(l.cover_path, l.category?.slug),
+  }));
+}
+export const adminUpdateListing = (id: string, p: { status?: 'active' | 'paused' | 'removed'; price?: number; reason?: string }) =>
+  rpc('admin_update_listing', { p_listing_id: id, p_status: p.status ?? null, p_price: p.price ?? null, p_reason: p.reason ?? null });
+export const adminSetPaymentMethod = (m: PaymentMethod) => rpc('admin_set_payment_method', {
+  p_key: m.key, p_topup_fee_percent: m.topupFeePercent, p_topup_min: m.topupMin, p_withdraw_fee_percent: m.withdrawFeePercent,
+  p_withdraw_fee_fixed: m.withdrawFeeFixed, p_withdraw_min: m.withdrawMin, p_topup_enabled: m.topup, p_withdraw_enabled: m.withdraw, p_is_active: m.active,
+});
+
+export type DisputeDetail = {
+  id: string; number: string; title: string; total: number; status: OrderStatus; buyer: string; store: string;
+  reason: string | null; sellerResponse: string | null; deliveryNote: string | null; proofPaths: string[]; evidencePaths: string[];
+  conversationId: string | null; deliveredAt: string | null; disputedAt: string | null; resolutionNote: string | null; refunded: number;
+};
+export async function fetchDisputeDetail(number: string): Promise<DisputeDetail | null> {
+  if (!isLive) return null;
+  const { data, error } = await db().from('orders')
+    .select('id, number, listing_snapshot, total, status, dispute_reason, seller_response, delivery_note, delivery_proof_paths, dispute_evidence_paths, conversation_id, delivered_at, disputed_at, resolution_note, refunded_amount, buyer:profiles!orders_buyer_id_fkey(display_name), store:stores(name)')
+    .eq('number', number).maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+  const o = data as Record<string, any>;
+  return {
+    id: o.id, number: o.number, title: o.listing_snapshot?.title ?? '', total: Number(o.total), status: o.status,
+    buyer: o.buyer?.display_name ?? '', store: o.store?.name ?? '', reason: o.dispute_reason, sellerResponse: o.seller_response,
+    deliveryNote: o.delivery_note, proofPaths: (o.delivery_proof_paths ?? []).filter((p: string) => p !== 'chat'),
+    evidencePaths: o.dispute_evidence_paths ?? [], conversationId: o.conversation_id, deliveredAt: o.delivered_at,
+    disputedAt: o.disputed_at, resolutionNote: o.resolution_note, refunded: Number(o.refunded_amount ?? 0),
+  };
+}

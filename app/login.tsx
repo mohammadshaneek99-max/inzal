@@ -158,6 +158,12 @@ export default function LoginScreen() {
       <Pressable accessibilityRole="button" onPress={() => router.replace('/')} style={{ marginTop: space(6) }}>
         <Label size={13} color={colors.muted} align="center">تصفح بدون تسجيل</Label>
       </Pressable>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 4, marginTop: space(5) }}>
+        <Label size={12} color={colors.muted}>بتسجيلك بتوافق على</Label>
+        <Pressable accessibilityRole="link" onPress={() => router.push('/legal/terms')}><Label size={12} weight="bold" color={colors.primaryBright}>الشروط والأحكام</Label></Pressable>
+        <Label size={12} color={colors.muted}>و</Label>
+        <Pressable accessibilityRole="link" onPress={() => router.push('/legal/privacy')}><Label size={12} weight="bold" color={colors.primaryBright}>سياسة الخصوصية</Label></Pressable>
+      </View>
     </Screen>
   );
 }

@@ -1,31 +1,37 @@
-import { Ionicons } from '@expo/vector-icons';
-import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import { Field, requireAuth, Segmented } from '../src/components/kit';
-import { Card, Label, Num, Screen, ScreenHeader, money } from '../src/components/ui';
-import { router } from 'expo-router';
-import { decideWithdrawal, fetchAdminQueues, fetchApplications, fetchFxRates, resolveDispute, reviewApplication, reviewTopup, setFxRate, type Application } from '../src/data/api';
+import { Image } from 'expo-image';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState, type ReactNode } from 'react';
+import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { Chip, ConfirmDialog, EmptyState, Field, requireAuth } from '../src/components/kit';
+import { Card, Label, Num, Pill, Screen, ScreenHeader, usd } from '../src/components/ui';
+import {
+  adminSearchListings, adminSetPaymentMethod, adminUpdateListing, decideWithdrawal, fetchAdminQueues, fetchApplications,
+  fetchFxRates, fetchPaymentMethods, fetchVerifications, revealNationalId, reviewApplication, reviewTopup, reviewVerification,
+  setFxRate, type AdminListing, type Application, type PaymentMethod, type Verification,
+} from '../src/data/api';
 import { adminQueues as demoQueues } from '../src/data/mock';
-
-const emptyQueues: typeof demoQueues = { topups: [], withdrawals: [], disputes: [], largeOrders: [] };
+import { ar } from '../src/i18n/ar';
+import { useAuth } from '../src/lib/auth';
 import { errorText } from '../src/lib/errors';
 import { isLive } from '../src/lib/supabase';
+import { signedUrls } from '../src/lib/upload';
 import { useQuery } from '../src/lib/useQuery';
-import { ar } from '../src/i18n/ar';
 import { colors, radius, space } from '../src/theme';
 
-type Tab = 'topups' | 'withdrawals' | 'disputes' | 'stores' | 'fx' | 'large';
+const emptyQueues: typeof demoQueues = { topups: [], withdrawals: [], disputes: [], largeOrders: [] };
+
+type Tab = 'topups' | 'withdrawals' | 'disputes' | 'verify' | 'stores' | 'listings' | 'methods' | 'fx' | 'large';
 
 function Act({ label, tone, onPress }: { label: string; tone: 'ok' | 'no' | 'plain'; onPress?: () => void }) {
   const bg = tone === 'ok' ? colors.success : tone === 'no' ? 'transparent' : colors.primary;
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={[styles.act, { backgroundColor: bg }, tone === 'no' && { borderWidth: 1, borderColor: colors.danger }]}>
-      <Label size={13} weight="bold" color={tone === 'no' ? colors.danger : colors.text}>{label}</Label>
+      <Label size={13} weight="bold" color={tone === 'no' ? colors.danger : colors.text} align="center">{label}</Label>
     </Pressable>
   );
 }
 
-function Row({ title, sub, amount, children }: { title: string; sub: string; amount: number; children: React.ReactNode }) {
+function Row({ title, sub, amount, children }: { title: string; sub: string; amount?: number; children?: ReactNode }) {
   return (
     <Card style={{ gap: space(3) }}>
       <View style={styles.top}>
@@ -33,27 +39,140 @@ function Row({ title, sub, amount, children }: { title: string; sub: string; amo
           <Label size={15} weight="heavy">{title}</Label>
           <Label size={12} color={colors.muted}>{sub}</Label>
         </View>
-        <Num size={18} color={colors.gold}>{money(amount)}</Num>
+        {amount != null && <Num size={18} color={colors.gold}>{usd(amount)}</Num>}
       </View>
-      <View style={styles.acts}>{children}</View>
+      {children && <View style={styles.acts}>{children}</View>}
     </Card>
   );
 }
 
-function WithdrawalRow({ w, onPay, onReject }: {
-  w: { id: string; user: string; address: string; when: string; amount: number }; onPay: (ref: string) => void; onReject: () => void;
+function WithdrawalRow({ w, methodName, onPay, onReject }: {
+  w: { id: string; user: string; address: string; when: string; amount: number; fee: number; method: string };
+  methodName: (k: string) => string; onPay: (ref: string) => void; onReject: () => void;
 }) {
   const [ref, setRef] = useState('');
   return (
-    <Row title={w.user} sub={`USDT TRC20 • ${w.address} • ${w.when}`} amount={w.amount}>
+    <Row title={w.user} sub={`${methodName(w.method)} • ${w.address} • الرسوم ${usd(w.fee)} • يستلم ${usd(w.amount - w.fee)} • ${w.when}`} amount={w.amount}>
       <View style={{ flex: 1, gap: space(2) }}>
-        <Field placeholder="رقم عملية التحويل (TX)" value={ref} onChangeText={setRef} autoCapitalize="none" />
+        <Field placeholder="رقم عملية التحويل" value={ref} onChangeText={setRef} autoCapitalize="none" />
         <View style={styles.acts}>
           <Act label={ar.admin.pay} tone="ok" onPress={() => onPay(ref.trim())} />
           <Act label={ar.admin.reject} tone="no" onPress={onReject} />
         </View>
       </View>
     </Row>
+  );
+}
+
+/** Identity documents are in a private bucket; admins get short-lived links. */
+function VerificationCard({ v, onDecide }: { v: Verification; onDecide: (approve: boolean) => void }) {
+  const paths = [v.docPath, v.selfiePath];
+  const { data: urls } = useQuery(() => signedUrls('verification', paths), [] as string[], [paths.join('|')]);
+  const [nid, setNid] = useState<string | null>(null);
+  return (
+    <Card style={{ gap: space(3) }}>
+      <View style={styles.top}>
+        <Label size={15} weight="heavy" style={{ flex: 1 }}>{v.storeName}</Label>
+        <Label size={12} color={colors.muted}>{v.when}</Label>
+      </View>
+      <View style={{ flexDirection: 'row', gap: space(2) }}>
+        {urls.map((u, i) => <Image key={u} source={{ uri: u }} style={styles.doc} contentFit="cover" accessibilityLabel={i === 0 ? 'صورة الهوية' : 'سيلفي مع الهوية'} />)}
+      </View>
+      <View style={styles.top}>
+        <Label size={13} color={colors.textSoft} style={{ flex: 1 }}>{nid ? `الرقم الوطني: ${nid}` : `الرقم الوطني ينتهي بـ ${v.last4}`}</Label>
+        {!nid && (
+          <Pressable accessibilityRole="button" onPress={async () => { try { setNid(await revealNationalId(v.storeId)); } catch { setNid('—'); } }}>
+            <Label size={12} weight="bold" color={colors.primaryBright}>اكشف (بينسجّل)</Label>
+          </Pressable>
+        )}
+      </View>
+      <View style={styles.acts}>
+        <Act label="وثّق المتجر" tone="ok" onPress={() => onDecide(true)} />
+        <Act label="ارفض" tone="no" onPress={() => onDecide(false)} />
+      </View>
+    </Card>
+  );
+}
+
+function ListingsAdmin({ act }: { act: (fn: () => Promise<void>) => Promise<void> }) {
+  const [q, setQ] = useState('');
+  const [query, setQuery] = useState('');
+  const { data: rows, reload } = useQuery(() => adminSearchListings(query), [] as AdminListing[], [query]);
+  const [price, setPrice] = useState<Record<string, string>>({});
+  const [removing, setRemoving] = useState<AdminListing | null>(null);
+  const run = (fn: () => Promise<void>) => act(async () => { await fn(); await reload(); });
+  return (
+    <View style={{ gap: space(3) }}>
+      <Field placeholder="ابحث باسم المنتج" icon="search" value={q} onChangeText={setQ} returnKeyType="search" onSubmitEditing={() => setQuery(q)} />
+      {rows.length === 0 && <EmptyState text="ما في منتجات" icon="cube-outline" />}
+      {rows.map((l) => (
+        <Card key={l.id} style={{ gap: space(3) }}>
+          <Pressable accessibilityRole="button" onPress={() => router.push(`/listing/${l.id}`)} style={styles.top}>
+            <Image source={l.image} style={styles.thumb} contentFit="cover" />
+            <View style={{ flex: 1, gap: 2 }}>
+              <Label size={14} weight="heavy" numberOfLines={2}>{l.title}</Label>
+              <Label size={12} color={colors.muted}>{`${l.store} • ${l.category}`}</Label>
+              <View style={styles.top}>
+                <Num size={15} color={colors.gold}>{usd(l.price)}</Num>
+                <Pill tone={l.status === 'active' ? 'success' : 'gold'}>{l.status === 'active' ? 'منشور' : l.status === 'paused' ? 'موقوف' : l.status === 'sold' ? 'انباع' : l.status}</Pill>
+              </View>
+            </View>
+          </Pressable>
+          {l.status !== 'sold' && (
+            <View style={{ flexDirection: 'row', gap: space(2), alignItems: 'center' }}>
+              <View style={{ flex: 1 }}>
+                <Field placeholder="سعر جديد $" keyboardType="decimal-pad" value={price[l.id] ?? ''} onChangeText={(v) => setPrice((p) => ({ ...p, [l.id]: v }))} />
+              </View>
+              <Act label="غيّر السعر" tone="plain" onPress={() => { const n = Number(price[l.id]); if (n > 0) run(() => adminUpdateListing(l.id, { price: n, reason: 'تعديل سعر من الإدارة' })); }} />
+            </View>
+          )}
+          {l.status !== 'sold' && (
+            <View style={styles.acts}>
+              {l.status === 'active'
+                ? <Act label="أوقف" tone="plain" onPress={() => run(() => adminUpdateListing(l.id, { status: 'paused', reason: 'إيقاف من الإدارة' }))} />
+                : <Act label="انشر" tone="ok" onPress={() => run(() => adminUpdateListing(l.id, { status: 'active' }))} />}
+              <Act label="احذف" tone="no" onPress={() => setRemoving(l)} />
+            </View>
+          )}
+        </Card>
+      ))}
+      <ConfirmDialog visible={!!removing} danger title="تحذف المنتج؟" message={removing?.title} confirmLabel="احذف"
+        onCancel={() => setRemoving(null)}
+        onConfirm={() => { const l = removing; setRemoving(null); if (l) run(() => adminUpdateListing(l.id, { status: 'removed', reason: 'حذف من الإدارة' })); }} />
+    </View>
+  );
+}
+
+function MethodEditor({ m, onSave }: { m: PaymentMethod; onSave: (m: PaymentMethod) => void }) {
+  const [d, setD] = useState({
+    topupFee: String(m.topupFeePercent), topupMin: String(m.topupMin), wFee: String(m.withdrawFeePercent),
+    wFixed: String(m.withdrawFeeFixed), wMin: String(m.withdrawMin),
+  });
+  const [flags, setFlags] = useState({ topup: m.topup, withdraw: m.withdraw, active: m.active });
+  const f = (k: keyof typeof d) => (v: string) => setD((x) => ({ ...x, [k]: v }));
+  return (
+    <Card style={{ gap: space(3) }}>
+      <View style={styles.top}>
+        <Label size={15} weight="heavy" style={{ flex: 1 }}>{m.name}</Label>
+        <Label size={12} color={colors.muted}>مفعّلة</Label>
+        <Switch value={flags.active} onValueChange={(v) => setFlags((x) => ({ ...x, active: v }))} trackColor={{ true: colors.success, false: colors.surfaceHigh }} thumbColor="#fff" />
+      </View>
+      <View style={styles.top}>
+        <Chip label="شحن" active={flags.topup} onPress={() => setFlags((x) => ({ ...x, topup: !x.topup }))} />
+        <Chip label="سحب" active={flags.withdraw} onPress={() => setFlags((x) => ({ ...x, withdraw: !x.withdraw }))} />
+      </View>
+      <View style={styles.grid}>
+        <View style={styles.cell}><Field label="عمولة الشحن %" keyboardType="decimal-pad" value={d.topupFee} onChangeText={f('topupFee')} /></View>
+        <View style={styles.cell}><Field label="أقل شحن $" keyboardType="decimal-pad" value={d.topupMin} onChangeText={f('topupMin')} /></View>
+        <View style={styles.cell}><Field label="عمولة السحب %" keyboardType="decimal-pad" value={d.wFee} onChangeText={f('wFee')} /></View>
+        <View style={styles.cell}><Field label="رسوم سحب ثابتة $" keyboardType="decimal-pad" value={d.wFixed} onChangeText={f('wFixed')} /></View>
+        <View style={styles.cell}><Field label="أقل سحب $ (20+)" keyboardType="decimal-pad" value={d.wMin} onChangeText={f('wMin')} /></View>
+      </View>
+      <Act label="احفظ" tone="ok" onPress={() => onSave({
+        ...m, topupFeePercent: Number(d.topupFee) || 0, topupMin: Number(d.topupMin) || 1, withdrawFeePercent: Number(d.wFee) || 0,
+        withdrawFeeFixed: Number(d.wFixed) || 0, withdrawMin: Number(d.wMin) || 20, topup: flags.topup, withdraw: flags.withdraw, active: flags.active,
+      })} />
+    </Card>
   );
 }
 
@@ -67,8 +186,8 @@ function FxRates({ onSave }: { onSave: (code: 'JOD' | 'SAR', perUsd: number) => 
       {(['JOD', 'SAR'] as const).map((c) => (
         <View key={c} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space(3) }}>
           <View style={{ flex: 1 }}>
-            <Field label={c === 'JOD' ? 'دينار أردني (د.أ)' : 'ريال سعودي (ر.س)'} keyboardType="decimal-pad"
-              placeholder={rates[c]?.toString() ?? ''} value={draft[c] ?? ''} onChangeText={(v) => setDraft((d) => ({ ...d, [c]: v }))} />
+            <Field label={c === 'JOD' ? `دينار أردني (حالياً ${rates[c] ?? '-'})` : `ريال سعودي (حالياً ${rates[c] ?? '-'})`} keyboardType="decimal-pad"
+              value={draft[c] ?? ''} onChangeText={(v) => setDraft((d) => ({ ...d, [c]: v }))} />
           </View>
           <Act label="احفظ" tone="ok" onPress={() => {
             const n = Number(draft[c]);
@@ -81,62 +200,75 @@ function FxRates({ onSave }: { onSave: (code: 'JOD' | 'SAR', perUsd: number) => 
 }
 
 function AdminScreen() {
-  const [tab, setTab] = useState<Tab>('topups');
+  const { profile } = useAuth();
+  const [tab, setTab] = useState<Tab>('disputes');
   const { data: q, reload: reloadQueues } = useQuery(fetchAdminQueues, isLive ? emptyQueues : demoQueues);
   const { data: apps, reload: reloadApps } = useQuery(fetchApplications, [] as Application[]);
-  const reload = async () => { await Promise.all([reloadQueues(), reloadApps()]); };
+  const { data: verifs, reload: reloadVerifs } = useQuery(fetchVerifications, [] as Verification[]);
+  const { data: methods, reload: reloadMethods } = useQuery(fetchPaymentMethods, [] as PaymentMethod[]);
+  const methodName = (k: string) => methods.find((m) => m.key === k)?.name ?? (k === 'usdt_trc20' ? 'USDT (TRC20)' : k);
+  const reload = useCallback(async () => { await Promise.all([reloadQueues(), reloadApps(), reloadVerifs(), reloadMethods()]); }, [reloadQueues, reloadApps, reloadVerifs, reloadMethods]);
+  useFocusEffect(useCallback(() => { reload(); }, [reload]));
   const [error, setError] = useState<string | null>(null);
+  const [ok, setOk] = useState<string | null>(null);
   const act = async (fn: () => Promise<void>) => {
     if (!isLive) return;
-    setError(null);
-    try { await fn(); await reload(); } catch (e) { setError(errorText(e)); }
+    setError(null); setOk(null);
+    try { await fn(); await reload(); setOk('تم.'); } catch (e) { setError(errorText(e)); }
   };
+
+  if (isLive && profile?.role !== 'admin') {
+    return <Screen><ScreenHeader title={ar.admin.title} /><EmptyState text="هاي الصفحة للإدارة بس" icon="lock-closed-outline" /></Screen>;
+  }
+
+  const tabs: { key: Tab; label: string; badge?: number }[] = [
+    { key: 'disputes', label: 'نزاعات', badge: q.disputes.length },
+    { key: 'topups', label: 'شحن', badge: q.topups.length },
+    { key: 'withdrawals', label: 'سحب', badge: q.withdrawals.length },
+    { key: 'verify', label: 'توثيق', badge: verifs.length },
+    { key: 'stores', label: 'طلبات متاجر', badge: apps.length },
+    { key: 'listings', label: 'المنتجات' },
+    { key: 'methods', label: 'طرق الدفع' },
+    { key: 'fx', label: 'الصرف' },
+    { key: 'large', label: 'طلبات كبيرة', badge: q.largeOrders.length },
+  ];
+
   return (
     <Screen>
       <ScreenHeader title={ar.admin.title} />
-      {q.largeOrders.length > 0 && (
-        <Pressable onPress={() => setTab('large')} style={styles.alert} accessibilityRole="button">
-          <Ionicons name="notifications" size={20} color={colors.gold} />
-          <Label size={14} weight="bold" style={{ flex: 1 }}>{`${ar.admin.large}: ${q.largeOrders.length}`}</Label>
-          <Ionicons name="chevron-back" size={18} color={colors.gold} />
-        </Pressable>
-      )}
-      <Segmented<Tab> value={tab} onChange={setTab} options={[
-        { key: 'topups', label: 'شحن', badge: q.topups.length },
-        { key: 'withdrawals', label: 'سحب', badge: q.withdrawals.length },
-        { key: 'disputes', label: 'نزاعات', badge: q.disputes.length },
-        { key: 'stores', label: 'متاجر', badge: apps.length },
-        { key: 'fx', label: 'الصرف' },
-      ]} />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -space(4) }}
+        contentContainerStyle={{ gap: space(2), paddingHorizontal: space(4) }}>
+        {tabs.map((t) => <Chip key={t.key} label={t.badge ? `${t.label} (${t.badge})` : t.label} active={tab === t.key} onPress={() => setTab(t.key)} />)}
+      </ScrollView>
       {error && <Label size={14} color={colors.danger} align="center" style={{ marginTop: space(3) }}>{error}</Label>}
+      {ok && !error && <Label size={13} color={colors.success} align="center" style={{ marginTop: space(3) }}>{ok}</Label>}
       <View style={{ gap: space(3), marginTop: space(4) }}>
-        {tab === 'topups' && q.topups.map((t) => (
+        {tab === 'disputes' && (q.disputes.length === 0 ? <EmptyState text="ما في نزاعات مفتوحة" icon="shield-checkmark-outline" /> : q.disputes.map((d) => (
+          <Row key={d.id} title={d.order} sub={`${d.reason} • ${d.when}`} amount={d.amount}>
+            <Act label="افتح ملف النزاع" tone="plain" onPress={() => router.push(`/admin-dispute/${d.order}`)} />
+          </Row>
+        )))}
+        {tab === 'topups' && (q.topups.length === 0 ? <EmptyState text="ما في طلبات شحن" icon="arrow-down-circle-outline" /> : q.topups.map((t) => (
           <Row key={t.id} title={t.user} sub={`${t.method} • ${ar.admin.ref}: ${t.ref} • ${t.when}`} amount={t.amount}>
             <Act label={ar.admin.approve} tone="ok" onPress={() => act(() => reviewTopup(t.id, true))} />
             <Act label={ar.admin.reject} tone="no" onPress={() => act(() => reviewTopup(t.id, false))} />
           </Row>
-        ))}
-        {tab === 'withdrawals' && q.withdrawals.map((w) => (
-          <WithdrawalRow key={w.id} w={w} onPay={(ref) => act(() => decideWithdrawal(w.id, true, ref))}
+        )))}
+        {tab === 'withdrawals' && (q.withdrawals.length === 0 ? <EmptyState text="ما في طلبات سحب" icon="arrow-up-circle-outline" /> : q.withdrawals.map((w) => (
+          <WithdrawalRow key={w.id} w={w} methodName={methodName} onPay={(ref) => act(() => decideWithdrawal(w.id, true, ref))}
             onReject={() => act(() => decideWithdrawal(w.id, false))} />
-        ))}
-        {tab === 'disputes' && q.disputes.map((d) => (
-          <Row key={d.id} title={d.order} sub={`${d.reason} • ${d.when}`} amount={d.amount}>
-            {d.conversationId && <Act label="ادخل المحادثة كدعم" tone="plain" onPress={() => router.push(`/chat/${d.conversationId}`)} />}
-            <Act label="رجّع المبلغ للمشتري" tone="ok" onPress={() => act(() => resolveDispute(d.id, d.amount, 'قرار الإدارة: استرجاع كامل'))} />
-            <Act label="الحق مع البائع" tone="no" onPress={() => act(() => resolveDispute(d.id, 0, 'قرار الإدارة: الحق مع البائع'))} />
+        )))}
+        {tab === 'verify' && (verifs.length === 0 ? <EmptyState text="ما في طلبات توثيق" icon="id-card-outline" /> : verifs.map((v) => (
+          <VerificationCard key={v.storeId} v={v} onDecide={(a) => act(() => reviewVerification(v.storeId, a))} />
+        )))}
+        {tab === 'stores' && (apps.length === 0 ? <EmptyState text="ما في طلبات متاجر" icon="storefront-outline" /> : apps.map((a) => (
+          <Row key={a.id} title={a.name} sub={`inzal/${a.slug} • ${a.when}`}>
+            <Act label={ar.admin.approve} tone="ok" onPress={() => act(() => reviewApplication(a.id, true))} />
+            <Act label={ar.admin.reject} tone="no" onPress={() => act(() => reviewApplication(a.id, false))} />
           </Row>
-        ))}
-        {tab === 'stores' && apps.map((a) => (
-          <Card key={a.id} style={{ gap: space(3) }}>
-            <Label size={15} weight="heavy">{a.name}</Label>
-            <Label size={12} color={colors.muted}>{`inzal/${a.slug} • ${a.when}`}</Label>
-            <View style={styles.acts}>
-              <Act label={ar.admin.approve} tone="ok" onPress={() => act(() => reviewApplication(a.id, true))} />
-              <Act label={ar.admin.reject} tone="no" onPress={() => act(() => reviewApplication(a.id, false))} />
-            </View>
-          </Card>
-        ))}
+        )))}
+        {tab === 'listings' && <ListingsAdmin act={act} />}
+        {tab === 'methods' && methods.map((m) => <MethodEditor key={m.key} m={m} onSave={(x) => act(() => adminSetPaymentMethod(x))} />)}
         {tab === 'fx' && <FxRates onSave={(c, r) => act(() => setFxRate(c, r))} />}
         {tab === 'large' && q.largeOrders.map((l) => (
           <Row key={l.id} title={l.order} sub={`${l.title} • ${l.when}`} amount={l.amount}>
@@ -149,13 +281,13 @@ function AdminScreen() {
 }
 
 const styles = StyleSheet.create({
-  alert: {
-    flexDirection: 'row', alignItems: 'center', gap: space(3), padding: space(4), borderRadius: radius.lg, marginBottom: space(4),
-    backgroundColor: colors.goldSoft, borderWidth: 1, borderColor: 'rgba(247,183,49,0.45)',
-  },
   top: { flexDirection: 'row', alignItems: 'center', gap: space(3) },
   acts: { flexDirection: 'row', gap: space(2) },
-  act: { flex: 1, height: 40, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
+  act: { flex: 1, minHeight: 40, paddingHorizontal: space(2), borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
+  doc: { flex: 1, height: 140, borderRadius: radius.md, backgroundColor: colors.surface },
+  thumb: { width: 64, height: 64, borderRadius: radius.md },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -space(1) },
+  cell: { width: '50%', padding: space(1) },
 });
 
 export default requireAuth(AdminScreen, 'لوحة الإدارة');

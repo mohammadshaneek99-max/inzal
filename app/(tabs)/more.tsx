@@ -75,7 +75,8 @@ export default function MoreScreen() {
       <Card style={styles.group}>
         <MenuRow icon="help-circle" label="مركز المساعدة" onPress={() => router.push('/help')} />
         {!needsSignIn && <MenuRow icon="chatbubbles" label="الدعم الفني" onPress={() => router.push('/support')} />}
-        <MenuRow icon="document-text" label={ar.more.terms} />
+        <MenuRow icon="document-text" label={ar.more.terms} onPress={() => router.push('/legal/terms')} />
+        <MenuRow icon="shield" label="سياسة الخصوصية" onPress={() => router.push('/legal/privacy')} />
         {!needsSignIn && (
           <MenuRow icon="log-out" label={ar.more.logout} tone="danger"
             onPress={async () => { await signOut(); router.replace('/login'); }} />

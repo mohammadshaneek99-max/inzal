@@ -15,6 +15,7 @@ import { colors, radius, space } from '../src/theme';
 import { textEnd } from '../src/lib/rtl';
 
 type Method = 'usdt' | 'agents';
+const AGENTS_ENABLED = false;
 
 function MethodCard({ active, onPress, title, sub, icon }: {
   active: boolean; onPress: () => void; title: string; sub: string; icon: React.ReactNode;
@@ -138,7 +139,9 @@ function UsdtForm({ address, min }: { address: string; min: number }) {
 }
 
 function Topup() {
-  const [method, setMethod] = useState<Method>('agents');
+  // Top-up agents are hidden until the first agents are added; flip this to bring the option back.
+  const agentsEnabled = AGENTS_ENABLED;
+  const [method, setMethod] = useState<Method>(agentsEnabled ? 'agents' : 'usdt');
   const [picked, setPicked] = useState<Agent | null>(null);
   const [sentRef, setSentRef] = useState<string | null>(null);
   const { data: agents } = useQuery(fetchAgents, [] as Agent[]);
@@ -168,8 +171,8 @@ function Topup() {
       <View style={styles.methods}>
         <MethodCard active={method === 'usdt'} onPress={() => setMethod('usdt')} title={ar.topup.usdt} sub={ar.topup.usdtSub}
           icon={<View style={styles.tether}><Label size={22} weight="heavy" align="center">₮</Label></View>} />
-        <MethodCard active={method === 'agents'} onPress={() => setMethod('agents')} title={ar.topup.agents} sub={ar.topup.agentsSub}
-          icon={<Ionicons name="people" size={38} color="#A78BFA" />} />
+        {agentsEnabled && <MethodCard active={method === 'agents'} onPress={() => setMethod('agents')} title={ar.topup.agents} sub={ar.topup.agentsSub}
+          icon={<Ionicons name="people" size={38} color="#A78BFA" />} />}
       </View>
 
       {method === 'usdt' && (deposit ? <UsdtForm address={deposit.address} min={deposit.min} /> : (
@@ -180,7 +183,7 @@ function Topup() {
         </Card>
       ))}
 
-      {method === 'agents' && (
+      {agentsEnabled && method === 'agents' && (
         <View style={{ gap: space(2), marginTop: space(4) }}>
           {sentRef ? (
             <Card style={{ alignItems: 'center', gap: space(2) }}>
@@ -213,7 +216,7 @@ function Topup() {
 
       <Card style={{ gap: space(3), marginTop: space(5) }}>
         <Label size={15} weight="heavy">طرق الشحن والعمولات</Label>
-        {methods.map((m) => (
+        {methods.filter((m) => agentsEnabled || m.channel !== 'local').map((m) => (
           <View key={m.key} style={[styles.feeRow, !m.active && { opacity: 0.5 }]}>
             <View style={{ flex: 1, gap: 2 }}>
               <Label size={14} weight="bold">{m.name}</Label>
