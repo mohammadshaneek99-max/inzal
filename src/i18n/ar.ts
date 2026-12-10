@@ -97,7 +97,7 @@ export const ar = {
   },
   store: { listings: 'المعروضات', deals: 'صفقة', rating: 'تقييم', response: 'سرعة الرد', minutes: 'دقائق', follow: 'متابعة', chat: 'مراسلة' },
   withdraw: {
-    title: 'سحب الرصيد', available: 'المتاح للسحب', amount: 'المبلغ', min: 'الحد الأدنى للسحب $50', address: 'عنوان USDT (TRC20)',
+    title: 'سحب الرصيد', available: 'المتاح للسحب', amount: 'المبلغ', min: 'الحد الأدنى للسحب $20', address: 'عنوان USDT (TRC20)',
     addressHint: 'أي تغيير بالعنوان بيتفعّل بعد 48 ساعة لحمايتك', fee: 'الرسوم', receive: 'رح يوصلك', submit: 'اطلب السحب',
     note: 'طلبات السحب بتتراجع يدويًا وبتتحوّل خلال 24 ساعة.',
   },

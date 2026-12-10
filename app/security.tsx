@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { StyleSheet, Switch, View } from 'react-native';
-import { Field, requireAuth } from '../src/components/kit';
+import { ConfirmDialog, Field, requireAuth } from '../src/components/kit';
+import { openTicket } from '../src/data/api';
 import { Button, Card, Label, Pill, Screen, ScreenHeader } from '../src/components/ui';
 import { useAppLock } from '../src/lib/appLock';
 import { useAuth } from '../src/lib/auth';
@@ -18,6 +19,8 @@ function SecurityScreen() {
   const [pw2, setPw2] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleteMsg, setDeleteMsg] = useState<string | null>(null);
 
   const changePassword = async () => {
     if (pw.length < 8) { setMsg({ ok: false, text: 'كلمة السر لازم تكون 8 أحرف على الأقل.' }); return; }
@@ -63,6 +66,23 @@ function SecurityScreen() {
           <Label size={13} color={colors.muted}>{`بتسجّل دخول بـ ${providers.includes('apple') ? 'Apple' : 'Google'}، فما في كلمة سر بإنزال. أمان حسابك من حساب ${providers.includes('apple') ? 'Apple' : 'Google'} تبعك.`}</Label>
         )}
       </Card>
+
+      <Card style={{ gap: space(2), marginTop: space(3), borderColor: colors.danger + '55' }}>
+        <Label size={15} weight="bold" color={colors.danger}>حذف الحساب</Label>
+        <Label size={12} color={colors.muted}>بنحذف حسابك وبياناتك خلال 30 يوم بعد ما نتأكد إنه ما في طلبات مفتوحة أو رصيد لازم يرجعلك.</Label>
+        {deleteMsg && <Label size={13} color={colors.success}>{deleteMsg}</Label>}
+        {!deleteMsg && <Button label="اطلب حذف حسابي" icon="trash-outline" variant="outline" onPress={() => setConfirmDelete(true)} />}
+      </Card>
+      <ConfirmDialog visible={confirmDelete} danger title="متأكد بدك تحذف حسابك؟"
+        message="رح نبعث طلب الحذف لفريق الدعم، وبيوصلك تأكيد بتذاكر الدعم." confirmLabel="احذف حسابي"
+        onCancel={() => setConfirmDelete(false)}
+        onConfirm={async () => {
+          setConfirmDelete(false);
+          try {
+            const ref = await openTicket('account', 'طلب حذف الحساب', 'المستخدم طلب حذف حسابه وكل بياناته من داخل التطبيق.');
+            setDeleteMsg(`وصل طلب الحذف (${ref}). بنتواصل معك بتذاكر الدعم.`);
+          } catch (e) { setMsg({ ok: false, text: errorText(e) }); }
+        }} />
     </Screen>
   );
 }

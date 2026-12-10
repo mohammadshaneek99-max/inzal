@@ -105,7 +105,7 @@ create table if not exists public.payment_methods (
   topup_min numeric(14, 2) not null default 1,
   withdraw_fee_percent numeric(5, 2) not null default 0 check (withdraw_fee_percent >= 0),
   withdraw_fee_fixed numeric(14, 2) not null default 0 check (withdraw_fee_fixed >= 0),
-  withdraw_min numeric(14, 2) not null default 50 check (withdraw_min >= 50),
+  withdraw_min numeric(14, 2) not null default 20 check (withdraw_min >= 20),
   eta_ar text,
   note_ar text,
   sort smallint not null default 0,

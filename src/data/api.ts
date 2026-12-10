@@ -339,8 +339,8 @@ export type PaymentMethod = {
   eta: string | null; note: string | null; active: boolean;
 };
 const demoMethods: PaymentMethod[] = [
-  { key: 'cliq', name: 'كليك (CliQ)', channel: 'local', topup: true, withdraw: true, topupFeePercent: 0, topupMin: 5, withdrawFeePercent: 0, withdrawFeeFixed: 0, withdrawMin: 50, eta: 'خلال ساعة', note: null, active: true },
-  { key: 'usdt_trc20', name: 'USDT (TRC20)', channel: 'usdt', topup: true, withdraw: true, topupFeePercent: 0, topupMin: 10, withdrawFeePercent: 0, withdrawFeeFixed: 1, withdrawMin: 50, eta: 'خلال 24 ساعة', note: null, active: true },
+  { key: 'cliq', name: 'كليك (CliQ)', channel: 'local', topup: true, withdraw: true, topupFeePercent: 0, topupMin: 5, withdrawFeePercent: 0, withdrawFeeFixed: 0, withdrawMin: 20, eta: 'خلال ساعة', note: null, active: true },
+  { key: 'usdt_trc20', name: 'USDT (TRC20)', channel: 'usdt', topup: true, withdraw: true, topupFeePercent: 0, topupMin: 10, withdrawFeePercent: 0, withdrawFeeFixed: 1, withdrawMin: 20, eta: 'خلال 24 ساعة', note: null, active: true },
 ];
 export async function fetchPaymentMethods(): Promise<PaymentMethod[]> {
   if (!isLive) return demoMethods;
@@ -609,7 +609,7 @@ async function attachMedia(listingId: string, photos: Picked[], video: Picked | 
   }
   const patch: Record<string, unknown> = {};
   if (paths[0] && replaceCover) patch.cover_path = paths[0];
-  if (video) patch.video_url = publicUrl('listing-media', await uploadFile('listing-media', listingId, video));
+  if (video) patch.video_url = publicUrl('listing-video', await uploadFile('listing-video', listingId, video));
   if (Object.keys(patch).length) {
     const { error } = await db().from('listings').update(patch).eq('id', listingId);
     if (error) throw error;

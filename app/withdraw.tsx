@@ -60,7 +60,7 @@ function WithdrawScreen() {
   };
 
   const showForm = !dest || editing;
-  const min = quote?.min ?? 50;
+  const min = quote?.min ?? 20;
   const tooLow = value > 0 && value < min;
 
   return (
