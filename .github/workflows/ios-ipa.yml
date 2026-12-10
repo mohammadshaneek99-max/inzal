@@ -5,6 +5,9 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: macos-15
@@ -50,3 +53,12 @@ jobs:
           name: Inzal-unsigned-ipa
           path: ${{ runner.temp }}/Inzal-unsigned.ipa
           retention-days: 30
+      - name: Publish the IPA as a release file (direct .ipa download)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="ios-build-${{ github.run_number }}"
+          gh release create "$TAG" "$RUNNER_TEMP/Inzal-unsigned.ipa" \
+            --repo "${{ github.repository }}" --target "${{ github.sha }}" \
+            --title "إنزال — نسخة آيفون ${{ github.run_number }}" \
+            --notes "ملف IPA غير موقّع من آخر تعديل (${{ github.sha }})." --latest
