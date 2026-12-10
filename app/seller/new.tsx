@@ -5,7 +5,10 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Chip, Field, requireAuth } from '../../src/components/kit';
 import { Button, Card, Label, Screen, ScreenHeader } from '../../src/components/ui';
 import { categoryIcons, categoryOrder, rankNames, type CategoryKey, type Rank } from '../../src/data/mock';
-import { createListing, fetchListingForEdit, fetchMyStoreIdentity, fetchRareItems, MAX_LISTING_PHOTOS, updateListing, type RareItem } from '../../src/data/api';
+import {
+  createListing, fetchListingForEdit, fetchMyOwnership, fetchMyStoreIdentity, fetchRareItems, MAX_LISTING_PHOTOS, setListingPlayerId, updateListing,
+  type RareItem,
+} from '../../src/data/api';
 import { parseVideoUrl, videoUrlProblem } from '../../src/lib/videoLinks';
 import { categoryKeyFor, popularityTypes, type PopularityType } from '../../src/data/filters';
 import { pickMedia, type Picked } from '../../src/lib/upload';
@@ -28,6 +31,8 @@ const linkStates: { key: LinkState; label: string }[] = [
 
 function NewListing() {
   const [cat, setCat] = useState<CategoryKey>('accounts');
+  // Kept private with the listing: buyers only see this account's past sales and disputes on Inzal.
+  const [gamePlayerId, setGamePlayerId] = useState('');
   const [rank, setRank] = useState<Rank>('conqueror');
   const { profile } = useAuth();
   const [title, setTitle] = useState('');
@@ -78,6 +83,7 @@ function NewListing() {
         setLinks({ email: sp.link_email, phone: sp.link_phone, facebook: sp.link_facebook, twitter: sp.link_twitter });
       }
     }).catch((e) => setError(errorText(e)));
+    fetchMyOwnership(editId).then((o) => setGamePlayerId(o.playerId ?? '')).catch(() => undefined);
   }, [editId]);
 
   const videoProblem = videoUrlProblem(videoUrl);
@@ -120,6 +126,8 @@ function NewListing() {
     if (!profile?.store_id) { setError('لازم يكون عندك متجر مفعّل أول.'); return; }
     if (!editId && photos.length === 0) { setError('أضف صورة وحدة على الأقل للمنتج.'); return; }
     if (videoProblem) { setError(videoProblem); return; }
+    const pid = gamePlayerId.replace(/\s/g, '');
+    if (cat === 'accounts' && !/^\d{5,15}$/.test(pid)) { setError('اكتب الـ Player ID تبع الحساب (أرقام بس، من 5 لـ 15 رقم). ما بيظهر للمشترين.'); return; }
     if (cat === 'popularity' && !subcategory) { setError('اختار نوع الشعبية: طيارات، سيارات وهدايا كبيرة، أو متفرقات.'); return; }
     setBusy(true); setError(null);
     try {
@@ -135,8 +143,10 @@ function NewListing() {
         photos, videoUrl: videoUrl.trim(),
         subcategory: cat === 'popularity' && subcategory ? subcategory : undefined,
       };
-      if (editId) await updateListing(editId, { ...fields, hasCover: existing.cover });
-      else await createListing({ storeId: profile.store_id, categorySlug: slugFor[cat], ...fields });
+      const listingId = editId
+        ? (await updateListing(editId, { ...fields, hasCover: existing.cover }), editId)
+        : await createListing({ storeId: profile.store_id, categorySlug: slugFor[cat], ...fields });
+      if (cat === 'accounts') await setListingPlayerId(listingId, pid);
       router.back();
     } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
   };
@@ -227,6 +237,9 @@ function NewListing() {
         {cat === 'accounts' && (
           <Card style={{ gap: space(4) }}>
             <Label size={15} weight="heavy">{ar.newListing.specs}</Label>
+            <Field label="Player ID تبع الحساب (خاص، ما بيظهر للمشترين)" icon="lock-closed-outline" keyboardType="number-pad"
+              placeholder="5123456789" value={gamePlayerId} onChangeText={setGamePlayerId} />
+            <Label size={12} color={colors.muted}>بنستعمله عشان نعرض للمشتري إذا الحساب انباع قبل على إنزال أو كان عليه نزاع، بدون ما نكشف الرقم.</Label>
             <View style={styles.two}>
               <View style={{ flex: 1 }}><Field label="مستوى المجموعات" keyboardType="number-pad" placeholder="92" value={collection} onChangeText={setCollection} /></View>
               <View style={{ flex: 1 }}><Field label="عدد الميثيك" keyboardType="number-pad" placeholder="0" value={mythic} onChangeText={setMythic} /></View>

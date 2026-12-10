@@ -42,6 +42,16 @@ export function IdVerifiedTag() {
   );
 }
 
+/** «ملكية موثّقة»: an admin checked the seller's in-game proof that they own this account. */
+export function OwnershipTag() {
+  return (
+    <View style={[styles.tag, { backgroundColor: colors.goldSoft }]} accessibilityLabel="ملكية موثّقة">
+      <Ionicons name="shield-checkmark" size={11} color={colors.gold} />
+      <Label size={11} weight="bold" color={colors.gold}>ملكية موثّقة</Label>
+    </View>
+  );
+}
+
 /** «دعم فوري» tag for popularity planes, where the seller's support answers right away. */
 export function InstantSupportTag() {
   return (
@@ -82,6 +92,7 @@ export function ListingCard({ item, width = 172, subtitle, extra }: { item: List
               <Label size={12} color={colors.textSoft} numberOfLines={1} style={{ flexShrink: 1 }}>{item.storeName}</Label>
               {item.storeVerified && <VerifiedBadge size={13} />}
             </View>
+            {item.ownershipVerified && <OwnershipTag />}
             {item.storeIdVerified && <IdVerifiedTag />}
             <View style={styles.row}>
               {item.rating > 0 ? (

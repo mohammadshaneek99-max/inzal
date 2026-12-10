@@ -8,8 +8,11 @@ export type ChecklistItem = { key: string; label: string; hint: string };
 
 const accountItems: ChecklistItem[] = [
   { key: 'specs_match', label: 'المواصفات مطابقة للإعلان', hint: 'الرتبة، المستوى، البدلات والأسلحة زي ما هي مكتوبة.' },
+  { key: 'social_unbound', label: 'فكّيت ربط فيسبوك وتويتر وجوجل تبع البائع', hint: 'من إعدادات الحساب داخل اللعبة ← الربط.' },
+  { key: 'seller_email_removed', label: 'شلت إيميل البائع', hint: 'ما ضل أي إيميل للبائع مربوط بالحساب.' },
+  { key: 'email_phone_changed', label: 'ربطت إيميلي ورقم جوالي', hint: 'الإيميل والجوال الجداد إلك أنت.' },
+  { key: 'no_old_links', label: 'تأكدت ما في أي ربط قديم', hint: 'ولا Game Center ولا VK ولا أي ربط ثاني من البائع.' },
   { key: 'password_changed', label: 'غيّرت كلمة السر', hint: 'كلمة سر جديدة ما حدا بيعرفها غيرك.' },
-  { key: 'links_unbound', label: 'فكّيت ارتباطات البائع وربطت حسابك', hint: 'شلت إيميل وهاتف وحسابات البائع، وربطت تبعك.' },
 ];
 const serviceItems: ChecklistItem[] = [
   { key: 'service_done', label: 'الخدمة انعملت كاملة', hint: 'وصلت الرتبة أو النتيجة المتفق عليها.' },

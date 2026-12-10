@@ -20,7 +20,7 @@ export function describe(kind: string, p: P): { title: string; body: string; hre
     case 'ownership_review': return { title: 'إثبات ملكية للمراجعة', body: p.title ?? '', href: '/admin' };
     case 'ownership_update': return {
       title: p.status === 'verified' ? 'انوثّقت ملكية حسابك' : 'انرفض إثبات الملكية',
-      body: `${p.title ?? ''}${p.reason ? ` — ${p.reason}` : ''}`, href: p?.listing_id ? `/listing/${p.listing_id}` : null };
+      body: `${p.title ?? ''}${p.reason ? ` — ${p.reason}` : ''}`, href: p?.listing_id ? `/seller/ownership/${p.listing_id}` : null };
     case 'listing_moderated': return { title: 'الإدارة عدّلت منتجك', body: p.title ?? '', href: p?.listing_id ? `/listing/${p.listing_id}` : null };
     case 'large_order': return { title: 'طلب كبير', body: `${p.number}`, href: order };
     case 'application_update': return { title: 'تحديث على طلب فتح المتجر', body: '', href: '/seller' };

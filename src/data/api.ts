@@ -87,7 +87,15 @@ export async function searchCatalog(key: CategoryKey, f: CatalogFilters, offset 
     p_category: cat, p_filters: toDbFilters(f, withAccount), p_sort: dbSort[f.sort], p_limit: limit, p_offset: offset,
   });
   if (error) throw error;
+  // search_listings ranks verified-ownership listings first; the flag itself is read here.
+  const ids = (data ?? []).map((r: Record<string, any>) => r.listing_id as string);
+  const verified = new Set<string>();
+  if (withAccount && ids.length) {
+    const { data: v } = await db().from('listings').select('id').in('id', ids).eq('ownership_verified', true);
+    for (const x of v ?? []) verified.add(x.id as string);
+  }
   return (data ?? []).map((r: Record<string, any>) => ({
+    ownershipVerified: verified.has(r.listing_id),
     id: r.listing_id, title: r.title, price: Number(r.price_usdt), image: mediaUrl(r.cover_path, categorySlug[key]),
     href: `/listing/${r.listing_id}`, storeName: r.store_name, storeVerified: !!r.store_verified,
     rating: Number(r.store_rating ?? 0), reviews: r.store_reviews ?? 0, instant: !!r.instant, endsAt: null,
@@ -120,6 +128,8 @@ export type ListingCardData = {
   instant: boolean; endsAt: string | null;
   /** Jordanian ID check approved («موثق بالهوية»). */
   storeIdVerified?: boolean;
+  /** Account listings: an admin verified the seller owns the game account («ملكية موثّقة»). */
+  ownershipVerified?: boolean;
   /** Account listings: the strength buyers compare at a glance (badges on the card). */
   account?: AccountSummary | null;
 };
@@ -149,7 +159,7 @@ export async function fetchOffers(): Promise<ListingCardData[]> {
   }
   const now = new Date().toISOString();
   const { data, error } = await db().from('promotions')
-    .select('ends_at, listing:listings!inner(id, title, price_usdt, cover_path, status, delivery_method, delivery_eta_minutes, category:categories(slug), store:stores(name, tier, status, rating_weighted, reviews_count, id_verified), specs:account_specs(account_level, collection_level, highest_rank, x_suits, mythic_items, upgradable_guns, maxed_guns, upgraded_vehicles, upgraded_gun_list, rare_items))')
+    .select('ends_at, listing:listings!inner(id, title, price_usdt, cover_path, status, ownership_verified, delivery_method, delivery_eta_minutes, category:categories(slug), store:stores(name, tier, status, rating_weighted, reviews_count, id_verified), specs:account_specs(account_level, collection_level, highest_rank, x_suits, mythic_items, upgradable_guns, maxed_guns, upgraded_vehicles, upgraded_gun_list, rare_items))')
     .eq('placement', 'home_featured').lte('starts_at', now).gt('ends_at', now)
     .order('ends_at', { ascending: true }).limit(12);
   if (error) throw error;
@@ -164,7 +174,7 @@ export async function fetchOffers(): Promise<ListingCardData[]> {
       href: `/listing/${l.id}`, storeName: l.store?.name ?? '', storeVerified: l.store?.tier !== 'new',
       rating: Number(l.store?.rating_weighted ?? 0), reviews: l.store?.reviews_count ?? 0,
       instant: isInstantDelivery(l.delivery_method, l.delivery_eta_minutes), endsAt: p.ends_at,
-      storeIdVerified: !!l.store?.id_verified,
+      storeIdVerified: !!l.store?.id_verified, ownershipVerified: !!l.ownership_verified,
       account: accountSummary(Array.isArray(l.specs) ? l.specs[0] : l.specs),
     });
   }
@@ -180,7 +190,7 @@ export type ListingDetail = {
   deliveryMethod: string; instant: boolean; etaMinutes: number | null; warrantyDays: number;
   storeId: string; storeName: string; storeRating: number; storeReviews: number; storeDeals: number;
   storeDisputed: number; storeVerified: boolean; storeResponseMinutes: number | null; storeSince: string | null;
-  storeIdVerified: boolean; storeCountry: string;
+  storeIdVerified: boolean; storeCountry: string; ownershipVerified?: boolean;
   reviews: ListingReview[];
   specs: null | {
     region: string | null; level: number; collection: number; rank: Rank | null; xSuits: number; mythic: number; rares: string[];
@@ -205,7 +215,7 @@ export async function fetchListing(id: string): Promise<ListingDetail | null> {
     };
   }
   const { data, error } = await db().from('listings')
-    .select('id, title, price_usdt, description, subcategory, cover_path, video_url, delivery_method, delivery_eta_minutes, warranty_days, category:categories(slug, default_warranty_days), store:stores(id, name, tier, rating_weighted, reviews_count, completed_deals, orders_disputed, avg_response_minutes, created_at, id_verified, country), specs:account_specs(*), media:listing_media(storage_path, sort_order)')
+    .select('id, title, price_usdt, description, subcategory, cover_path, video_url, ownership_verified, delivery_method, delivery_eta_minutes, warranty_days, category:categories(slug, default_warranty_days), store:stores(id, name, tier, rating_weighted, reviews_count, completed_deals, orders_disputed, avg_response_minutes, created_at, id_verified, country), specs:account_specs(*), media:listing_media(storage_path, sort_order)')
     .eq('id', id).maybeSingle();
   if (error) throw error;
   if (!data) return null;
@@ -237,7 +247,7 @@ export async function fetchListing(id: string): Promise<ListingDetail | null> {
     storeId: d.store?.id, storeName: d.store?.name ?? '', storeRating: Number(d.store?.rating_weighted ?? 0),
     storeReviews: d.store?.reviews_count ?? 0, storeDeals: d.store?.completed_deals ?? 0, storeDisputed: d.store?.orders_disputed ?? 0,
     storeVerified: d.store?.tier !== 'new', storeResponseMinutes: d.store?.avg_response_minutes ?? null, storeSince: d.store?.created_at ?? null,
-    storeIdVerified: !!d.store?.id_verified, storeCountry: d.store?.country ?? 'JO',
+    storeIdVerified: !!d.store?.id_verified, storeCountry: d.store?.country ?? 'JO', ownershipVerified: !!d.ownership_verified,
     reviews: (rv ?? []).map((r: Record<string, any>) => ({ id: r.id, rating: r.rating, comment: r.comment, when: ago(r.created_at) })),
     specs: s ? {
       region: s.region, level: s.account_level ?? 0, collection: s.collection_level ?? 0, rank: s.highest_rank, xSuits: s.x_suits ?? 0,
@@ -741,16 +751,16 @@ export async function updateListing(id: string, p: Omit<ListingInput, 'storeId' 
   await attachMedia(id, p.photos ?? [], p.videoUrl, !p.hasCover);
 }
 
-export type MyListing = { id: string; title: string; price: number; status: string; stock: number | null; views: number; image: Img };
+export type MyListing = { id: string; title: string; price: number; status: string; stock: number | null; views: number; image: Img; isAccount: boolean; ownershipVerified: boolean };
 export async function fetchMyListings(storeId: string | null | undefined): Promise<MyListing[]> {
   if (!storeId || !isLive) return [];
   const { data, error } = await db().from('listings')
-    .select('id, title, price_usdt, status, stock, views_count, cover_path, category:categories(slug)')
+    .select('id, title, price_usdt, status, stock, views_count, cover_path, ownership_verified, category:categories(slug)')
     .eq('store_id', storeId).neq('status', 'removed').order('created_at', { ascending: false });
   if (error) throw error;
   return (data ?? []).map((l: Record<string, any>) => ({
     id: l.id, title: l.title, price: Number(l.price_usdt), status: l.status, stock: l.stock, views: l.views_count ?? 0,
-    image: mediaUrl(l.cover_path, l.category?.slug),
+    image: mediaUrl(l.cover_path, l.category?.slug), isAccount: l.category?.slug === 'accounts', ownershipVerified: !!l.ownership_verified,
   }));
 }
 export async function setListingStatus(id: string, status: 'active' | 'paused' | 'removed') {
@@ -802,11 +812,70 @@ function describeNotification(kind: string, p: Record<string, any>): { title: st
     case 'topup_review': return p.method === 'cliq'
       ? { title: 'طلب شحن كليك للمراجعة', body: `${p.reference ?? ''} • ${p.local_amount ?? ''} دينار ($${p.amount ?? ''})`, href: '/admin' }
       : { title: 'طلب شحن USDT للمراجعة', body: `${p.reference ?? ''} • $${p.amount ?? ''}${p.note ? ` • ${usdtReviewNote(p.note)}` : ''}`, href: '/admin' };
+    case 'ownership_review': return { title: 'إثبات ملكية للمراجعة', body: p.title ?? '', href: '/admin' };
+    case 'ownership_update': return {
+      title: p.status === 'verified' ? 'انوثّقت ملكية حسابك' : 'انرفض إثبات الملكية',
+      body: `${p.title ?? ''}${p.reason ? ` — ${p.reason}` : ''}`, href: p?.listing_id ? `/seller/ownership/${p.listing_id}` : null };
     case 'listing_moderated': return { title: 'الإدارة عدّلت منتجك', body: `${p.title ?? ''}${p.reason ? ` — ${p.reason}` : ''}`, href: p?.listing_id ? `/listing/${p.listing_id}` : null };
     case 'large_order': return { title: 'طلب كبير', body: `${p.number} • $${p.total}`, href: order };
     default: return { title: 'إشعار', body: '', href: null };
   }
 }
+// ---------------------------------------------------------------------------
+// Account trust: ownership proof, private Player ID, sales history
+// ---------------------------------------------------------------------------
+export type OwnershipState = { code: string; status: 'code_issued' | 'pending' | 'verified' | 'rejected'; reason: string | null; playerId: string | null };
+export async function fetchMyOwnership(listingId: string): Promise<OwnershipState> {
+  const { data, error } = await db().rpc('my_listing_ownership', { p_listing_id: listingId });
+  if (error) throw error;
+  const d = data as Record<string, any>;
+  return { code: d.code, status: d.status, reason: d.reason ?? null, playerId: d.player_id ?? null };
+}
+export async function submitOwnershipProof(listingId: string, proof: Picked) {
+  const path = await uploadFile('evidence', 'ownership', proof);
+  await rpc('submit_ownership_proof', { p_listing_id: listingId, p_proof_path: path });
+}
+export const setListingPlayerId = (listingId: string, playerId: string) =>
+  rpc('set_listing_player_id', { p_listing_id: listingId, p_player_id: playerId });
+
+export type ListingHistory = { known: boolean; soldCount: number; hadDispute: boolean };
+export async function fetchListingHistory(listingId: string): Promise<ListingHistory | null> {
+  if (!isLive) return { known: true, soldCount: 1, hadDispute: false };
+  const { data, error } = await db().rpc('listing_history', { p_listing_id: listingId });
+  if (error || !data) return null;
+  const d = data as Record<string, any>;
+  return { known: !!d.known, soldCount: Number(d.sold_count ?? 0), hadDispute: !!d.had_dispute };
+}
+export type AdminListingHistory = {
+  playerId: string | null; ownership: { code: string; status: string } | null;
+  listings: { id: string; title: string; status: string; store: string }[];
+  orders: { number: string; status: string; total: number; store: string; disputed: boolean; disputeReason: string | null; resolution: string | null; when: string }[];
+};
+export async function fetchAdminListingHistory(listingId: string): Promise<AdminListingHistory> {
+  const { data, error } = await db().rpc('admin_listing_history', { p_listing_id: listingId });
+  if (error) throw error;
+  const d = data as Record<string, any>;
+  return {
+    playerId: d.player_id ?? null, ownership: d.ownership ?? null,
+    listings: (d.listings ?? []).map((l: Record<string, any>) => ({ id: l.id, title: l.title, status: l.status, store: l.store })),
+    orders: (d.orders ?? []).map((o: Record<string, any>) => ({
+      number: o.number, status: o.status, total: Number(o.total), store: o.store, disputed: !!o.disputed_at,
+      disputeReason: o.dispute_reason ?? null, resolution: o.resolution_note ?? null, when: ago(o.created_at),
+    })),
+  };
+}
+export type OwnershipReview = { listingId: string; title: string; store: string; code: string; proofPath: string; playerId: string | null; when: string };
+export async function fetchOwnershipQueue(): Promise<OwnershipReview[]> {
+  if (!isLive) return [];
+  const { data, error } = await db().rpc('admin_ownership_queue');
+  if (error) throw error;
+  return ((data ?? []) as Record<string, any>[]).map((x) => ({
+    listingId: x.listing_id, title: x.title, store: x.store, code: x.code, proofPath: x.proof_path, playerId: x.player_id ?? null, when: ago(x.submitted_at),
+  }));
+}
+export const reviewOwnership = (listingId: string, approve: boolean, reason?: string) =>
+  rpc('admin_review_ownership', { p_listing_id: listingId, p_approve: approve, p_reason: reason ?? null });
+
 export async function fetchNotifications(userId: string | undefined, offset = 0, limit = 30): Promise<AppNotification[]> {
   if (!userId || !isLive) return [];
   const { data, error } = await db().from('notifications').select('id, kind, payload, read_at, created_at')

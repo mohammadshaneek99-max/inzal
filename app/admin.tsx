@@ -5,7 +5,7 @@ import { Linking, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-
 import { Chip, ConfirmDialog, EmptyState, Field, LoadMore, requireAuth } from '../src/components/kit';
 import { Card, Label, Num, Pill, Screen, ScreenHeader, usd } from '../src/components/ui';
 import {
-  adminSearchListings, adminSearchStores, adminSetCliqAlias, fetchCliqDeposit, setStoreCountry, type AdminStore, adminSetPaymentMethod, adminUpdateListing, decideWithdrawal, fetchAdminQueues, fetchApplications,
+  adminSearchListings, adminSearchStores, adminSetCliqAlias, fetchCliqDeposit, fetchOwnershipQueue, reviewOwnership, type OwnershipReview, setStoreCountry, type AdminStore, adminSetPaymentMethod, adminUpdateListing, decideWithdrawal, fetchAdminQueues, fetchApplications,
   fetchFxRates, fetchPaymentMethods, fetchVerifications, revealNationalId, reviewApplication, reviewTopup, reviewVerification,
   setFxRate, fetchRareItems, saveRareItem, type AdminListing, type Application, type PaymentMethod, type RareItem, type Verification,
 } from '../src/data/api';
@@ -23,7 +23,7 @@ import { countries, countryName, INTERNATIONAL_PRICE_CAP } from '../src/data/cou
 
 const emptyQueues: typeof demoQueues = { topups: [], withdrawals: [], disputes: [], largeOrders: [] };
 
-type Tab = 'topups' | 'withdrawals' | 'disputes' | 'verify' | 'stores' | 'shops' | 'listings' | 'rares' | 'methods' | 'fx' | 'large';
+type Tab = 'ownership' | 'topups' | 'withdrawals' | 'disputes' | 'verify' | 'stores' | 'shops' | 'listings' | 'rares' | 'methods' | 'fx' | 'large';
 
 function Act({ label, tone, onPress }: { label: string; tone: 'ok' | 'no' | 'plain'; onPress?: () => void }) {
   const bg = tone === 'ok' ? colors.success : tone === 'no' ? 'transparent' : colors.primary;
@@ -351,8 +351,9 @@ function AdminScreen() {
   const { data: apps, reload: reloadApps } = useQuery(fetchApplications, [] as Application[]);
   const { data: verifs, reload: reloadVerifs } = useQuery(fetchVerifications, [] as Verification[]);
   const { data: methods, reload: reloadMethods } = useQuery(fetchPaymentMethods, [] as PaymentMethod[]);
+  const { data: owners, reload: reloadOwners } = useQuery(fetchOwnershipQueue, [] as OwnershipReview[]);
   const methodName = (k: string) => methods.find((m) => m.key === k)?.name ?? (k === 'usdt_trc20' ? 'USDT (TRC20)' : k);
-  const reload = useCallback(async () => { await Promise.all([reloadQueues(), reloadApps(), reloadVerifs(), reloadMethods()]); }, [reloadQueues, reloadApps, reloadVerifs, reloadMethods]);
+  const reload = useCallback(async () => { await Promise.all([reloadQueues(), reloadApps(), reloadVerifs(), reloadMethods(), reloadOwners()]); }, [reloadQueues, reloadApps, reloadVerifs, reloadMethods, reloadOwners]);
   useFocusEffect(useCallback(() => { reload(); }, [reload]));
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
@@ -375,6 +376,7 @@ function AdminScreen() {
     { key: 'withdrawals', label: 'سحب', badge: q.withdrawals.length },
     { key: 'verify', label: 'توثيق', badge: verifs.length },
     { key: 'stores', label: 'طلبات متاجر', badge: apps.length },
+    { key: 'ownership', label: 'الملكية', badge: owners.length },
     { key: 'shops', label: 'المتاجر' },
     { key: 'listings', label: 'المنتجات' },
     { key: 'rares', label: 'النوادر' },
@@ -396,6 +398,14 @@ function AdminScreen() {
         {tab === 'disputes' && (q.disputes.length === 0 ? <EmptyState text="ما في نزاعات مفتوحة" icon="shield-checkmark-outline" /> : q.disputes.map((d) => (
           <Row key={d.id} title={d.order} sub={`${d.reason} • ${d.when}`} amount={d.amount}>
             <Act label="افتح ملف النزاع" tone="plain" onPress={() => router.push(`/admin-dispute/${d.order}`)} />
+          </Row>
+        )))}
+        {tab === 'ownership' && (owners.length === 0 ? <EmptyState text="ما في إثباتات ملكية" icon="shield-outline" /> : owners.map((o) => (
+          <Row key={o.listingId} title={o.title} sub={`${o.store} • الكود المطلوب: ${o.code}${o.playerId ? ` • Player ID ${o.playerId}` : ''} • ${o.when}`}>
+            <ProofImage path={o.proofPath} />
+            <Act label="افتح الإعلان" tone="plain" onPress={() => router.push(`/listing/${o.listingId}`)} />
+            <Act label="وثّق" tone="ok" onPress={() => act(() => reviewOwnership(o.listingId, true))} />
+            <Act label="ارفض" tone="no" onPress={() => act(() => reviewOwnership(o.listingId, false, 'الكود مش باين بالصورة أو الصورة مش من الحساب'))} />
           </Row>
         )))}
         {tab === 'topups' && (q.topups.length === 0 ? <EmptyState text="ما في طلبات شحن" icon="arrow-down-circle-outline" /> : q.topups.map((t) => (

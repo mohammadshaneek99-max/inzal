@@ -9,7 +9,10 @@ import { countryName } from '../../src/data/countries';
 import { VideoEmbed } from '../../src/components/VideoEmbed';
 import { Button, Card, Label, Num, Pill, Screen, ScreenHeader, usd, VerifiedBadge, money, type IconName } from '../../src/components/ui';
 import { askPushOnce } from '../../src/lib/push';
-import { emptyWallet, fetchListing, fetchRareItems, fetchWallet, placeOrder, type ListingDetail, type RareItem } from '../../src/data/api';
+import {
+  emptyWallet, fetchAdminListingHistory, fetchListing, fetchListingHistory, fetchRareItems, fetchWallet, placeOrder,
+  type AdminListingHistory, type ListingDetail, type RareItem,
+} from '../../src/data/api';
 import { gunLabel, linkLabels, type LinkKind } from '../../src/data/filters';
 import { CollectionBadge, GunsBadge, MythicBadge, RareTag } from '../../src/components/Badges';
 import { rankNames } from '../../src/data/mock';
@@ -23,6 +26,58 @@ import { colors, radius, space } from '../../src/theme';
 import { useCurrency } from '../../src/lib/currency';
 import { useCart } from '../../src/lib/cart';
 import { popularityTypeLabel } from '../../src/data/filters';
+
+/**
+ * What buyers may know about this game account's past on Inzal (the Player ID itself stays
+ * private): how many times it sold before and whether any of those sales had a dispute.
+ * Admins can open the full record.
+ */
+function AccountHistory({ listingId, isAdmin }: { listingId: string; isAdmin: boolean }) {
+  const { data: h } = useQuery(() => fetchListingHistory(listingId), null as Awaited<ReturnType<typeof fetchListingHistory>>, [listingId]);
+  const [full, setFull] = useState<AdminListingHistory | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const openFull = async () => {
+    try { setFull(await fetchAdminListingHistory(listingId)); } catch (e) { setErr(errorText(e)); }
+  };
+  if (!h) return null;
+  return (
+    <Card style={{ gap: space(2), marginTop: space(3) }}>
+      <Label size={14} weight="heavy">سجل الحساب على إنزال</Label>
+      {h.known ? (
+        <>
+          <View style={styles.linkRow}>
+            <Label size={14} style={{ flex: 1 }}>انباع قبل على إنزال</Label>
+            <Label size={13} weight="bold" color={h.soldCount > 0 ? colors.warn : colors.success}>{h.soldCount > 0 ? `${h.soldCount} مرة` : 'ولا مرة'}</Label>
+          </View>
+          <View style={styles.linkRow}>
+            <Label size={14} style={{ flex: 1 }}>عليه نزاع سابق</Label>
+            <Label size={13} weight="bold" color={h.hadDispute ? colors.danger : colors.success}>{h.hadDispute ? 'نعم' : 'لا'}</Label>
+          </View>
+        </>
+      ) : <Label size={13} color={colors.muted}>البائع ما سجّل الـ Player ID لهالحساب، فما في سجل نعرضه.</Label>}
+      {isAdmin && !full && (
+        <Pressable accessibilityRole="button" onPress={openFull}>
+          <Label size={13} weight="bold" color={colors.primaryBright}>السجل الكامل (للإدارة)</Label>
+        </Pressable>
+      )}
+      {err && <Label size={12} color={colors.danger}>{err}</Label>}
+      {full && (
+        <View style={{ gap: space(2) }}>
+          <Label size={13} color={colors.textSoft}>{`Player ID: ${full.playerId ?? 'غير مسجّل'}${full.ownership ? ` • كود الملكية ${full.ownership.code} (${full.ownership.status})` : ''}`}</Label>
+          {full.listings.map((x) => <Label key={x.id} size={12} color={colors.muted}>{`إعلان: ${x.title} • ${x.store} • ${x.status}`}</Label>)}
+          {full.orders.length === 0 && <Label size={12} color={colors.muted}>ما في طلبات على هالحساب.</Label>}
+          {full.orders.map((o) => (
+            <Pressable key={o.number} onPress={() => router.push(`/order/${o.number}`)}>
+              <Label size={12} color={o.disputed ? colors.danger : colors.textSoft}>
+                {`${o.number} • ${o.store} • ${o.status} • $${o.total} • ${o.when}${o.disputed ? ` • نزاع: ${o.disputeReason ?? ''}${o.resolution ? ` ← ${o.resolution}` : ''}` : ''}`}
+              </Label>
+            </Pressable>
+          ))}
+        </View>
+      )}
+    </Card>
+  );
+}
 
 const needsPlayerId = ['by_player_id', 'gift_friendship', 'in_match', 'clan_transfer'];
 const deliveryText: Record<string, string> = {
@@ -99,7 +154,7 @@ function Gallery({ media }: { media: ListingDetail['media'] }) {
 function ListingScreen() {
   const { code } = useCurrency();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { session } = useAuth();
+  const { session, profile } = useAuth();
   const uid = session?.user.id;
   const { data: l, loading } = useQuery<ListingDetail | null>(() => fetchListing(id), null, [id]);
   const { data: wallet, reload: reloadWallet } = useQuery(() => fetchWallet(uid), emptyWallet, [uid]);
@@ -209,6 +264,7 @@ function ListingScreen() {
         <Label size={20} weight="heavy">{l.title}</Label>
         <Num size={26} color={colors.gold}>{money(l.price)}</Num>
         <View style={styles.tags}>
+          {l.ownershipVerified && <Pill tone="gold" icon="shield-checkmark">ملكية موثّقة</Pill>}
           {l.subcategory === 'planes' && <Pill tone="gold" icon="flash">دعم فوري</Pill>}
           {l.subcategory && <Pill icon="pricetag">{popularityTypeLabel(l.subcategory) ?? ''}</Pill>}
           <DeliveryTag instant={l.instant} />
@@ -263,6 +319,7 @@ function ListingScreen() {
           })}
           {s.thirdLinkFree && <Label size={12} color={colors.success}>في خانة ربط ثالثة فاضية تربط عليها حسابك.</Label>}
         </Card>
+        {l.categorySlug === 'accounts' && <AccountHistory listingId={l.id} isAdmin={profile?.role === 'admin'} />}
       </>}
 
       {l.description && <>

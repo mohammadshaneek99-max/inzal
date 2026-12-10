@@ -71,6 +71,12 @@ function MyListingsScreen() {
                       <Ionicons name="play-circle-outline" size={16} color={colors.success} /><Label size={13} weight="bold" color={colors.success}>نشر</Label>
                     </Pressable>
                   )}
+                  {l.isAccount && (
+                    <Pressable accessibilityRole="button" onPress={() => router.push(`/seller/ownership/${l.id}`)} style={styles.action}>
+                      <Ionicons name={l.ownershipVerified ? 'shield-checkmark' : 'shield-outline'} size={16} color={colors.gold} />
+                      <Label size={13} weight="bold" color={colors.gold}>{l.ownershipVerified ? 'ملكية موثّقة' : 'وثّق الملكية'}</Label>
+                    </Pressable>
+                  )}
                   <Pressable accessibilityRole="button" onPress={() => setRemoving(l)} style={styles.action}>
                     <Ionicons name="trash-outline" size={16} color={colors.danger} /><Label size={13} weight="bold" color={colors.danger}>حذف</Label>
                   </Pressable>
