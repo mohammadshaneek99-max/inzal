@@ -8,10 +8,15 @@
     "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "app.inzal.market"
+      "bundleIdentifier": "jo.shaneek.inzal",
+      "usesAppleSignIn": true,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "CFBundleAllowMixedLocalizations": true
+      }
     },
     "android": {
-      "package": "app.inzal.market",
+      "package": "jo.shaneek.inzal",
       "adaptiveIcon": {
         "backgroundColor": "#100C22",
         "foregroundImage": "./assets/icon.png"
@@ -25,7 +30,8 @@
     "plugins": [
       "expo-router",
       "expo-font",
-      "expo-image"
+      "expo-image",
+      "expo-apple-authentication"
     ],
     "scheme": "inzal",
     "backgroundColor": "#100C22",

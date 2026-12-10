@@ -1,11 +1,13 @@
+import * as AppleAuthentication from 'expo-apple-authentication';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Field } from '../src/components/kit';
 import { Button, Label, Screen } from '../src/components/ui';
 import { ar } from '../src/i18n/ar';
 import { errorText } from '../src/lib/errors';
+import { appleAvailable, signInWithApple } from '../src/lib/socialAuth';
 import { supabase } from '../src/lib/supabase';
 import { colors, fonts, radius, space } from '../src/theme';
 
@@ -18,6 +20,18 @@ export default function LoginScreen() {
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
   const [awaitingCode, setAwaitingCode] = useState(false);
   const [code, setCode] = useState('');
+  const [canApple, setCanApple] = useState(false);
+
+  useEffect(() => { appleAvailable().then(setCanApple); }, []);
+
+  const apple = async () => {
+    setBusy(true); setMessage(null);
+    try {
+      if ((await signInWithApple()) === 'ok') router.replace('/');
+    } catch (e) {
+      setMessage({ ok: false, text: errorText(e) });
+    } finally { setBusy(false); }
+  };
 
   const verify = async () => {
     if (!supabase) return;
@@ -94,7 +108,24 @@ export default function LoginScreen() {
         <Label size={14} color={colors.muted} align="center">{ar.auth.sub}</Label>
       </View>
 
-      <View style={{ gap: space(4), marginTop: space(10) }}>
+      {canApple && (
+        <View style={{ marginTop: space(10), gap: space(4) }}>
+          <AppleAuthentication.AppleAuthenticationButton
+            buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
+            buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.WHITE}
+            cornerRadius={radius.lg}
+            style={{ height: 54, width: '100%' }}
+            onPress={busy ? () => {} : apple}
+          />
+          <View style={styles.orRow}>
+            <View style={styles.orLine} />
+            <Label size={13} color={colors.muted}>أو بالبريد</Label>
+            <View style={styles.orLine} />
+          </View>
+        </View>
+      )}
+
+      <View style={{ gap: space(4), marginTop: canApple ? space(4) : space(10) }}>
         {signup && <Field label={ar.auth.name} icon="person-outline" value={name} onChangeText={setName} />}
         <Field label={ar.auth.email} icon="mail-outline" keyboardType="email-address" autoCapitalize="none"
           autoComplete="email" value={email} onChangeText={setEmail} />
@@ -120,6 +151,8 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
+  orRow: { flexDirection: 'row', alignItems: 'center', gap: space(3) },
+  orLine: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: colors.line },
   code: {
     marginTop: space(8), height: 72, borderRadius: radius.lg, borderWidth: 1.5, borderColor: colors.primaryBright,
     backgroundColor: colors.surface, color: colors.gold, fontFamily: fonts.number, fontSize: 34, letterSpacing: 12,
