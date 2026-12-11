@@ -21,6 +21,12 @@ const categoryArt: Record<string, number> = {
 };
 const defaultArt = require('../../assets/x/chest-sm.png');
 const storeArt = require('../../assets/x/shop.png');
+/** A store's picture: its own, else the owner's profile photo, else the default shop art. */
+const storeImage = (s: { avatar_url?: string | null; owner?: { avatar_url?: string | null } | null }): Img => {
+  const url = s.avatar_url || s.owner?.avatar_url;
+  return url && /^https:\/\//.test(url) ? { uri: url } : storeArt;
+};
+const STORE_PIC = 'avatar_url, owner:profiles!stores_owner_id_fkey(avatar_url)';
 
 function db() {
   if (!supabase) throw new Error('offline');
@@ -509,7 +515,7 @@ type OrderDb = Record<string, any>;
 function toRow(o: OrderDb, side: 'buy' | 'sell'): OrderRow & { id: string } {
   return {
     id: o.id, number: o.number, title: o.listing_snapshot?.title ?? 'طلب', total: Number(o.total), status: o.status as OrderStatus,
-    when: ago(o.created_at), image: mediaUrl(null, o.listing_snapshot?.category) as never, side,
+    when: ago(o.created_at), image: mediaUrl(o.listing_snapshot?.cover_path, o.listing_snapshot?.category) as never, side,
   };
 }
 
@@ -573,7 +579,7 @@ export async function fetchOrder(number: string, userId: string | undefined): Pr
     id: o.id, number: o.number, title: o.listing_snapshot?.title ?? 'طلب', subtitle: o.listing_snapshot?.store_name ?? '',
     total: Number(o.total), status: o.status, isBuyer, isSeller: !isBuyer && o.store?.owner_id === userId,
     playerUid: o.player_uid ?? null, quantity: Number(o.quantity ?? 1), deliverDeadline: o.deliver_deadline ?? null, reviewed,
-    image: mediaUrl(null, o.listing_snapshot?.category), conversationId: o.conversation_id, listingId: o.listing_id,
+    image: mediaUrl(o.listing_snapshot?.cover_path, o.listing_snapshot?.category), conversationId: o.conversation_id, listingId: o.listing_id,
     deliveryMethod: o.delivery_method, deadline, inspectionHours, accepted: !!o.accepted_at,
     disputeUntil: o.dispute_until, disputeReason: o.dispute_reason, sellerResponse: o.seller_response,
     resolutionNote: o.resolution_note, refunded: Number(o.refunded_amount ?? 0), inspectedAt: o.inspected_at,
@@ -666,7 +672,7 @@ export async function fetchConversations(userId: string | undefined): Promise<Co
   if (!userId) return [];
   if (!isLive) return mock.conversations;
   const { data, error } = await db().from('conversations')
-    .select('id, buyer_id, last_message_at, created_at, store:stores(name, owner_id), buyer:profiles!conversations_buyer_id_fkey(display_name)')
+    .select(`id, buyer_id, last_message_at, created_at, store:stores(name, owner_id, ${STORE_PIC}), buyer:profiles!conversations_buyer_id_fkey(display_name, avatar_url)`)
     .order('last_message_at', { ascending: false, nullsFirst: false }).limit(50);
   if (error) throw error;
   const ids = (data ?? []).map((c) => c.id);
@@ -686,7 +692,8 @@ export async function fetchConversations(userId: string | undefined): Promise<Co
     const iAmBuyer = c.buyer_id === userId;
     return {
       id: c.id, name: iAmBuyer ? c.store?.name : c.buyer?.display_name ?? 'مشتري', last: lastByConv[c.id] ?? '',
-      when: ago(c.last_message_at ?? c.created_at), unread: unreadByConv[c.id] ?? 0, online: false, image: storeArt, order: orderByConv[c.id],
+      when: ago(c.last_message_at ?? c.created_at), unread: unreadByConv[c.id] ?? 0, online: false,
+      image: (iAmBuyer ? storeImage(c.store ?? {}) : storeImage({ avatar_url: c.buyer?.avatar_url })) as never, order: orderByConv[c.id],
     };
   });
 }
@@ -1219,12 +1226,12 @@ export type StoreCard = { id: string; name: string; rating: number; reviews: str
 
 export async function fetchTopStores(): Promise<StoreCard[]> {
   if (!isLive) return mock.featuredStores.map((s) => ({ ...s, deals: 1284, verified: true }));
-  const { data, error } = await db().from('stores').select('id, name, tier, rating_weighted, reviews_count, completed_deals, last_active_at')
+  const { data, error } = await db().from('stores').select(`id, name, tier, rating_weighted, reviews_count, completed_deals, last_active_at, ${STORE_PIC}`)
     .eq('status', 'active').order('completed_deals', { ascending: false }).limit(8);
   if (error) throw error;
   return (data ?? []).map((s) => ({
     id: s.id, name: s.name, rating: Number(s.rating_weighted ?? 0), reviews: String(s.reviews_count ?? 0),
-    deals: s.completed_deals ?? 0, verified: s.tier !== 'new', image: storeArt, lastActive: s.last_active_at ?? null,
+    deals: s.completed_deals ?? 0, verified: s.tier !== 'new', image: storeImage(s as never), lastActive: s.last_active_at ?? null,
   }));
 }
 
@@ -1233,14 +1240,14 @@ export async function fetchStore(id: string): Promise<{ store: StoreCard | null;
     const s = mock.featuredStores[0];
     return { store: { ...s, deals: 1284, verified: true }, listings: mock.accountListings.filter((a) => a.store === s.name) };
   }
-  const { data: s, error } = await db().from('stores').select('id, name, tier, rating_weighted, reviews_count, completed_deals, id_verified, country, last_active_at').eq('id', id).maybeSingle();
+  const { data: s, error } = await db().from('stores').select(`id, name, tier, rating_weighted, reviews_count, completed_deals, id_verified, country, last_active_at, ${STORE_PIC}`).eq('id', id).maybeSingle();
   if (error) throw error;
   if (!s) return { store: null, listings: [] };
   const { data: ls } = await db().from('listings')
     .select('id, title, price_usdt, cover_path, category:categories(slug), specs:account_specs(account_level, collection_level, highest_rank, x_suits, upgradable_guns, popularity)')
     .eq('store_id', id).eq('status', 'active').order('published_at', { ascending: false }).limit(40);
   return {
-    store: { id: s.id, name: s.name, rating: Number(s.rating_weighted ?? 0), reviews: String(s.reviews_count ?? 0), deals: s.completed_deals ?? 0, verified: s.tier !== 'new', image: storeArt, idVerified: !!s.id_verified, country: s.country ?? 'JO', lastActive: s.last_active_at ?? null },
+    store: { id: s.id, name: s.name, rating: Number(s.rating_weighted ?? 0), reviews: String(s.reviews_count ?? 0), deals: s.completed_deals ?? 0, verified: s.tier !== 'new', image: storeImage(s as never), idVerified: !!s.id_verified, country: s.country ?? 'JO', lastActive: s.last_active_at ?? null },
     listings: (ls ?? []).map((l: Record<string, any>) => {
       const sp = Array.isArray(l.specs) ? l.specs[0] : l.specs;
       return {
