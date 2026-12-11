@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Field, OrderCard, requireAuth } from '../../src/components/kit';
+import { ConfirmDialog, Field, OrderCard, requireAuth } from '../../src/components/kit';
 import { Button, Card, Label, Num, Screen, ScreenHeader, SectionTitle, money } from '../../src/components/ui';
 import { acceptOrder, appealBan, declineOrder, emptySellerStats, fetchMyBan, fetchMyOrders, fetchSellerStats, type MyBan } from '../../src/data/api';
 import { useAuth } from '../../src/lib/auth';
@@ -51,6 +51,7 @@ function SellerDashboard() {
   const { data: myOrders, reload } = useQuery(() => fetchMyOrders(uid, storeId), [] as Awaited<ReturnType<typeof fetchMyOrders>>, [uid, storeId]);
   const { data: ban, reload: reloadBan } = useQuery(() => fetchMyBan(storeId), null as MyBan | null, [storeId]);
   const [error, setError] = useState<string | null>(null);
+  const [declining, setDeclining] = useState<{ id: string; number: string } | null>(null);
   const toAccept = myOrders.filter((o) => o.side === 'sell' && o.status === 'paid');
   const active = myOrders.filter((o) => o.side === 'sell' && o.status !== 'paid');
   const act = async (fn: () => Promise<void>) => {
@@ -62,6 +63,9 @@ function SellerDashboard() {
   useFocusEffect(useCallback(() => { reload(); reloadStats(); }, [reload, reloadStats]));
   return (
     <Screen onRefresh={() => Promise.all([reload(), reloadStats(), reloadBan()])}>
+      <ConfirmDialog visible={!!declining} danger title={`ترفض الطلب ${declining?.number ?? ''}؟`} confirmLabel="ارفض"
+        message="المبلغ برجع للمشتري كامل، والرفض المتكرر بأثّر على تقييم متجرك."
+        onCancel={() => setDeclining(null)} onConfirm={() => { const d = declining!; setDeclining(null); act(() => declineOrder(d.id)); }} />
       <ScreenHeader title={ar.seller.title} />
       {ban && <BanCard ban={ban} onDone={reloadBan} />}
 
@@ -109,7 +113,7 @@ function SellerDashboard() {
               <Pressable accessibilityRole="button" onPress={() => act(() => acceptOrder(o.id))} style={[styles.small, { backgroundColor: colors.success }]}>
                 <Label size={13} weight="bold">{ar.seller.accept}</Label>
               </Pressable>
-              <Pressable accessibilityRole="button" onPress={() => act(() => declineOrder(o.id))} style={[styles.small, { borderWidth: 1, borderColor: colors.danger }]}>
+              <Pressable accessibilityRole="button" onPress={() => setDeclining({ id: o.id, number: o.number })} style={[styles.small, { borderWidth: 1, borderColor: colors.danger }]}>
                 <Label size={13} weight="bold" color={colors.danger}>{ar.seller.decline}</Label>
               </Pressable>
             </View>

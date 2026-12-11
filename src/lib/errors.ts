@@ -69,6 +69,7 @@ const messages: Record<string, string> = {
   cliq_unavailable: 'الشحن بكليك مش متاح هسه، جرّب بعد شوي أو اشحن بـ USDT.',
   transfer_proof_required: 'ارفع صورة إثبات التحويل.',
   bad_subcategory: 'النوع اللي اخترته مش تابع لهالقسم. اختار نوع من القائمة.',
+  bad_category_settings: 'قيمة خارج الحدود المسموحة. راجع الأرقام تحت الحقول.',
   invalid_alias: 'اسم كليك المستعار لازم يكون حروف إنجليزية وأرقام بس (2 لـ 20).',
   invalid_amount: 'المبلغ مش صحيح.',
   invalid_input: 'في معلومة مش مزبوطة، راجعها.',

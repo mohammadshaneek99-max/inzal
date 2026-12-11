@@ -1499,3 +1499,34 @@ export async function fetchMyVerificationStatus(): Promise<string | null> {
   const { data } = await db().rpc('my_verification_status');
   return (data as string | null) ?? null;
 }
+
+// ---------------------------------------------------------------------------
+// Admin: category settings and the audit log
+
+export type AdminCategory = {
+  slug: string; name: string; commission: number; acceptMinutes: number; deliverMinutes: number;
+  autoConfirmMinutes: number; warrantyDays: number;
+};
+export async function fetchAdminCategories(): Promise<AdminCategory[]> {
+  if (!isLive) return [];
+  const { data, error } = await db().rpc('admin_categories');
+  if (error) throw error;
+  return (data ?? []).map((r: Record<string, any>) => ({
+    slug: r.slug, name: r.name_ar, commission: Number(r.commission_rate), acceptMinutes: r.accept_minutes,
+    deliverMinutes: r.deliver_minutes, autoConfirmMinutes: r.auto_confirm_minutes, warrantyDays: r.default_warranty_days,
+  }));
+}
+export const adminSetCategory = (c: AdminCategory) => rpc('admin_set_category', {
+  p_slug: c.slug, p_commission: c.commission, p_accept_minutes: c.acceptMinutes, p_deliver_minutes: c.deliverMinutes,
+  p_auto_confirm_minutes: c.autoConfirmMinutes, p_warranty_days: c.warrantyDays,
+});
+
+export type AuditEntry = { id: string; actor: string; action: string; entity: string; entityId: string; details: Record<string, unknown> | null; when: string };
+export async function fetchAuditLog(offset = 0, limit = 30): Promise<AuditEntry[]> {
+  if (!isLive) return [];
+  const { data, error } = await db().rpc('admin_audit_log', { p_limit: limit, p_offset: offset });
+  if (error) throw error;
+  return (data ?? []).map((r: Record<string, any>) => ({
+    id: String(r.id), actor: r.actor, action: r.action, entity: r.entity, entityId: r.entity_id ?? '', details: r.details ?? null, when: ago(r.created_at),
+  }));
+}

@@ -61,6 +61,11 @@ function MyListingsScreen() {
                   <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/seller/new', params: { id: l.id } })} style={styles.action}>
                     <Ionicons name="create-outline" size={16} color="#C4B5FD" /><Label size={13} weight="bold" color="#C4B5FD">تعديل</Label>
                   </Pressable>
+                  {!l.isAccount && (
+                    <Pressable accessibilityRole="button" accessibilityLabel="انسخ كمنتج جديد" onPress={() => router.push({ pathname: '/seller/new', params: { copy: l.id } })} style={styles.action}>
+                      <Ionicons name="copy-outline" size={16} color="#C4B5FD" /><Label size={13} weight="bold" color="#C4B5FD">نسخ</Label>
+                    </Pressable>
+                  )}
                   {l.status === 'active' && (
                     <Pressable accessibilityRole="button" onPress={() => act(() => setListingStatus(l.id, 'paused'))} style={styles.action}>
                       <Ionicons name="pause-circle-outline" size={16} color={colors.gold} /><Label size={13} weight="bold" color={colors.gold}>إيقاف</Label>

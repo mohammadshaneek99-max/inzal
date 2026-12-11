@@ -17,7 +17,7 @@ import { useQuery } from '../../src/lib/useQuery';
 import { ar } from '../../src/i18n/ar';
 import { colors, fonts, radius, space } from '../../src/theme';
 import { textStart } from '../../src/lib/rtl';
-import { ConfirmDialog, requireAuth } from '../../src/components/kit';
+import { Chip, ConfirmDialog, requireAuth } from '../../src/components/kit';
 import { Image } from 'expo-image';
 import { pickMedia, signedUrls, uploadFile } from '../../src/lib/upload';
 
@@ -61,6 +61,15 @@ function Bubble({ m }: { m: ChatMessage }) {
     </View>
   );
 }
+
+// One tap fills the box for the store side; the seller can still edit before sending.
+const QUICK_REPLIES = [
+  'أهلاً، المنتج متوفر. اطلبه من التطبيق وبسلّمك فوراً.',
+  'استلمت طلبك، شغّال عليه هسه.',
+  'سلّمت الطلب، افحصه وأكّد الاستلام من صفحة الطلب.',
+  'ابعتلي الـ Player ID من صفحة الطلب لو سمحت.',
+  'السعر نهائي، والدفع بيضل محجوز عند الوسيط لحد ما تأكد.',
+];
 
 function ChatScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -186,6 +195,13 @@ function ChatScreen() {
             </Label>
           </View>
         ) : (
+          <View>
+          {convo && !convo.iAmBuyer && !text && (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{ gap: space(2), paddingHorizontal: space(3), paddingVertical: space(2) }}>
+              {QUICK_REPLIES.map((q) => <Chip key={q} label={q.length > 28 ? `${q.slice(0, 28)}…` : q} onPress={() => setText(q)} />)}
+            </ScrollView>
+          )}
           <View style={styles.composer}>
             <Pressable accessibilityRole="button" accessibilityLabel="أرفق صورة" style={styles.iconBtn} onPress={sendPhoto}>
               <Ionicons name="image-outline" size={22} color={colors.textSoft} />
@@ -195,6 +211,7 @@ function ChatScreen() {
             <Pressable accessibilityRole="button" accessibilityLabel={ar.chats.send} onPress={send} style={styles.sendBtn}>
               <Ionicons name="send" size={18} color={colors.text} style={{ transform: [{ scaleX: -1 }] }} />
             </Pressable>
+          </View>
           </View>
         )}
       </KeyboardAvoidingView>

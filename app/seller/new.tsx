@@ -86,10 +86,12 @@ function NewListing() {
   const international = !!myStore && myStore.country !== 'JO' && !myStore.idVerified;
 
   // ?id=… opens the same form to edit an existing listing.
-  const { id: editId } = useLocalSearchParams<{ id?: string }>();
+  // ?copy=… fills the form from another listing (a new listing; photos and Player ID are not copied).
+  const { id: editId, copy: copyId } = useLocalSearchParams<{ id?: string; copy?: string }>();
   useEffect(() => {
-    if (!editId || !isLive) return;
-    fetchListingForEdit(editId).then((d) => {
+    const source = editId ?? copyId;
+    if (!source || !isLive) return;
+    fetchListingForEdit(source).then((d) => {
       if (!d) return;
       const k = categoryKeyFor(d.category?.slug); if (k) setCat(k);
       if (d.delivery_method) setDelivery(d.delivery_method as Delivery);
@@ -97,8 +99,7 @@ function NewListing() {
       setStock(d.stock != null ? String(d.stock) : '');
       setTitle(d.title ?? ''); setPrice(String(d.price_usdt ?? '')); setDescription(d.description ?? '');
       setWarranty(d.warranty_days != null ? String(d.warranty_days) : ''); setEta(d.delivery_eta_minutes != null ? String(d.delivery_eta_minutes) : '');
-      setExisting({ photos: (d.media ?? []).length, cover: !!d.cover_path });
-      setVideoUrl(d.video_url ?? '');
+      if (editId) { setExisting({ photos: (d.media ?? []).length, cover: !!d.cover_path }); setVideoUrl(d.video_url ?? ''); }
       setSubcategory((d.subcategory ?? null) as PopularityType | null);
       const sp = Array.isArray(d.specs) ? d.specs[0] : d.specs;
       if (sp) {
@@ -109,8 +110,8 @@ function NewListing() {
         setFirstLink((sp.first_link ?? null) as FirstLink | null);
       }
     }).catch((e) => setError(errorText(e)));
-    fetchMyOwnership(editId).then((o) => setGamePlayerId(o.playerId ?? '')).catch(() => undefined);
-  }, [editId]);
+    if (editId) fetchMyOwnership(editId).then((o) => setGamePlayerId(o.playerId ?? '')).catch(() => undefined);
+  }, [editId, copyId]);
 
   const videoProblem = videoUrlProblem(videoUrl);
 

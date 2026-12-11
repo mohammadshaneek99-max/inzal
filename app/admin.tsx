@@ -6,7 +6,7 @@ import { Linking, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-
 import { Chip, ConfirmDialog, EmptyState, Field, LoadMore, requireAuth } from '../src/components/kit';
 import { Card, Label, Num, Pill, Screen, ScreenHeader, usd } from '../src/components/ui';
 import {
-  adminSearchListings, adminSearchStores, adminSetCliqAlias, fetchCliqDeposit, fetchOwnershipQueue, fetchPlayerIdConflicts, fetchAdminStats, adminSearchUsers, adminSetUserBanned, fetchAdminTickets, fetchAdminReports, decideReport, resolveAppeal, setStoreTier, promoteListing,
+  adminSearchListings, fetchAdminCategories, adminSetCategory, fetchAuditLog, type AdminCategory, type AuditEntry, adminSearchStores, adminSetCliqAlias, fetchCliqDeposit, fetchOwnershipQueue, fetchPlayerIdConflicts, fetchAdminStats, adminSearchUsers, adminSetUserBanned, fetchAdminTickets, fetchAdminReports, decideReport, resolveAppeal, setStoreTier, promoteListing,
   type AdminStats, type AdminUser, type AdminTicket, reviewOwnership, type OwnershipReview, type PlayerIdConflict, setStoreCountry, type AdminStore, adminSetPaymentMethod, adminUpdateListing, decideWithdrawal, fetchAdminQueues, fetchApplications,
   fetchFxRates, fetchPaymentMethods, fetchVerifications, revealNationalId, reviewApplication, reviewTopup, reviewVerification,
   setFxRate, fetchRareItems, saveRareItem, type AdminListing, type Application, type PaymentMethod, type RareItem, type Verification,
@@ -25,7 +25,7 @@ import { countries, countryName, INTERNATIONAL_PRICE_CAP } from '../src/data/cou
 
 const emptyQueues: typeof demoQueues = { topups: [], withdrawals: [], disputes: [], largeOrders: [] };
 
-type Tab = 'stats' | 'users' | 'support' | 'reports' | 'ownership' | 'topups' | 'withdrawals' | 'disputes' | 'verify' | 'stores' | 'shops' | 'listings' | 'rares' | 'methods' | 'fx' | 'large';
+type Tab = 'cats' | 'audit' | 'stats' | 'users' | 'support' | 'reports' | 'ownership' | 'topups' | 'withdrawals' | 'disputes' | 'verify' | 'stores' | 'shops' | 'listings' | 'rares' | 'methods' | 'fx' | 'large';
 
 function Act({ label, tone, onPress }: { label: string; tone: 'ok' | 'no' | 'plain'; onPress?: () => void }) {
   const bg = tone === 'ok' ? colors.success : tone === 'no' ? 'transparent' : colors.primary;
@@ -291,13 +291,91 @@ function StatsAdmin({ onOpen }: { onOpen: (t: Tab) => void }) {
 }
 
 /** Find any user by email or name: balance, store, last sign-in; ban or unban (never admins). */
+function CategoryEditor({ c, onSave }: { c: AdminCategory; onSave: (c: AdminCategory) => void }) {
+  const [v, setV] = useState({
+    commission: String(Math.round(c.commission * 1000) / 10), accept: String(c.acceptMinutes), deliver: String(c.deliverMinutes),
+    confirm: String(c.autoConfirmMinutes), warranty: String(c.warrantyDays),
+  });
+  const [asking, setAsking] = useState(false);
+  const set = (k: keyof typeof v) => (t: string) => setV((x) => ({ ...x, [k]: t }));
+  const next: AdminCategory = {
+    ...c, commission: (Number(v.commission) || 0) / 100, acceptMinutes: Math.round(Number(v.accept) || 0),
+    deliverMinutes: Math.round(Number(v.deliver) || 0), autoConfirmMinutes: Math.round(Number(v.confirm) || 0), warrantyDays: Math.round(Number(v.warranty) || 0),
+  };
+  return (
+    <Card style={{ gap: space(2) }}>
+      <Label size={15} weight="heavy">{c.name}</Label>
+      <View style={styles.grid}>
+        <View style={styles.cell}><Field label="العمولة %" keyboardType="decimal-pad" value={v.commission} onChangeText={set('commission')} /></View>
+        <View style={styles.cell}><Field label="مهلة القبول (دقيقة)" keyboardType="number-pad" value={v.accept} onChangeText={set('accept')} /></View>
+        <View style={styles.cell}><Field label="مهلة التسليم (دقيقة)" keyboardType="number-pad" value={v.deliver} onChangeText={set('deliver')} /></View>
+        <View style={styles.cell}><Field label="مدة الفحص (دقيقة)" keyboardType="number-pad" value={v.confirm} onChangeText={set('confirm')} /></View>
+        <View style={styles.cell}><Field label="الضمان الافتراضي (يوم)" keyboardType="number-pad" value={v.warranty} onChangeText={set('warranty')} /></View>
+      </View>
+      <Label size={11} color={colors.muted}>العمولة 0-30%، القبول 5-1440، التسليم 10-10080، الفحص 30-20160 دقيقة، الضمان 0-90 يوم. التغيير بيمشي على الطلبات الجديدة بس.</Label>
+      <View style={styles.acts}><Act label="حفظ" tone="ok" onPress={() => setAsking(true)} /></View>
+      <ConfirmDialog visible={asking} title={`تغيّر إعدادات ${c.name}؟`} confirmLabel="احفظ"
+        message={`العمولة ${v.commission}% • القبول ${v.accept} د • التسليم ${v.deliver} د • الفحص ${v.confirm} د • الضمان ${v.warranty} يوم`}
+        onCancel={() => setAsking(false)} onConfirm={() => { setAsking(false); onSave(next); }} />
+    </Card>
+  );
+}
+
+function CategoriesAdmin({ act }: { act: (fn: () => Promise<void>) => Promise<void> }) {
+  const { data: cats, reload } = useQuery(fetchAdminCategories, [] as AdminCategory[]);
+  return (
+    <View style={{ gap: space(3) }}>
+      {cats.length === 0 && <EmptyState text="ما في أقسام" icon="grid-outline" />}
+      {cats.map((c) => <CategoryEditor key={`${c.slug}:${c.commission}:${c.acceptMinutes}:${c.deliverMinutes}:${c.autoConfirmMinutes}:${c.warrantyDays}`} c={c}
+        onSave={(x) => act(async () => { await adminSetCategory(x); await reload(); })} />)}
+    </View>
+  );
+}
+
+const auditLabels: Record<string, string> = {
+  'category.settings': 'إعدادات قسم', 'store.tier': 'فئة متجر', 'store.country': 'دولة متجر', 'user.banned': 'حظر مستخدم', 'user.unbanned': 'فك حظر',
+  'dispute.resolve': 'حكم نزاع', 'withdrawal.paid': 'سحب مدفوع', 'withdrawal.reject': 'رفض سحب', 'topup.auto_approve': 'شحن تلقائي',
+  'topups.approved': 'قبول شحن', 'topups.rejected': 'رفض شحن', 'store_applications.approved': 'قبول متجر', 'store_applications.rejected': 'رفض متجر',
+  'listing_ownership.approved': 'قبول ملكية', 'listing_ownership.rejected': 'رفض ملكية', 'listing.moderate': 'تعديل منتج', 'report.decide': 'قرار بلاغ',
+  'verification.review': 'مراجعة توثيق', 'payment_method.set': 'طريقة دفع', 'payment_method.cliq_alias': 'اسم كليك', 'fx.set': 'سعر صرف',
+  'promotion.activate': 'ترويج', 'subscription.activate': 'اشتراك', 'rare_item.save': 'نادرة', 'season.save': 'موسم', 'agent.register': 'وكيل',
+  'timer.error': 'خطأ بالمؤقتات',
+};
+function AuditAdmin() {
+  const { items, loading, hasMore, loadMore, error } = usePaged<AuditEntry>((o, l) => fetchAuditLog(o, l), [], (a) => a.id, 30);
+  return (
+    <View style={{ gap: space(2) }}>
+      <Field placeholder="رقم طلب للمراجعة (INZ-…)" icon="search" autoCapitalize="characters" returnKeyType="go"
+        onSubmitEditing={(e) => { const n = e.nativeEvent.text.trim().toUpperCase(); if (n) router.push(`/order/${n}`); }} />
+      {!!error && <Label size={13} color={colors.danger}>{errorText(error)}</Label>}
+      {!loading && items.length === 0 && <EmptyState text="السجل فاضي" icon="document-text-outline" />}
+      {items.map((a) => (
+        <Card key={a.id} style={{ gap: 4 }}>
+          <View style={styles.top}>
+            <Label size={14} weight="heavy" style={{ flex: 1 }}>{auditLabels[a.action] ?? a.action}</Label>
+            <Label size={11} color={colors.muted}>{a.when}</Label>
+          </View>
+          <Label size={12} color={colors.textSoft}>{`${a.actor} • ${a.entity} ${a.entityId}`}</Label>
+          {a.details && <Label size={11} color={colors.muted} numberOfLines={4}>{JSON.stringify(a.details)}</Label>}
+        </Card>
+      ))}
+      <LoadMore hasMore={hasMore} loading={loading && items.length > 0} onPress={loadMore} />
+    </View>
+  );
+}
+
 function UsersAdmin({ act }: { act: (fn: () => Promise<void>) => Promise<void> }) {
+  const [banning, setBanning] = useState<AdminUser | null>(null);
   const [q, setQ] = useState('');
   const [query, setQuery] = useState('');
   const { data: rows, reload } = useQuery(() => adminSearchUsers(query), [] as AdminUser[], [query]);
   return (
     <View style={{ gap: space(3) }}>
       <Field placeholder="ابحث بالإيميل أو الاسم" icon="search" autoCapitalize="none" value={q} onChangeText={setQ} returnKeyType="search" onSubmitEditing={() => setQuery(q)} />
+      <ConfirmDialog visible={!!banning} danger title="تحظر هالمستخدم؟" confirmLabel="احظر"
+        message={banning ? `${banning.name || banning.email}: ما رح يقدر يشتري أو يبيع أو يسحب لحد ما تفك الحظر.` : undefined}
+        onCancel={() => setBanning(null)}
+        onConfirm={() => { const u = banning!; setBanning(null); act(async () => { await adminSetUserBanned(u.id, true); await reload(); }); }} />
       {rows.length === 0 && <EmptyState text="ما في نتائج" icon="people-outline" />}
       {rows.map((u) => (
         <Card key={u.id} style={{ gap: space(2), borderColor: u.banned ? colors.danger : undefined }}>
@@ -317,7 +395,7 @@ function UsersAdmin({ act }: { act: (fn: () => Promise<void>) => Promise<void> }
             <View style={styles.acts}>
               {u.banned
                 ? <Act label="فك الحظر" tone="ok" onPress={() => act(async () => { await adminSetUserBanned(u.id, false); await reload(); })} />
-                : <Act label="احظر المستخدم" tone="no" onPress={() => act(async () => { await adminSetUserBanned(u.id, true); await reload(); })} />}
+                : <Act label="احظر المستخدم" tone="no" onPress={() => setBanning(u)} />}
             </View>
           )}
         </Card>
@@ -567,6 +645,8 @@ function AdminScreen() {
     { key: 'methods', label: 'طرق الدفع' },
     { key: 'fx', label: 'الصرف' },
     { key: 'large', label: 'طلبات كبيرة', badge: q.largeOrders.length },
+    { key: 'cats', label: 'إعدادات الأقسام' },
+    { key: 'audit', label: 'سجل الإدارة' },
   ];
 
   return (
@@ -633,6 +713,9 @@ function AdminScreen() {
         {tab === 'methods' && <CliqAliasEditor onSave={(a) => act(() => adminSetCliqAlias(a))} />}
         {tab === 'methods' && methods.map((m) => <MethodEditor key={m.key} m={m} onSave={(x) => act(() => adminSetPaymentMethod(x))} />)}
         {tab === 'fx' && <FxRates onSave={(c, r) => act(() => setFxRate(c, r))} />}
+        {tab === 'cats' && <CategoriesAdmin act={act} />}
+        {tab === 'audit' && <AuditAdmin />}
+        {tab === 'large' && q.largeOrders.length === 0 && <EmptyState text="ما في طلبات كبيرة بانتظار مراجعة" icon="alert-circle-outline" />}
         {tab === 'large' && q.largeOrders.map((l) => (
           <Row key={l.id} title={l.order} sub={`${l.title} • ${l.when}`} amount={l.amount}>
             <Act label={ar.admin.review} tone="plain" onPress={() => router.push(`/order/${l.order}`)} />
