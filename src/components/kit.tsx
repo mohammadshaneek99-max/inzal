@@ -162,7 +162,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: space(2), minHeight: 52, borderRadius: radius.md, paddingHorizontal: space(4),
     backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line,
   },
-  input: { flex: 1, color: colors.text, fontFamily: fonts.regular, fontSize: 15, textAlign: textStart, outlineStyle: 'none' } as never,
+  input: { flex: 1, minWidth: 0, color: colors.text, fontFamily: fonts.regular, fontSize: 15, textAlign: textStart, outlineStyle: 'none' } as never,
   seg: { flexDirection: 'row', backgroundColor: colors.surface, borderRadius: radius.md, padding: 4, borderWidth: 1, borderColor: colors.line },
   segItem: { flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, height: 42, borderRadius: radius.sm },
   segOn: { backgroundColor: colors.primary },

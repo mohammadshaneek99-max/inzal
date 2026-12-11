@@ -5,7 +5,8 @@ import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { ConfirmDialog, Field, OrderCard, requireAuth } from '../../src/components/kit';
 import { Button, Card, Label, Num, Screen, ScreenHeader, SectionTitle, money } from '../../src/components/ui';
-import { acceptOrder, appealBan, declineOrder, emptySellerStats, fetchMyBan, fetchMyOrders, fetchSellerStats, type MyBan } from '../../src/data/api';
+import { acceptOrder, appealBan, declineOrder, emptySellerStats, fetchMyBan, fetchMyOrders, fetchMySellerStats, fetchSellerStats, type MyBan, type MySellerStats } from '../../src/data/api';
+import { SellerStatsCard } from '../../src/components/SellerStatsCard';
 import { useAuth } from '../../src/lib/auth';
 import { errorText } from '../../src/lib/errors';
 import { isLive } from '../../src/lib/supabase';
@@ -50,6 +51,7 @@ function SellerDashboard() {
   const { data: sellerStats, reload: reloadStats } = useQuery(() => fetchSellerStats(uid, storeId), emptySellerStats, [uid, storeId]);
   const { data: myOrders, reload } = useQuery(() => fetchMyOrders(uid, storeId), [] as Awaited<ReturnType<typeof fetchMyOrders>>, [uid, storeId]);
   const { data: ban, reload: reloadBan } = useQuery(() => fetchMyBan(storeId), null as MyBan | null, [storeId]);
+  const { data: perf, reload: reloadPerf } = useQuery(fetchMySellerStats, null as MySellerStats | null, [storeId]);
   const [error, setError] = useState<string | null>(null);
   const [declining, setDeclining] = useState<{ id: string; number: string } | null>(null);
   const toAccept = myOrders.filter((o) => o.side === 'sell' && o.status === 'paid');
@@ -60,9 +62,9 @@ function SellerDashboard() {
     try { await fn(); await Promise.all([reload(), reloadStats()]); } catch (e) { setError(errorText(e)); }
   };
 
-  useFocusEffect(useCallback(() => { reload(); reloadStats(); }, [reload, reloadStats]));
+  useFocusEffect(useCallback(() => { reload(); reloadStats(); reloadPerf(); }, [reload, reloadStats, reloadPerf]));
   return (
-    <Screen onRefresh={() => Promise.all([reload(), reloadStats(), reloadBan()])}>
+    <Screen onRefresh={() => Promise.all([reload(), reloadStats(), reloadBan(), reloadPerf()])}>
       <ConfirmDialog visible={!!declining} danger title={`ترفض الطلب ${declining?.number ?? ''}؟`} confirmLabel="ارفض"
         message="المبلغ برجع للمشتري كامل، والرفض المتكرر بأثّر على تقييم متجرك."
         onCancel={() => setDeclining(null)} onConfirm={() => { const d = declining!; setDeclining(null); act(() => declineOrder(d.id)); }} />
@@ -90,6 +92,8 @@ function SellerDashboard() {
         <Card style={styles.kpi}><Num size={20} color={colors.gold}>{sellerStats.rating ? sellerStats.rating.toFixed(1) : '—'}</Num><Label size={12} color={colors.muted} align="center">{ar.store.rating}</Label></Card>
         <Card style={styles.kpi}><Num size={20} color={colors.warn}>{toAccept.length}</Num><Label size={12} color={colors.muted} align="center">{ar.seller.toAccept}</Label></Card>
       </View>
+
+      {perf && <SellerStatsCard s={perf} />}
 
       <Button label={ar.seller.add} icon="add-circle" variant="gold" style={{ marginTop: space(4) }} onPress={() => router.push('/seller/new')} />
       <View style={{ flexDirection: 'row', gap: space(3), marginTop: space(3) }}>

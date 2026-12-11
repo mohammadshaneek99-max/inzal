@@ -11,12 +11,8 @@ import { fetchMyApplication, type MyApplication } from '../src/data/api';
 import { isLive, supabase } from '../src/lib/supabase';
 import { colors, space } from '../src/theme';
 import { countries, INTERNATIONAL_PRICE_CAP, LOCAL_COUNTRY } from '../src/data/countries';
+import { storeKinds } from '../src/data/filters';
 
-const kinds = [
-  { key: 'account', label: 'حسابات' }, { key: 'uc', label: 'شدات' }, { key: 'popularity', label: 'شعبية' },
-  { key: 'metro_gear', label: 'مترو رويال' }, { key: 'x_suit', label: 'بدلات X' }, { key: 'coop_card', label: 'سيارات' },
-  { key: 'service', label: 'خدمات ورفع كونكر' },
-];
 
 function ApplyScreen() {
   const [name, setName] = useState('');
@@ -117,7 +113,7 @@ function ApplyScreen() {
         )}
         <Label size={14} weight="bold" color={colors.textSoft}>شو بتبيع؟</Label>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
-          {kinds.map((k) => <Chip key={k.key} label={k.label} active={picked.includes(k.key)} onPress={() => toggle(k.key)} />)}
+          {storeKinds.map((k) => <Chip key={k.key} label={k.label} active={picked.includes(k.key)} onPress={() => toggle(k.key)} />)}
         </View>
         <Field label="ملاحظات (اختياري)" multiline value={note} onChangeText={setNote} />
       </View>

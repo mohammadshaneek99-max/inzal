@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { Chip, ConfirmDialog, EmptyState, Field, LoadMore, requireAuth } from '../src/components/kit';
 import { Card, Label, Num, Pill, Screen, ScreenHeader, usd } from '../src/components/ui';
@@ -17,6 +17,11 @@ import { useAuth } from '../src/lib/auth';
 import { errorText } from '../src/lib/errors';
 import { isLive } from '../src/lib/supabase';
 import { AdminMfaGate } from '../src/components/AdminMfaGate';
+import { AgentsAdmin } from '../src/components/admin/AgentsAdmin';
+import { ApplicationCard } from '../src/components/admin/ApplicationCard';
+import { Act, Row } from '../src/components/admin/parts';
+import { SeasonsAdmin } from '../src/components/admin/SeasonsAdmin';
+import { SuspiciousAdmin } from '../src/components/admin/SuspiciousAdmin';
 import { pickMedia, publicUrl, signedUrls, uploadFile } from '../src/lib/upload';
 import { usePaged } from '../src/lib/usePaged';
 import { useQuery } from '../src/lib/useQuery';
@@ -25,31 +30,7 @@ import { countries, countryName, INTERNATIONAL_PRICE_CAP } from '../src/data/cou
 
 const emptyQueues: typeof demoQueues = { topups: [], withdrawals: [], disputes: [], largeOrders: [] };
 
-type Tab = 'cats' | 'audit' | 'stats' | 'users' | 'support' | 'reports' | 'ownership' | 'topups' | 'withdrawals' | 'disputes' | 'verify' | 'stores' | 'shops' | 'listings' | 'rares' | 'methods' | 'fx' | 'large';
-
-function Act({ label, tone, onPress }: { label: string; tone: 'ok' | 'no' | 'plain'; onPress?: () => void }) {
-  const bg = tone === 'ok' ? colors.success : tone === 'no' ? 'transparent' : colors.primary;
-  return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={[styles.act, { backgroundColor: bg }, tone === 'no' && { borderWidth: 1, borderColor: colors.danger }]}>
-      <Label size={13} weight="bold" color={tone === 'no' ? colors.danger : colors.text} align="center">{label}</Label>
-    </Pressable>
-  );
-}
-
-function Row({ title, sub, amount, children }: { title: string; sub: string; amount?: number; children?: ReactNode }) {
-  return (
-    <Card style={{ gap: space(3) }}>
-      <View style={styles.top}>
-        <View style={{ flex: 1, gap: 2 }}>
-          <Label size={15} weight="heavy">{title}</Label>
-          <Label size={12} color={colors.muted}>{sub}</Label>
-        </View>
-        {amount != null && <Num size={18} color={colors.gold}>{usd(amount)}</Num>}
-      </View>
-      {children && <View style={styles.acts}>{children}</View>}
-    </Card>
-  );
-}
+type Tab = 'seasons' | 'agents' | 'suspicious' | 'cats' | 'audit' | 'stats' | 'users' | 'support' | 'reports' | 'ownership' | 'topups' | 'withdrawals' | 'disputes' | 'verify' | 'stores' | 'shops' | 'listings' | 'rares' | 'methods' | 'fx' | 'large';
 
 function WithdrawalRow({ w, methodName, onPay, onReject }: {
   w: { id: string; user: string; address: string; when: string; amount: number; fee: number; method: string };
@@ -645,6 +626,9 @@ function AdminScreen() {
     { key: 'methods', label: 'طرق الدفع' },
     { key: 'fx', label: 'الصرف' },
     { key: 'large', label: 'طلبات كبيرة', badge: q.largeOrders.length },
+    { key: 'suspicious', label: 'طلبات مشبوهة' },
+    { key: 'agents', label: 'وكلاء الشحن' },
+    { key: 'seasons', label: 'المواسم' },
     { key: 'cats', label: 'إعدادات الأقسام' },
     { key: 'audit', label: 'سجل الإدارة' },
   ];
@@ -698,11 +682,11 @@ function AdminScreen() {
           <VerificationCard key={v.storeId} v={v} onDecide={(a) => act(() => reviewVerification(v.storeId, a))} />
         )))}
         {tab === 'stores' && (apps.length === 0 ? <EmptyState text="ما في طلبات متاجر" icon="storefront-outline" /> : apps.map((a) => (
-          <Row key={a.id} title={a.name} sub={`inzal/${a.slug} • ${a.when}`}>
-            <Act label={ar.admin.approve} tone="ok" onPress={() => act(() => reviewApplication(a.id, true))} />
-            <Act label={ar.admin.reject} tone="no" onPress={() => act(() => reviewApplication(a.id, false))} />
-          </Row>
+          <ApplicationCard key={a.id} a={a} onDecide={(approve, note) => act(() => reviewApplication(a.id, approve, note))} />
         )))}
+        {tab === 'seasons' && <SeasonsAdmin act={act} />}
+        {tab === 'agents' && <AgentsAdmin act={act} />}
+        {tab === 'suspicious' && <SuspiciousAdmin />}
         {tab === 'stats' && <StatsAdmin onOpen={setTab} />}
         {tab === 'users' && <UsersAdmin act={act} />}
         {tab === 'support' && <SupportAdmin />}

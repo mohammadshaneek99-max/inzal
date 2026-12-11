@@ -169,3 +169,11 @@ export function toDbFilters(f: CatalogFilters, withAccountFilters: boolean): Rec
 }
 
 export const dbSort: Record<Sort, string> = { new: 'newest', cheap: 'price_asc', expensive: 'price_desc', rating: 'rating' };
+
+/** What a store says it sells when applying (store_applications.categories, enum category_kind). */
+export const storeKinds = [
+  { key: 'account', label: 'حسابات' }, { key: 'uc', label: 'شدات' }, { key: 'popularity', label: 'شعبية' },
+  { key: 'metro_gear', label: 'مترو رويال' }, { key: 'x_suit', label: 'بدلات X' }, { key: 'coop_card', label: 'سيارات' },
+  { key: 'service', label: 'خدمات ورفع كونكر' },
+] as const;
+export const storeKindName = (key: string) => storeKinds.find((k) => k.key === key)?.label ?? key;

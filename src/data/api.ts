@@ -1225,16 +1225,30 @@ export async function fetchStore(id: string): Promise<{ store: StoreCard | null;
   };
 }
 
-export type Application = { id: string; name: string; slug: string; kinds: string[]; when: string };
+export type Application = {
+  id: string; name: string; slug: string; kinds: string[]; when: string;
+  links: string[]; proofs: string[]; note: string | null; country: string;
+  applicant: string; applicantEmail: string; applicantJoined: string; previousRejections: number;
+};
+/** Pending store applications with everything needed to decide (links, categories, note, country, applicant). */
 export async function fetchApplications(): Promise<Application[]> {
-  if (!isLive) return [{ id: 'a1', name: 'متجر الصقر', slug: 'saqr', kinds: ['account', 'uc'], when: 'قبل ساعة' }];
-  const { data, error } = await db().from('store_applications').select('id, store_name, requested_slug, categories, created_at')
-    .eq('status', 'pending').order('created_at');
+  if (!isLive) return [{
+    id: 'a1', name: 'متجر الصقر', slug: 'saqr', kinds: ['account', 'uc'], when: 'قبل ساعة', links: ['https://instagram.com/saqr'],
+    proofs: [], note: 'ببيع حسابات من 3 سنين', country: 'JO', applicant: 'صقر', applicantEmail: 'saqr@example.com',
+    applicantJoined: 'قبل شهر', previousRejections: 0,
+  }];
+  const { data, error } = await db().rpc('admin_pending_applications');
   if (error) throw error;
-  return (data ?? []).map((a) => ({ id: a.id, name: a.store_name, slug: a.requested_slug, kinds: a.categories, when: ago(a.created_at) }));
+  return ((data ?? []) as Record<string, any>[]).map((a) => ({
+    id: a.id, name: a.store_name, slug: a.requested_slug, kinds: a.categories ?? [], when: ago(a.created_at),
+    links: Array.isArray(a.contact_links) ? a.contact_links.map(String) : Object.values(a.contact_links ?? {}).map(String),
+    proofs: a.sales_proof_paths ?? [], note: a.note, country: a.country ?? 'JO',
+    applicant: a.applicant_name || '—', applicantEmail: a.applicant_email ?? '', applicantJoined: ago(a.applicant_joined),
+    previousRejections: Number(a.previous_rejections ?? 0),
+  }));
 }
-export const reviewApplication = (id: string, approve: boolean) =>
-  rpc('admin_review_application', { p_application_id: id, p_approve: approve, p_note: null });
+export const reviewApplication = (id: string, approve: boolean, note: string | null = null) =>
+  rpc('admin_review_application', { p_application_id: id, p_approve: approve, p_note: note });
 
 // ---------------------------------------------------------------------------
 // Admin tools
@@ -1529,4 +1543,95 @@ export async function fetchAuditLog(offset = 0, limit = 30): Promise<AuditEntry[
   return (data ?? []).map((r: Record<string, any>) => ({
     id: String(r.id), actor: r.actor, action: r.action, entity: r.entity, entityId: r.entity_id ?? '', details: r.details ?? null, when: ago(r.created_at),
   }));
+}
+
+// ---------------------------------------------------------------------------
+// Admin: seasons, top-up agents, suspicious orders (round E2)
+// ---------------------------------------------------------------------------
+export type SeasonKind = 'popularity_battle' | 'new_season' | 'metro_chapter' | 'ramadan' | 'custom';
+export const seasonKindNames: Record<SeasonKind, string> = {
+  popularity_battle: 'حرب الشعبية', new_season: 'سيزون جديد', metro_chapter: 'فصل مترو', ramadan: 'رمضان', custom: 'مخصّص',
+};
+export type AdminSeason = { id: string; kind: SeasonKind; title: string; startsAt: string; endsAt: string; banner: string | null };
+
+/** All seasons, newest first. Admins can read past ones too (RLS). */
+export async function fetchAdminSeasons(): Promise<AdminSeason[]> {
+  if (!isLive) return [
+    { id: 's1', kind: 'popularity_battle', title: 'حرب الشعبية - السيزون 18', startsAt: '2026-12-01T00:00:00+03:00', endsAt: '2026-12-31T23:59:59+03:00', banner: null },
+    { id: 's2', kind: 'ramadan', title: 'عروض رمضان', startsAt: '2026-02-18T00:00:00+03:00', endsAt: '2026-03-19T23:59:59+03:00', banner: null },
+  ];
+  const { data, error } = await db().from('seasons').select('id, kind, title_ar, starts_at, ends_at, banner_path')
+    .order('starts_at', { ascending: false }).limit(50);
+  if (error) throw error;
+  return (data ?? []).map((s) => ({ id: s.id, kind: s.kind, title: s.title_ar, startsAt: s.starts_at, endsAt: s.ends_at, banner: s.banner_path }));
+}
+export const adminSaveSeason = (s: { id?: string | null; kind: SeasonKind; title: string; startsAt: string; endsAt: string; banner?: string | null }) =>
+  rpc('admin_save_season', { p_id: s.id ?? null, p_kind: s.kind, p_title: s.title, p_starts: s.startsAt, p_ends: s.endsAt, p_banner: s.banner ?? null, p_category: null });
+
+export type AdminAgent = {
+  id: string; userId: string; email: string; name: string; country: string; methods: string[];
+  fee: number; instructions: string; active: boolean;
+};
+export async function fetchAdminAgents(): Promise<AdminAgent[]> {
+  if (!isLive) return [{ id: 'g1', userId: 'u1', email: 'agent@example.com', name: 'أبو أحمد للشحن', country: 'JO', methods: ['cliq'], fee: 2, instructions: 'حوّل على CliQ باسم ABUAHMAD', active: true }];
+  const { data, error } = await db().rpc('admin_list_agents');
+  if (error) throw error;
+  return ((data ?? []) as Record<string, any>[]).map((a) => ({
+    id: a.id, userId: a.user_id, email: a.email ?? '', name: a.display_name, country: a.country, methods: a.methods ?? [],
+    fee: Number(a.fee_percent ?? 0), instructions: a.payment_instructions ?? '', active: !!a.is_active,
+  }));
+}
+export const adminRegisterAgent = (a: { userId: string; name: string; country: string; methods: string[]; fee: number; instructions: string }) =>
+  rpc('admin_register_agent', { p_user: a.userId, p_name: a.name, p_country: a.country, p_methods: a.methods, p_fee: a.fee, p_instructions: a.instructions });
+export const adminSetAgentActive = (id: string, active: boolean) => rpc('admin_set_agent_active', { p_agent_id: id, p_active: active });
+
+export type SuspiciousReason = 'high_value' | 'new_buyer' | 'new_store' | 'repeat_pair' | 'same_device';
+export const suspiciousReasonNames: Record<SuspiciousReason, string> = {
+  high_value: 'مبلغ عالي', new_buyer: 'مشتري جديد', new_store: 'متجر جديد', repeat_pair: 'طلبات متكررة بين نفس الطرفين', same_device: 'نفس الجهاز أو الشبكة',
+};
+export type SuspiciousOrder = {
+  id: string; number: string; total: number; status: string; when: string;
+  buyer: string; storeId: string; store: string; reasons: SuspiciousReason[];
+};
+export async function fetchSuspiciousOrders(days = 30): Promise<SuspiciousOrder[]> {
+  if (!isLive) return [
+    { id: 'o1', number: 'INZ-726469', total: 420, status: 'delivered', when: 'قبل ساعتين', buyer: 'Mohammad', storeId: 'st1', store: 'متجر الصقر', reasons: ['high_value', 'new_buyer'] },
+    { id: 'o2', number: 'INZ-726470', total: 60, status: 'completed', when: 'أمس', buyer: 'Ali', storeId: 'st2', store: 'متجر النخبة', reasons: ['repeat_pair', 'same_device'] },
+  ];
+  const { data, error } = await db().rpc('admin_suspicious_orders', { p_days: days });
+  if (error) throw error;
+  return ((data ?? []) as Record<string, any>[]).map((o) => ({
+    id: o.id, number: o.number, total: Number(o.total), status: o.status, when: ago(o.created_at),
+    buyer: o.buyer_name || o.buyer_email || '—', storeId: o.store_id, store: o.store_name, reasons: o.reasons ?? [],
+  }));
+}
+
+// ---------------------------------------------------------------------------
+// Seller: own numbers and tier limits for the dashboard card (round E2)
+// ---------------------------------------------------------------------------
+export type MySellerStats = {
+  sales30d: number; revenue30d: number; salesTotal: number; completionRate: number | null; disputeRate: number | null;
+  acceptMinutes: number | null; chatMinutes: number | null; tier: 'new' | 'verified' | 'elite';
+  activeListings: number; maxActiveListings: number; maxListingPrice: number;
+};
+export async function fetchMySellerStats(): Promise<MySellerStats | null> {
+  if (!isLive) return {
+    sales30d: 23, revenue30d: 1840, salesTotal: 61, completionRate: 0.95, disputeRate: 0.03, acceptMinutes: 12, chatMinutes: 5,
+    tier: 'verified', activeListings: 42, maxActiveListings: 50, maxListingPrice: 2000,
+  };
+  const { data, error } = await db().rpc('my_seller_stats');
+  if (error) throw error;
+  if (!data) return null;
+  const d = data as Record<string, any>;
+  const finished = Number(d.finished_total ?? 0);
+  const sales = Number(d.sales_total ?? 0);
+  return {
+    sales30d: Number(d.sales_30d ?? 0), revenue30d: Number(d.revenue_30d ?? 0), salesTotal: sales,
+    completionRate: finished > 0 ? Number(d.completed_total ?? 0) / finished : null,
+    disputeRate: sales > 0 ? Number(d.disputed_total ?? 0) / sales : null,
+    acceptMinutes: d.accept_minutes == null ? null : Number(d.accept_minutes),
+    chatMinutes: d.chat_response_minutes == null ? null : Number(d.chat_response_minutes),
+    tier: d.tier, activeListings: Number(d.active_listings ?? 0),
+    maxActiveListings: Number(d.max_active_listings ?? 0), maxListingPrice: Number(d.max_listing_price ?? 0),
+  };
 }
