@@ -30,17 +30,17 @@ export function ApplicationCard({ a, onDecide }: { a: Application; onDecide: (ap
         {`صاحب الطلب: ${a.applicant}${a.applicantEmail ? ` • ${a.applicantEmail}` : ''} • حسابه ${a.applicantJoined}`}
       </Label>
       {a.previousRejections > 0 && (
-        <Label size={12} weight="bold" color={colors.warn}>{`انرفضله ${a.previousRejections} طلب قبل هيك`}</Label>
+        <Label size={12} weight="bold" color={colors.warn}>{`رُفض له ${a.previousRejections} طلب سابق`}</Label>
       )}
 
-      <Label size={13} weight="bold" color={colors.textSoft}>بيبيع</Label>
+      <Label size={13} weight="bold" color={colors.textSoft}>يبيع</Label>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(1) }}>
-        {a.kinds.length === 0 ? <Label size={12} color={colors.muted}>ما حدد</Label>
+        {a.kinds.length === 0 ? <Label size={12} color={colors.muted}>لم يحدد</Label>
           : a.kinds.map((k) => <Pill key={k}>{storeKindName(k)}</Pill>)}
       </View>
 
       <Label size={13} weight="bold" color={colors.textSoft}>روابط التواصل والمبيعات</Label>
-      {a.links.length === 0 && <Label size={12} color={colors.muted}>ما حط روابط</Label>}
+      {a.links.length === 0 && <Label size={12} color={colors.muted}>لم يضف روابط</Label>}
       {a.links.map((l) => {
         const url = asUrl(l);
         return url ? (
@@ -60,15 +60,15 @@ export function ApplicationCard({ a, onDecide }: { a: Application; onDecide: (ap
 
       {rejecting ? (
         <>
-          <Field multiline placeholder="سبب الرفض (بيوصل لصاحب الطلب)" value={reason} onChangeText={setReason} />
+          <Field multiline placeholder="سبب الرفض (يصل إلى صاحب الطلب)" value={reason} onChangeText={setReason} />
           <View style={adminStyles.acts}>
-            <Act label="أكّد الرفض" tone="no" onPress={reason.trim().length >= 5 ? () => onDecide(false, reason.trim()) : undefined} />
+            <Act label="تأكيد الرفض" tone="no" onPress={reason.trim().length >= 5 ? () => onDecide(false, reason.trim()) : undefined} />
             <Act label="تراجع" tone="plain" onPress={() => { setRejecting(false); setReason(''); }} />
           </View>
         </>
       ) : (
         <View style={adminStyles.acts}>
-          <Act label="وافق وافتح المتجر" tone="ok" onPress={() => onDecide(true, null)} />
+          <Act label="الموافقة وفتح المتجر" tone="ok" onPress={() => onDecide(true, null)} />
           <Act label="ارفض" tone="no" onPress={() => setRejecting(true)} />
         </View>
       )}

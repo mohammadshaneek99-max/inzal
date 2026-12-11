@@ -51,14 +51,14 @@ export default function LoginScreen() {
       done();
     } catch (e) {
       const msg = (e as { message?: string })?.message ?? '';
-      setMessage({ ok: false, text: /expired|invalid/i.test(msg) ? 'الرمز غلط أو انتهت صلاحيته.' : errorText(e) });
+      setMessage({ ok: false, text: /expired|invalid/i.test(msg) ? 'الرمز غير صحيح أو انتهت صلاحيته.' : errorText(e) });
     } finally { setBusy(false); }
   };
 
   const resend = async () => {
     if (!supabase) return;
     const { error } = await supabase.auth.resend({ type: 'signup', email: email.trim() });
-    setMessage(error ? { ok: false, text: 'استنى شوي قبل ما تطلب رمز جديد.' } : { ok: true, text: 'بعتنالك رمز جديد.' });
+    setMessage(error ? { ok: false, text: 'انتظر قليلاً قبل طلب رمز جديد.' } : { ok: true, text: 'أرسلنا إليك رمزاً جديداً.' });
   };
 
   const submit = async () => {
@@ -95,7 +95,7 @@ export default function LoginScreen() {
         <View style={{ alignItems: 'center', marginTop: space(12), gap: space(3) }}>
           <Image source={require('../assets/x/logo.png')} style={{ width: 200, height: 76 }} contentFit="contain" accessibilityLabel={ar.appName} />
           <Label size={22} weight="heavy" align="center" style={{ marginTop: space(4) }}>رمز التحقق</Label>
-          <Label size={14} color={colors.muted} align="center">{`بعتنا رمز من 6 أرقام على ${email.trim()}`}</Label>
+          <Label size={14} color={colors.muted} align="center">{`أرسلنا رمزاً من 6 أرقام إلى ${email.trim()}`}</Label>
         </View>
         <TextInput value={code} onChangeText={(t) => setCode(latinDigits(t).replace(/[^0-9]/g, '').slice(0, 6))} keyboardType="number-pad"
           autoComplete="one-time-code" textContentType="oneTimeCode" maxLength={6} placeholder="••••••" placeholderTextColor={colors.muted}
@@ -103,10 +103,10 @@ export default function LoginScreen() {
         {message && <Label size={14} color={message.ok ? colors.success : colors.danger} align="center" style={{ marginTop: space(3) }}>{message.text}</Label>}
         <Button label={busy ? '...' : 'تأكيد'} style={{ marginTop: space(6) }} onPress={busy || code.length < 6 ? undefined : verify} />
         <Pressable accessibilityRole="button" onPress={resend} style={{ marginTop: space(4) }}>
-          <Label size={14} weight="bold" color={colors.primaryBright} align="center">ما وصلني الرمز، ابعتوه كمان مرة</Label>
+          <Label size={14} weight="bold" color={colors.primaryBright} align="center">لم يصلني الرمز، أعيدوا إرساله</Label>
         </Pressable>
         <Pressable accessibilityRole="button" onPress={() => { setAwaitingCode(false); setCode(''); setMessage(null); }} style={{ marginTop: space(4) }}>
-          <Label size={13} color={colors.muted} align="center">غيّر البريد</Label>
+          <Label size={13} color={colors.muted} align="center">تغيير البريد</Label>
         </Pressable>
       </Screen>
     );
@@ -140,7 +140,7 @@ export default function LoginScreen() {
           )}
           <View style={styles.orRow}>
             <View style={styles.orLine} />
-            <Label size={13} color={colors.muted}>أو بالبريد</Label>
+            <Label size={13} color={colors.muted}>أو بالبريد الإلكتروني</Label>
             <View style={styles.orLine} />
           </View>
         </View>
@@ -163,17 +163,17 @@ export default function LoginScreen() {
       <Button label={busy ? '...' : signup ? ar.auth.signup : ar.auth.login} style={{ marginTop: space(6) }} onPress={busy ? undefined : submit} />
       {!signup && (
         <Pressable accessibilityRole="link" onPress={() => router.push('/forgot-password')} style={{ marginTop: space(4) }}>
-          <Label size={13} color={colors.textSoft} align="center">نسيت كلمة السر؟</Label>
+          <Label size={13} color={colors.textSoft} align="center">نسيت كلمة المرور؟</Label>
         </Pressable>
       )}
       <Pressable accessibilityRole="button" onPress={() => { setSignup((v) => !v); setMessage(null); }} style={{ marginTop: space(4) }}>
         <Label size={14} weight="bold" color={colors.primaryBright} align="center">{signup ? ar.auth.haveAccount : ar.auth.noAccount}</Label>
       </Pressable>
       <Pressable accessibilityRole="button" onPress={() => router.replace('/')} style={{ marginTop: space(6) }}>
-        <Label size={13} color={colors.muted} align="center">تصفح بدون تسجيل</Label>
+        <Label size={13} color={colors.muted} align="center">تصفّح دون تسجيل</Label>
       </Pressable>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 4, marginTop: space(5) }}>
-        <Label size={12} color={colors.muted}>بتسجيلك بتوافق على</Label>
+        <Label size={12} color={colors.muted}>بتسجيلك توافق على</Label>
         <Pressable accessibilityRole="link" onPress={() => router.push('/legal/terms')}><Label size={12} weight="bold" color={colors.primaryBright}>الشروط والأحكام</Label></Pressable>
         <Label size={12} color={colors.muted}>و</Label>
         <Pressable accessibilityRole="link" onPress={() => router.push('/legal/privacy')}><Label size={12} weight="bold" color={colors.primaryBright}>سياسة الخصوصية</Label></Pressable>

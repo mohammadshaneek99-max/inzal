@@ -30,7 +30,7 @@ export default function ForgotPassword() {
 
   const send = async () => {
     if (!supabase) return;
-    if (!/^\S+@\S+\.\S+$/.test(clean)) { setMessage({ ok: false, text: 'اكتب بريد إلكتروني صحيح.' }); return; }
+    if (!/^\S+@\S+\.\S+$/.test(clean)) { setMessage({ ok: false, text: 'أدخل بريداً إلكترونياً صحيحاً.' }); return; }
     setBusy(true); setMessage(null);
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(clean, { redirectTo: RESET_REDIRECT });
@@ -38,7 +38,7 @@ export default function ForgotPassword() {
       setStep('code');
     } catch (e) {
       const status = (e as { status?: number })?.status;
-      setMessage({ ok: false, text: status === 429 ? 'استنى شوي قبل ما تطلب رمز جديد.' : errorText(e) });
+      setMessage({ ok: false, text: status === 429 ? 'انتظر قليلاً قبل طلب رمز جديد.' : errorText(e) });
     } finally { setBusy(false); }
   };
 
@@ -51,7 +51,7 @@ export default function ForgotPassword() {
       setStep('password');
     } catch (e) {
       const msg = (e as { message?: string })?.message ?? '';
-      setMessage({ ok: false, text: /expired|invalid/i.test(msg) ? 'الرمز غلط أو انتهت صلاحيته.' : errorText(e) });
+      setMessage({ ok: false, text: /expired|invalid/i.test(msg) ? 'الرمز غير صحيح أو انتهت صلاحيته.' : errorText(e) });
     } finally { setBusy(false); }
   };
 
@@ -60,12 +60,12 @@ export default function ForgotPassword() {
       <View style={{ alignItems: 'center', marginTop: space(10), gap: space(3) }}>
         <Image source={require('../assets/x/logo.png')} style={{ width: 200, height: 76 }} contentFit="contain" accessibilityLabel={ar.appName} />
         <Label size={22} weight="heavy" align="center" style={{ marginTop: space(4) }}>
-          {step === 'password' ? 'كلمة سر جديدة' : 'نسيت كلمة السر'}
+          {step === 'password' ? 'كلمة مرور جديدة' : 'نسيت كلمة المرور'}
         </Label>
         <Label size={14} color={colors.muted} align="center">
-          {step === 'email' ? 'اكتب بريدك وببعتلك رمز لتغيير كلمة السر.'
-            : step === 'code' ? `إذا البريد ${clean} مسجّل عنا، وصلك عليه رمز من 6 أرقام.`
-              : 'اختار كلمة سر قوية ما استعملتها بمكان ثاني.'}
+          {step === 'email' ? 'أدخل بريدك الإلكتروني لنرسل إليك رمزاً لتغيير كلمة المرور.'
+            : step === 'code' ? `إذا كان البريد ${clean} مسجّلاً لدينا، فقد وصلك عليه رمز من 6 أرقام.`
+              : 'اختر كلمة مرور قوية لم تستخدمها في مكان آخر.'}
         </Label>
       </View>
 
@@ -74,7 +74,7 @@ export default function ForgotPassword() {
           <Field label={ar.auth.email} icon="mail-outline" keyboardType="email-address" autoCapitalize="none" autoComplete="email"
             value={email} onChangeText={setEmail} />
           {message && <Label size={14} color={message.ok ? colors.success : colors.danger} align="center">{message.text}</Label>}
-          <Button label={busy ? '...' : 'ابعتلي الرمز'} onPress={busy ? undefined : send} />
+          <Button label={busy ? '...' : 'إرسال الرمز'} onPress={busy ? undefined : send} />
         </View>
       )}
 
@@ -86,10 +86,10 @@ export default function ForgotPassword() {
           {message && <Label size={14} color={message.ok ? colors.success : colors.danger} align="center" style={{ marginTop: space(3) }}>{message.text}</Label>}
           <Button label={busy ? '...' : 'تأكيد'} style={{ marginTop: space(6) }} onPress={busy || code.length < 6 ? undefined : verify} />
           <Pressable accessibilityRole="button" onPress={busy ? undefined : send} style={{ marginTop: space(4) }}>
-            <Label size={14} weight="bold" color={colors.primaryBright} align="center">ما وصلني الرمز، ابعتوه كمان مرة</Label>
+            <Label size={14} weight="bold" color={colors.primaryBright} align="center">لم يصلني الرمز، أعيدوا إرساله</Label>
           </Pressable>
           <Pressable accessibilityRole="button" onPress={() => { setStep('email'); setCode(''); setMessage(null); }} style={{ marginTop: space(4) }}>
-            <Label size={13} color={colors.muted} align="center">غيّر البريد</Label>
+            <Label size={13} color={colors.muted} align="center">تغيير البريد</Label>
           </Pressable>
         </>
       )}
@@ -98,7 +98,7 @@ export default function ForgotPassword() {
 
       {step !== 'password' && (
         <Pressable accessibilityRole="button" onPress={() => (router.canGoBack() ? router.back() : router.replace('/login'))} style={{ marginTop: space(6) }}>
-          <Label size={13} color={colors.muted} align="center">رجوع لتسجيل الدخول</Label>
+          <Label size={13} color={colors.muted} align="center">العودة إلى تسجيل الدخول</Label>
         </Pressable>
       )}
     </Screen>

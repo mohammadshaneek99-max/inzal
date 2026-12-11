@@ -46,46 +46,46 @@ function Ownership() {
             <Card style={[styles.state, { borderColor: colors.success }]}>
               <Ionicons name="shield-checkmark" size={36} color={colors.success} />
               <Label size={16} weight="heavy" align="center">الملكية موثّقة</Label>
-              <Label size={13} color={colors.muted} align="center">إعلانك بيطلع بشارة «ملكية موثّقة» وبأول القائمة. بتقدر تشيل الكود من اللعبة هسه.</Label>
+              <Label size={13} color={colors.muted} align="center">يظهر إعلانك بشارة «ملكية موثّقة» وفي أول القائمة. يمكنك إزالة الرمز من اللعبة الآن.</Label>
             </Card>
           )}
           {o.status === 'pending' && (
             <Card style={styles.state}>
               <Ionicons name="time-outline" size={36} color={colors.gold} />
-              <Label size={16} weight="heavy" align="center">الإثبات عند الإدارة</Label>
-              <Label size={13} color={colors.muted} align="center">خلّي الكود باللعبة لحد ما نراجع. بيوصلك إشعار بالنتيجة.</Label>
+              <Label size={16} weight="heavy" align="center">الإثبات لدى الإدارة</Label>
+              <Label size={13} color={colors.muted} align="center">أبقِ الرمز في اللعبة إلى أن تنتهي المراجعة. سيصلك إشعار بالنتيجة.</Label>
             </Card>
           )}
           {(o.status === 'code_issued' || o.status === 'rejected') && (
             <>
               {o.status === 'rejected' && (
                 <Card style={{ borderColor: colors.danger, gap: space(1) }}>
-                  <Label size={14} weight="heavy" color={colors.danger}>انرفض الإثبات السابق</Label>
+                  <Label size={14} weight="heavy" color={colors.danger}>رُفض الإثبات السابق</Label>
                   {o.reason && <Label size={13} color={colors.textSoft}>{o.reason}</Label>}
                 </Card>
               )}
               <Card style={{ gap: space(3) }}>
-                <Label size={15} weight="heavy">1. حط هالكود بالـ Bio أو باسم الحساب داخل اللعبة</Label>
+                <Label size={15} weight="heavy">1. ضع هذا الرمز في الـ Bio أو في اسم الحساب داخل اللعبة</Label>
                 <View style={styles.codeRow}>
                   <Num size={24} color={colors.gold} style={{ flex: 1, textAlign: 'center', letterSpacing: 4 }}>{o.code}</Num>
-                  <Pressable accessibilityRole="button" accessibilityLabel="نسخ الكود" onPress={copy} style={styles.copyBtn}>
+                  <Pressable accessibilityRole="button" accessibilityLabel="نسخ الرمز" onPress={copy} style={styles.copyBtn}>
                     <Ionicons name={copied ? 'checkmark' : 'copy-outline'} size={20} color={colors.text} />
                   </Pressable>
                 </View>
-                <Label size={12} color={colors.muted}>الكود خاص بهالإعلان. بعد التوثيق بتقدر ترجّع الاسم أو الـ Bio زي ما كان.</Label>
+                <Label size={12} color={colors.muted}>الرمز خاص بهذا الإعلان. بعد التوثيق يمكنك إعادة الاسم أو الـ Bio كما كان.</Label>
               </Card>
               <Card style={{ gap: space(3) }}>
-                <Label size={15} weight="heavy">2. صوّر صفحة الحساب والكود باين</Label>
-                <Label size={12} color={colors.muted}>لازم يبين بالصورة الكود ومستوى الحساب أو الـ ID.</Label>
+                <Label size={15} weight="heavy">2. صوّر صفحة الحساب والرمز ظاهر فيها</Label>
+                <Label size={12} color={colors.muted}>يجب أن يظهر في الصورة الرمز ومستوى الحساب أو المعرّف (ID).</Label>
                 <Pressable accessibilityRole="button" onPress={pick} style={styles.proofBox}>
                   {proof ? <Image source={{ uri: proof.uri }} style={styles.proofImg} contentFit="contain" />
                     : <Ionicons name="image-outline" size={30} color={colors.textSoft} />}
-                  <Label size={13} weight="bold" color={colors.textSoft}>{proof ? 'غيّر الصورة' : 'ارفع لقطة الشاشة'}</Label>
+                  <Label size={13} weight="bold" color={colors.textSoft}>{proof ? 'تغيير الصورة' : 'ارفع لقطة الشاشة'}</Label>
                 </Pressable>
                 {msg && <Label size={13} color={colors.danger}>{msg}</Label>}
-                <Button label={busy ? '...' : 'أرسل للمراجعة'} icon="send" onPress={busy || !proof ? undefined : send} />
+                <Button label={busy ? '...' : 'إرسال للمراجعة'} icon="send" onPress={busy || !proof ? undefined : send} />
               </Card>
-              <Label size={12} color={colors.muted} align="center">التوثيق اختياري، بس الإعلانات الموثّقة بتطلع أول وبتنباع أسرع.</Label>
+              <Label size={12} color={colors.muted} align="center">التوثيق اختياري، لكن الإعلانات الموثّقة تظهر أولاً وتُباع أسرع.</Label>
             </>
           )}
         </View>

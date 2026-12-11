@@ -33,48 +33,48 @@ function TelegramScreen() {
 
   const openBot = () => act(async () => {
     const url = await startTelegramLink();
-    setNote('انفتح تليجرام؟ اكبس «Start» بالبوت وارجع هون. الرابط صالح 15 دقيقة ولمرة وحدة.');
+    setNote('هل فُتح تيليجرام؟ اضغط «Start» في البوت ثم عُد إلى هنا. الرابط صالح 15 دقيقة ولمرة واحدة.');
     await Linking.openURL(url);
   });
 
   return (
     <Screen onRefresh={reload}>
-      <ScreenHeader title="تليجرام والمسودات" />
+      <ScreenHeader title="تيليجرام والمسودات" />
       <TelegramGuide />
 
       <Card style={{ gap: space(3) }}>
         <View style={styles.row}>
           <Ionicons name="paper-plane" size={26} color="#38BDF8" />
           <View style={{ flex: 1, gap: 2 }}>
-            <Label size={16} weight="heavy">بوت إنزال على تليجرام</Label>
+            <Label size={16} weight="heavy">بوت إنزال على تيليجرام</Label>
             <Label size={12} color={colors.textSoft}>
-              {link.linked ? `مربوط${link.tgUsername ? ` مع @${link.tgUsername}` : ''}${link.linkedAt ? ` • ${link.linkedAt}` : ''}` : 'مش مربوط لسا'}
+              {link.linked ? `مربوط${link.tgUsername ? ` مع @${link.tgUsername}` : ''}${link.linkedAt ? ` • ${link.linkedAt}` : ''}` : 'غير مربوط بعد'}
             </Label>
           </View>
           {link.linked && <Pill tone="success" icon="checkmark-circle">مربوط</Pill>}
         </View>
         <Label size={13} color={colors.textSoft}>
-          حوّل إعلاناتك من قناتك أو ابعتها للبوت (نص وصور وفيديو)، وبتوصلك هون كمسودات. بتراجعها، بتحط السعر، وبتنشر. الفيديو بيضل على تليجرام وبيشتغل جوّا التطبيق.
+          حوّل إعلاناتك من قناتك أو أرسلها إلى البوت (نصاً وصوراً وفيديو)، فتصلك هنا مسودات. راجعها، وحدّد السعر، ثم انشر. يبقى الفيديو على تيليجرام ويُعرض داخل التطبيق.
         </Label>
         {!link.botUsername ? (
-          <Label size={12} color={colors.gold}>البوت لسا مش مفعّل من الإدارة. جرّب بعدين.</Label>
+          <Label size={12} color={colors.gold}>لم تفعّل الإدارة البوت بعد. حاول لاحقاً.</Label>
         ) : link.linked ? (
           <View style={styles.row}>
-            <Button label="افتح البوت" icon="paper-plane-outline" variant="outline" style={{ flex: 1 }}
+            <Button label="فتح البوت" icon="paper-plane-outline" variant="outline" style={{ flex: 1 }}
               onPress={() => Linking.openURL(`https://t.me/${link.botUsername}`).catch(() => undefined)} />
             <Button label="فك الربط" icon="unlink-outline" variant="outline" style={{ flex: 1 }} onPress={busy ? undefined : () => setAskUnlink(true)} />
           </View>
         ) : (
-          <Button label={busy ? '...' : 'اربط متجري بالبوت'} icon="link" onPress={busy ? undefined : openBot} />
+          <Button label={busy ? '...' : 'ربط متجري بالبوت'} icon="link" onPress={busy ? undefined : openBot} />
         )}
-        <Label size={11} color={colors.muted}>تليجرام محجوب ببعض الدول. التطبيق ما بيحكي مع تليجرام أبداً، بس عشان تفتح البوت ممكن تحتاج VPN على جوالك.</Label>
+        <Label size={11} color={colors.muted}>تيليجرام محجوب في بعض الدول. التطبيق لا يتصل بتيليجرام إطلاقاً، لكن فتح البوت قد يتطلب VPN على هاتفك.</Label>
         {note && !link.linked && <Label size={12} color={colors.success}>{note}</Label>}
         {error && <Label size={13} color={colors.danger}>{error}</Label>}
       </Card>
 
       <Label size={16} weight="heavy" style={{ marginTop: space(5), marginBottom: space(2) }}>{`المسودات${drafts.length ? ` (${drafts.length})` : ''}`}</Label>
       {!loading && drafts.length === 0 && (
-        <EmptyState text={link.linked ? 'ما في مسودات. حوّل إعلان للبوت وبيظهر هون.' : 'اربط البوت وبعدين حوّله إعلاناتك.'} icon="document-text-outline" />
+        <EmptyState text={link.linked ? 'لا توجد مسودات. حوّل إعلاناً إلى البوت فيظهر هنا.' : 'اربط البوت ثم حوّل إليه إعلاناتك.'} icon="document-text-outline" />
       )}
       <View style={{ gap: space(3) }}>
         {drafts.map((d) => (
@@ -91,7 +91,7 @@ function TelegramScreen() {
               <Label size={11} color={colors.muted} style={{ flex: 1, textAlign: 'left' }}>{d.when}</Label>
             </View>
             <View style={styles.row}>
-              <Button size="sm" variant="primary" icon="create-outline" label="كمّل ونشر" style={{ flex: 1 }}
+              <Button size="sm" variant="primary" icon="create-outline" label="إكمال ونشر" style={{ flex: 1 }}
                 onPress={() => router.push({ pathname: '/seller/new', params: { draft: d.id } })} />
               <Button size="sm" variant="danger" icon="trash-outline" label="احذف" onPress={() => setDiscarding(d)} />
             </View>
@@ -99,9 +99,9 @@ function TelegramScreen() {
         ))}
       </View>
 
-      <ConfirmDialog visible={askUnlink} title="تفك ربط تليجرام؟" message="البوت ما رح يستقبل إعلاناتك لحد ما تربط من جديد. المسودات الموجودة بتضل." confirmLabel="فك الربط"
+      <ConfirmDialog visible={askUnlink} title="فك ربط تيليجرام؟" message="لن يستقبل البوت إعلاناتك إلى أن تعيد الربط. تبقى المسودات الموجودة." confirmLabel="فك الربط"
         onCancel={() => setAskUnlink(false)} onConfirm={() => { setAskUnlink(false); act(unlinkTelegram); }} />
-      <ConfirmDialog visible={!!discarding} danger title="تحذف المسودة؟" message="الصور اللي فيها بتنحذف كمان." confirmLabel="احذف"
+      <ConfirmDialog visible={!!discarding} danger title="حذف المسودة؟" message="تُحذف الصور التي فيها أيضاً." confirmLabel="احذف"
         onCancel={() => setDiscarding(null)} onConfirm={() => { const d = discarding!; setDiscarding(null); act(() => discardListingDraft(d.id)); }} />
     </Screen>
   );
@@ -116,14 +116,14 @@ const styles = StyleSheet.create({
 /** Step by step: link the account once, then forward channel posts to the bot to make drafts. */
 function TelegramGuide() {
   const steps = [
-    ['link', 'اكبس «اربط تليجرام» تحت، بيفتحلك البوت @InzalStoreBot، واكبس «Start». هيك حسابك انربط (مرة وحدة بس).'],
-    ['share-social', 'من قناتك بتليجرام، اكبس مطوّل على الإعلان واختار «إعادة توجيه» (Forward) وابعثه للبوت.'],
-    ['document-text', 'البوت بيحوّله لمسودة فيها النص والصور والفيديو (لحد الحجم المسموح).'],
-    ['create', 'ارجع لهون، افتح المسودة، حط السعر وراجع التفاصيل، وانشر.'],
+    ['link', 'اضغط «ربط تيليجرام» في الأسفل، فيُفتح البوت @InzalStoreBot، ثم اضغط «Start». بذلك يُربط حسابك (مرة واحدة فقط).'],
+    ['share-social', 'من قناتك على تيليجرام، اضغط مطوّلاً على الإعلان واختر «إعادة توجيه» (Forward) وأرسله إلى البوت.'],
+    ['document-text', 'يحوّله البوت إلى مسودة فيها النص والصور والفيديو (حتى الحجم المسموح).'],
+    ['create', 'عُد إلى هنا، وافتح المسودة، وحدّد السعر وراجع التفاصيل، ثم انشر.'],
   ] as const;
   return (
     <Card style={{ gap: space(3), marginBottom: space(4) }}>
-      <Label size={15} weight="heavy">كيف بتستعمله؟</Label>
+      <Label size={15} weight="heavy">كيف تستخدمه؟</Label>
       {steps.map(([icon, text], i) => (
         <View key={i} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space(3) }}>
           <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
@@ -132,9 +132,9 @@ function TelegramGuide() {
           <Label size={13} color={colors.textSoft} style={{ flex: 1 }}>{`${i + 1}. ${text}`}</Label>
         </View>
       ))}
-      <Label size={12} color={colors.muted}>تليجرام محجوب بالأردن، إذا ما فتح البوت شغّل VPN.</Label>
+      <Label size={12} color={colors.muted}>تيليجرام محجوب في الأردن. إن لم يُفتح البوت فشغّل VPN.</Label>
     </Card>
   );
 }
 
-export default requireAuth(TelegramScreen, 'تليجرام والمسودات');
+export default requireAuth(TelegramScreen, 'تيليجرام والمسودات');

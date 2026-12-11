@@ -227,7 +227,7 @@ export function useNeedsSignIn() {
  * link or the back stack) sees the sign-in gate instead, and the screen itself never mounts,
  * so nothing it would load or show leaks out.
  */
-export function requireAuth<P extends object>(Inner: ComponentType<P>, title: string, prompt = 'سجّل دخولك عشان تكمل') {
+export function requireAuth<P extends object>(Inner: ComponentType<P>, title: string, prompt = 'سجّل الدخول للمتابعة') {
   function Gated(props: P) {
     const needsSignIn = useNeedsSignIn();
     useCurrency(); // re-render the screen when the display currency changes
@@ -270,7 +270,7 @@ export function ErrorRetry({ error, onRetry }: { error: unknown; onRetry: () => 
       <Label size={14} color={colors.textSoft} align="center">{errorText(error)}</Label>
       <Pressable accessibilityRole="button" onPress={onRetry} style={{ paddingHorizontal: space(6), height: 42, borderRadius: radius.pill,
         borderWidth: 1, borderColor: colors.lineStrong, alignItems: 'center', justifyContent: 'center' }}>
-        <Label size={14} weight="bold">جرّب مرة ثانية</Label>
+        <Label size={14} weight="bold">أعد المحاولة</Label>
       </Pressable>
     </View>
   );

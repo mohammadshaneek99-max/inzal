@@ -45,18 +45,18 @@ function VerifyScreen() {
   // Numbers and Latin names are isolated (FSI…PDI) so they don't reorder the Arabic around them.
   const iso = (t: string) => `\u2068${t}\u2069`;
   const pledge = `أنا ${legalName.trim() || '[اسمك الكامل]'}، ${numberLabel[docType]} ${numOk ? iso(cleanNum) : '[الرقم]'}، وهاي ${docMine[docType]}. `
-    + `الـ ID تبع حسابي بببجي ${player?.playerId ? iso(player.playerId) : '[الـ ID]'} واسمي باللعبة ${player?.gameName ? iso(player.gameName) : '[اسمك باللعبة]'}. `
-    + `أنا مسؤول عن كل إشي بعمله بتطبيق إنزال ${role}.`;
+    + `معرّف (ID) حسابي في ببجي ${player?.playerId ? iso(player.playerId) : '[الـ ID]'} واسمي في اللعبة ${player?.gameName ? iso(player.gameName) : '[اسمك في اللعبة]'}. `
+    + `أنا مسؤول عن كل ما أفعله في تطبيق إنزال ${role}.`;
 
   const submit = async () => {
-    if (!nameOk) return setMsg({ ok: false, text: 'اكتب اسمك الكامل زي ما هو على الوثيقة.' });
-    if (!numOk) return setMsg({ ok: false, text: docType === 'national_id' ? 'الرقم الوطني 10 أرقام.' : 'رقم الوثيقة من 5 لـ 20 حرف ورقم.' });
-    if (!doc || !video) return setMsg({ ok: false, text: 'صوّر الوثيقة وصوّر فيديو التحقق.' });
+    if (!nameOk) return setMsg({ ok: false, text: 'أدخل اسمك الكامل كما هو في الوثيقة.' });
+    if (!numOk) return setMsg({ ok: false, text: docType === 'national_id' ? 'الرقم الوطني 10 أرقام.' : 'رقم الوثيقة من 5 إلى 20 حرفاً ورقماً.' });
+    if (!doc || !video) return setMsg({ ok: false, text: 'صوّر الوثيقة وسجّل فيديو التحقق.' });
     if (!isLive) return setMsg({ ok: true, text: 'وصل طلب التوثيق.' });
     setBusy(true); setMsg(null);
     try {
       await submitVerification({ docType, docNumber: cleanNum, legalName: legalName.trim(), idDoc: doc, video });
-      setMsg({ ok: true, text: 'وصل طلب التوثيق. الإدارة بتراجعه وبتوصلك النتيجة بالإشعارات.' });
+      setMsg({ ok: true, text: 'وصل طلب التوثيق. تراجعه الإدارة وتصلك النتيجة في الإشعارات.' });
       reload();
     } catch (e) {
       setMsg({ ok: false, text: errorText(e) });
@@ -71,11 +71,11 @@ function VerifyScreen() {
         <ScreenHeader title="توثيق الهوية" />
         <Card style={[styles.state, { borderColor: colors.success }]}>
           <Ionicons name="shield-checkmark" size={40} color={colors.success} />
-          <Label size={18} weight="heavy" align="center">هويتك موثّقة ✓</Label>
+          <Label size={18} weight="heavy" align="center">هويتك موثّقة</Label>
           <Label size={15} align="center">{mine.legalName ?? ''}</Label>
           <View style={styles.lockRow}>
             <Ionicons name="lock-closed" size={14} color={colors.gold} />
-            <Label size={12} color={colors.textSoft}>{`${docTypeNames[mine.docType]} • الاسم مقفول، لأي تعديل راسل الدعم.`}</Label>
+            <Label size={12} color={colors.textSoft}>{`${docTypeNames[mine.docType]} • الاسم مقفل. لأي تعديل راسل الدعم.`}</Label>
           </View>
         </Card>
       </Screen>
@@ -87,8 +87,8 @@ function VerifyScreen() {
         <ScreenHeader title="توثيق الهوية" />
         <Card style={[styles.state, { borderColor: colors.gold }]}>
           <Ionicons name="time-outline" size={40} color={colors.gold} />
-          <Label size={17} weight="heavy" align="center">طلبك عند الإدارة</Label>
-          <Label size={13} color={colors.textSoft} align="center">بيوصلك إشعار أول ما ينراجع.</Label>
+          <Label size={17} weight="heavy" align="center">طلبك لدى الإدارة</Label>
+          <Label size={13} color={colors.textSoft} align="center">سيصلك إشعار فور مراجعته.</Label>
         </Card>
       </Screen>
     );
@@ -99,14 +99,14 @@ function VerifyScreen() {
       <ScreenHeader title="توثيق الهوية" />
       {mine?.status === 'rejected' && (
         <Card style={{ borderColor: colors.danger, gap: space(1), marginBottom: space(3) }}>
-          <Label size={14} weight="heavy" color={colors.danger}>انرفض الطلب السابق</Label>
-          <Label size={13} color={colors.textSoft}>{mine.rejectReason ? `السبب: ${mine.rejectReason}` : 'صوّر من جديد بوضوح واقرأ النص كامل.'}</Label>
+          <Label size={14} weight="heavy" color={colors.danger}>رُفض الطلب السابق</Label>
+          <Label size={13} color={colors.textSoft}>{mine.rejectReason ? `السبب: ${mine.rejectReason}` : 'أعد التصوير بوضوح واقرأ النص كاملاً.'}</Label>
         </Card>
       )}
       <Card style={{ gap: space(2) }}>
-        <Label size={14} weight="heavy">ليش التوثيق؟</Label>
+        <Label size={14} weight="heavy">لماذا التوثيق؟</Label>
         <Label size={13} color={colors.textSoft}>
-          لازم لشراء وبيع الحسابات، والسحب، والبيع فوق 50$ أو الشراء فوق 100$. المترو والمبالغ الصغيرة ما بدها توثيق.
+          مطلوب لشراء الحسابات وبيعها، وللسحب، وللبيع بما يتجاوز 50$ أو الشراء بما يتجاوز 100$. المترو والمبالغ الصغيرة لا تتطلب توثيقاً.
         </Label>
       </Card>
 
@@ -115,20 +115,20 @@ function VerifyScreen() {
         {docKeys.map((k) => <Chip key={k} label={docTypeNames[k]} active={docType === k} onPress={() => { setDocType(k); setNum(''); }} />)}
       </View>
       <View style={{ gap: space(4), marginTop: space(3) }}>
-        <Field label="الاسم الكامل (زي الوثيقة)" icon="person-outline" value={legalName} onChangeText={setLegalName} placeholder="الاسم الرباعي" />
+        <Field label="الاسم الكامل (كما في الوثيقة)" icon="person-outline" value={legalName} onChangeText={setLegalName} placeholder="الاسم الرباعي" />
         <Field label={numberLabel[docType]} icon="card-outline" value={cleanNum} onChangeText={setNum}
           keyboardType={docType === 'national_id' ? 'number-pad' : 'default'} autoCapitalize="characters"
-          placeholder={docType === 'national_id' ? '10 أرقام' : 'متل ما هو على الوثيقة'} />
+          placeholder={docType === 'national_id' ? '10 أرقام' : 'كما هو في الوثيقة'} />
       </View>
 
-      <Label size={15} weight="heavy" style={styles.h}>٢. كيف تصوّر</Label>
+      <Label size={15} weight="heavy" style={styles.h}>٢. طريقة التصوير</Label>
       <Card style={{ gap: space(3) }}>
         <ExampleFrame />
         {[
-          'وجهك كامل وواضح، بدون نظارة شمسية أو كمامة.',
-          'امسك الوثيقة الأصلية (مش صورة عنها) جنب وجهك، والكتابة مقروءة.',
-          'إضاءة منيحة، ومن غير ضو وراك.',
-          'اقرأ النص تحت بصوت واضح، كامل.',
+          'وجهك كاملاً وواضحاً، دون نظارة شمسية أو كمامة.',
+          'أمسك الوثيقة الأصلية (لا صورة عنها) بجانب وجهك، على أن تكون الكتابة مقروءة.',
+          'إضاءة جيدة، ودون ضوء خلفك.',
+          'اقرأ النص أدناه كاملاً بصوت واضح.',
         ].map((t) => (
           <View key={t} style={styles.tip}>
             <Ionicons name="checkmark-circle" size={16} color={colors.success} />
@@ -137,7 +137,7 @@ function VerifyScreen() {
         ))}
       </Card>
 
-      <Label size={15} weight="heavy" style={styles.h}>٣. اقرأ هالنص بالفيديو</Label>
+      <Label size={15} weight="heavy" style={styles.h}>٣. اقرأ هذا النص في الفيديو</Label>
       <Card style={{ borderColor: colors.primary }}>
         <Label size={16} style={styles.pledge}>{pledge}</Label>
       </Card>
@@ -145,18 +145,18 @@ function VerifyScreen() {
       <View style={{ flexDirection: 'row', gap: space(3), marginTop: space(4) }}>
         <Slot label="صورة الوثيقة" hint="بالكاميرا، الوجه الأمامي" icon="card-outline" done={!!doc} preview={doc?.uri}
           onPick={async () => { const [p] = await pickMedia({ camera: true }); if (p) setDoc(p); }} />
-        <Slot label="فيديو التحقق" hint={`لحد ${MAX_VIDEO_SECONDS} ثانية، الكاميرا الأمامية`} icon="videocam-outline" done={!!video}
+        <Slot label="فيديو التحقق" hint={`حتى ${MAX_VIDEO_SECONDS} ثانية، بالكاميرا الأمامية`} icon="videocam-outline" done={!!video}
           onPick={async () => { const [v] = await pickMedia({ video: true, camera: true, maxSeconds: MAX_VIDEO_SECONDS, frontCamera: true }); if (v) setVideo(v); }} />
       </View>
 
       <View style={styles.note}>
         <Ionicons name="lock-closed" size={15} color={colors.gold} />
         <Label size={12} color={colors.textSoft} style={{ flex: 1 }}>
-          الرقم بينحفظ مشفّر، والصورة والفيديو بمخزن خاص ما بيفتحه غير فريق المراجعة، وكل فتح بيتسجّل. بعد التوثيق اسمك بيتقفل.
+          يُحفظ الرقم مشفّراً، وتُحفظ الصورة والفيديو في مخزن خاص لا يفتحه إلا فريق المراجعة، ويُسجَّل كل فتح. يُقفل اسمك بعد التوثيق.
         </Label>
       </View>
       {msg && <Label size={14} color={msg.ok ? colors.success : colors.danger} align="center" style={{ marginTop: space(3) }}>{msg.text}</Label>}
-      <Button label={busy ? 'عم يرفع...' : 'أرسل للتوثيق'} icon="send" style={{ marginTop: space(3) }}
+      <Button label={busy ? 'جارٍ الرفع...' : 'إرسال للتوثيق'} icon="send" style={{ marginTop: space(3) }}
         onPress={busy || msg?.ok ? undefined : submit} />
     </Screen>
   );
@@ -165,7 +165,7 @@ function VerifyScreen() {
 /** A simple guide of the shot: the face in the middle and the document held beside it. */
 function ExampleFrame() {
   return (
-    <View style={styles.frame} accessibilityLabel="مثال: وجهك بالنص والوثيقة جنب وجهك">
+    <View style={styles.frame} accessibilityLabel="مثال: وجهك في المنتصف والوثيقة بجانبه">
       <View style={styles.face}><Ionicons name="person" size={54} color={colors.icon} /></View>
       <View style={styles.card}>
         <View style={styles.cardPhoto} />

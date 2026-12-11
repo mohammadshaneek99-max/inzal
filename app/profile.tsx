@@ -13,7 +13,7 @@ import { errorText } from '../src/lib/errors';
 import { pickMedia, type Picked } from '../src/lib/upload';
 import { colors, space } from '../src/theme';
 
-const providerLabel: Record<string, string> = { email: 'البريد وكلمة السر', apple: 'Apple', google: 'Google' };
+const providerLabel: Record<string, string> = { email: 'البريد وكلمة المرور', apple: 'Apple', google: 'Google' };
 
 function ProfileScreen() {
   const { session, profile, refreshProfile } = useAuth();
@@ -39,7 +39,7 @@ function ProfileScreen() {
 
   const save = async () => {
     if (!session || !dirty) return;
-    if (name.trim().length < 2) { setMsg({ ok: false, text: 'الاسم لازم يكون حرفين على الأقل.' }); return; }
+    if (name.trim().length < 2) { setMsg({ ok: false, text: 'الاسم يجب ألا يقل عن حرفين.' }); return; }
     setBusy(true); setMsg(null);
     try {
       await updateProfile(session.user.id, {
@@ -47,7 +47,7 @@ function ProfileScreen() {
       });
       await refreshProfile();
       setAvatar(null); setRemoveAvatar(false); setTouched(false);
-      setMsg({ ok: true, text: 'انحفظت التعديلات.' });
+      setMsg({ ok: true, text: 'حُفظت التعديلات.' });
     } catch (e) {
       setMsg({ ok: false, text: errorText(e) });
     } finally {
@@ -58,7 +58,7 @@ function ProfileScreen() {
   return (
     <Screen>
       <ScreenHeader title="الملف الشخصي" />
-      <Pressable accessibilityRole="button" accessibilityLabel="غيّر الصورة" onPress={pickAvatar} style={styles.avatarWrap}>
+      <Pressable accessibilityRole="button" accessibilityLabel="تغيير الصورة" onPress={pickAvatar} style={styles.avatarWrap}>
         {current
           ? <Image source={{ uri: current }} style={styles.avatar} contentFit="cover" />
           : <View style={[styles.avatar, styles.placeholder]}><Ionicons name="person" size={44} color={colors.muted} /></View>}
@@ -66,7 +66,7 @@ function ProfileScreen() {
       </Pressable>
       {current && (
         <Pressable accessibilityRole="button" onPress={() => { setAvatar(null); setRemoveAvatar(true); setMsg(null); }} hitSlop={8} style={{ alignSelf: 'center', marginTop: space(2) }}>
-          <Label size={13} color={colors.danger}>شيل الصورة</Label>
+          <Label size={13} color={colors.danger}>إزالة الصورة</Label>
         </Pressable>
       )}
 
@@ -78,7 +78,7 @@ function ProfileScreen() {
           <Label size={12} color={colors.muted}>{`طريقة الدخول: ${providers.map((p) => providerLabel[p] ?? p).join('، ')}`}</Label>
         )}
         {msg && <Label size={14} color={msg.ok ? colors.success : colors.danger} align="center">{msg.text}</Label>}
-        <Button label={busy ? '...' : dirty ? 'احفظ التعديلات' : 'ما في تعديلات'} icon="save" variant={dirty ? 'primary' : 'outline'} onPress={busy || !dirty ? undefined : save} />
+        <Button label={busy ? '...' : dirty ? 'حفظ التعديلات' : 'لا توجد تعديلات'} icon="save" variant={dirty ? 'primary' : 'outline'} onPress={busy || !dirty ? undefined : save} />
 
         <AccountCard />
         <MyPlayerCard />
@@ -86,7 +86,7 @@ function ProfileScreen() {
         <Pressable accessibilityRole="button" onPress={() => router.push('/security')}>
           <Card style={styles.link}>
             <Ionicons name="key-outline" size={20} color={colors.icon} />
-            <Label size={14} weight="bold" style={{ flex: 1 }}>كلمة السر والأمان وحذف الحساب</Label>
+            <Label size={14} weight="bold" style={{ flex: 1 }}>كلمة المرور والأمان وحذف الحساب</Label>
             <Ionicons name="chevron-back" size={18} color={colors.muted} />
           </Card>
         </Pressable>

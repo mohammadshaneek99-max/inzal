@@ -71,9 +71,9 @@ export default function Home() {
         <CountingMoney value={wallet.available} size={18} />
         <Ionicons name="chevron-back" size={18} color={colors.muted} />
       </Tap> : (
-        <Tap label="سجّل دخولك" onPress={() => router.push('/login')} style={styles.balance}>
+        <Tap label="سجّل الدخول" onPress={() => router.push('/login')} style={styles.balance}>
           <Ionicons name="log-in-outline" size={22} color={colors.gold} />
-          <Label size={15} weight="bold">سجّل دخولك واشحن محفظتك</Label>
+          <Label size={15} weight="bold">سجّل الدخول واشحن محفظتك</Label>
         </Tap>
       )}
 

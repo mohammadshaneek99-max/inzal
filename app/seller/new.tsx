@@ -28,13 +28,13 @@ import { colors, radius, space } from '../../src/theme';
 const ranks = Object.keys(rankNames) as Rank[];
 type LinkState = 'changeable' | 'delayed' | 'locked' | 'none';
 const linkStates: { key: LinkState; label: string }[] = [
-  { key: 'changeable', label: 'بيتغيّر' }, { key: 'delayed', label: 'بعد فترة' }, { key: 'locked', label: 'مقفول' }, { key: 'none', label: 'مش مربوط' },
+  { key: 'changeable', label: 'بيتغيّر' }, { key: 'delayed', label: 'بعد فترة' }, { key: 'locked', label: 'مقفول' }, { key: 'none', label: 'غير مربوط' },
 ];
 
 type Delivery = 'by_player_id' | 'gift_friendship' | 'in_match' | 'account_handover' | 'redeem_code' | 'clan_transfer' | 'service_session' | 'file';
 const deliveryNames: Record<Delivery, string> = {
-  by_player_id: 'شحن على الـ ID', gift_friendship: 'هدية بعد صداقة', in_match: 'داخل الماتش', account_handover: 'تسليم الحساب',
-  redeem_code: 'كود استرداد', clan_transfer: 'نقل كلان', service_session: 'جلسة خدمة', file: 'ملف',
+  by_player_id: 'شحن على المعرّف (ID)', gift_friendship: 'هدية بعد صداقة', in_match: 'داخل المباراة', account_handover: 'تسليم الحساب',
+  redeem_code: 'رمز استرداد', clan_transfer: 'نقل كلان', service_session: 'جلسة خدمة', file: 'ملف',
 };
 /** Ways a seller may deliver in each category; the first one is the default. */
 const deliveryOptions: Record<CategoryKey, Delivery[]> = {
@@ -101,7 +101,7 @@ function NewListing() {
   useEffect(() => {
     if (!draftId || !isLive || editId) return;
     fetchListingDraft(draftId).then((d) => {
-      if (!d) { setError('المسودة مش موجودة أو انستعملت.'); return; }
+      if (!d) { setError('المسودة غير موجودة أو استُخدمت.'); return; }
       setTgDraft(d);
       const body = d.body.trim();
       if (body) {
@@ -188,28 +188,28 @@ function NewListing() {
 
   const publish = async () => {
     if (!isLive) return;
-    if (!profile?.store_id) { setError('لازم يكون عندك متجر مفعّل أول.'); return; }
+    if (!profile?.store_id) { setError('يجب أن يكون لديك متجر مفعّل أولاً.'); return; }
     // Metro gear shows the catalogue picture, so its own photos are optional; everything else needs one.
     const metroGearPick = cat === 'metro' && subcategory === 'gear';
-    if (!editId && !metroGearPick && photos.length === 0 && !tgDraft?.photos.length) { setError('أضف صورة وحدة على الأقل للمنتج.'); return; }
+    if (!editId && !metroGearPick && photos.length === 0 && !tgDraft?.photos.length) { setError('أضف صورة واحدة على الأقل للمنتج.'); return; }
     if (videoProblem) { setError(videoProblem); return; }
     const priceN = Number(price);
-    if (!(priceN > 0)) { setError('اكتب سعر صحيح أكبر من صفر.'); return; }
-    if (listingType === 'package' && stock.trim() && !(Number(stock) >= 1)) { setError('الكمية المتوفرة لازم تكون 1 أو أكثر، أو خلّيها فاضية إذا مفتوحة.'); return; }
+    if (!(priceN > 0)) { setError('أدخل سعراً صحيحاً أكبر من صفر.'); return; }
+    if (listingType === 'package' && stock.trim() && !(Number(stock) >= 1)) { setError('الكمية المتوفرة يجب أن تكون 1 أو أكثر، أو اتركها فارغة إن كانت مفتوحة.'); return; }
     if (cat === 'accounts' && collectionLevelBad(collection)) { setError(`${COLLECTION_LEVEL_ERROR}. أعلى مستوى في اللعبة ${MAX_COLLECTION_LEVEL}.`); return; }
     const pid = gamePlayerId.replace(/\s/g, '');
-    if (cat === 'accounts' && !firstLink) { setError('اختار طريقة التأسيس (أول ربط انعمل فيه الحساب). هاي بتحمي المشتري من الاسترجاع.'); return; }
-    if (cat === 'accounts' && !/^\d{5,15}$/.test(pid)) { setError('اكتب الـ Player ID تبع الحساب (أرقام بس، من 5 لـ 15 رقم). ما بيظهر للمشترين.'); return; }
+    if (cat === 'accounts' && !firstLink) { setError('اختر طريقة التأسيس (أول ربط أُنشئ به الحساب). هذا يحمي المشتري من الاسترجاع.'); return; }
+    if (cat === 'accounts' && !/^\d{5,15}$/.test(pid)) { setError('أدخل معرّف اللاعب (Player ID) للحساب (أرقام فقط، من 5 إلى 15 رقماً). لا يظهر للمشترين.'); return; }
     const subs = subTypes[cat];
-    if (subs && (!subcategory || !subs.some((t) => t.key === subcategory))) { setError(`اختار النوع داخل القسم: ${subs.map((t) => t.label).join('، ')}.`); return; }
+    if (subs && (!subcategory || !subs.some((t) => t.key === subcategory))) { setError(`اختر النوع داخل القسم: ${subs.map((t) => t.label).join('، ')}.`); return; }
     const ucPack = cat === 'uc' && (subcategory === 'uc_topup' || subcategory === 'uc_code');
-    if (ucPack && !(Number(ucAmount) >= 10)) { setError('اكتب كمية الشدات بالرقم (مثلاً 660).'); return; }
+    if (ucPack && !(Number(ucAmount) >= 10)) { setError('أدخل كمية الشدات بالأرقام (مثلاً 660).'); return; }
     const opts = subcategory ? subOptions[subcategory] : undefined;
-    if (opts && (!subOption || !opts.some((o) => o.key === subOption))) { setError(`اختار التفصيل: ${opts.map((o) => o.label).join('، ')}.`); return; }
+    if (opts && (!subOption || !opts.some((o) => o.key === subOption))) { setError(`اختر التفصيل: ${opts.map((o) => o.label).join('، ')}.`); return; }
     const metroGear = cat === 'metro' && subcategory === 'gear';
     const metroStash = cat === 'metro' && subcategory === 'stash';
-    if (metroGear && !metro.item) { setError('اختار الغرض اللي بتبيعه من قائمة المترو.'); return; }
-    if (metroStash && !Object.values(stash).some((n) => (n ?? 0) > 0)) { setError('اكتب شو بالمخزون (عدد الأسلحة أو الدروع أو غيرها).'); return; }
+    if (metroGear && !metro.item) { setError('اختر الغرض الذي تبيعه من قائمة المترو.'); return; }
+    if (metroStash && !Object.values(stash).some((n) => (n ?? 0) > 0)) { setError('أدخل محتويات المخزون (عدد الأسلحة أو الدروع أو غيرها).'); return; }
     setBusy(true); setError(null);
     try {
       const fields = {
@@ -244,7 +244,7 @@ function NewListing() {
   return (
     <Screen>
       <ScreenHeader title={editId ? 'تعديل المنتج' : ar.newListing.title} />
-      {!editId && <AppOnlyNotice text="نشر المنتجات من تطبيق إنزال على الموبايل بس، عشان نحمي المشترين من النصّابين." />}
+      {!editId && <AppOnlyNotice text="نشر المنتجات متاح من تطبيق إنزال على الهاتف فقط، حمايةً للمشترين من المحتالين." />}
       <Label size={15} weight="heavy" style={{ marginBottom: space(3) }}>{ar.newListing.category}</Label>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -space(4) }}
         contentContainerStyle={{ gap: space(2), paddingHorizontal: space(4) }}>
@@ -311,7 +311,7 @@ function NewListing() {
               <Ionicons name="sparkles" size={20} color={colors.gold} />
               <Label size={15} weight="heavy" style={{ flex: 1 }}>اللصق الذكي للمواصفات</Label>
             </View>
-            <Label size={12} color={colors.muted}>الصق إعلان الحساب زي ما هو (تلغرام أو واتساب) وإحنا بنعبّي الحقول. وسائل التواصل بتنشال تلقائياً.</Label>
+            <Label size={12} color={colors.muted}>الصق إعلان الحساب كما هو (تيليجرام أو واتساب) ونحن نملأ الحقول. تُزال وسائل التواصل تلقائياً.</Label>
             <Field multiline placeholder={'مثال:\nلفل المجموع 92\n420 ميثك\nاسلحة مطورة 56 و 4 ماكس\nالمومياء الصفراء\nالسعر 150 دينار'} value={pasted} onChangeText={setPasted} />
             <Button label="تعبئة تلقائية" icon="color-wand" variant="outline" onPress={pasted.trim() ? autofill : undefined} />
             {pasteResult && <Label size={12} color={colors.success}>{pasteResult}</Label>}
@@ -323,7 +323,7 @@ function NewListing() {
               {photos.map((ph, i) => (
                 <View key={ph.uri}>
                   <Image source={{ uri: ph.uri }} style={styles.thumb} contentFit="cover" />
-                  <Pressable accessibilityRole="button" accessibilityLabel="شيل الصورة" onPress={() => setPhotos((p) => p.filter((_, j) => j !== i))} style={styles.remove}>
+                  <Pressable accessibilityRole="button" accessibilityLabel="إزالة الصورة" onPress={() => setPhotos((p) => p.filter((_, j) => j !== i))} style={styles.remove}>
                     <Ionicons name="close" size={14} color={colors.text} />
                   </Pressable>
                   {i === 0 && !existing.cover && <View style={styles.coverTag}><Label size={10} weight="bold" color={colors.onPrimary}>الغلاف</Label></View>}
@@ -331,10 +331,10 @@ function NewListing() {
               ))}
             </ScrollView>
           )}
-          {existing.photos > 0 && <Label size={12} color={colors.muted}>{`موجود ${existing.photos} صور من قبل`}</Label>}
+          {existing.photos > 0 && <Label size={12} color={colors.muted}>{`موجود ${existing.photos} صور سابقة`}</Label>}
           {tgDraft && (tgDraft.photos.length > 0 || tgDraft.videoSeconds != null) && (
             <Card style={{ gap: space(2), borderColor: '#38BDF8' }}>
-              <Label size={13} weight="bold">{`من تليجرام: ${tgDraft.photos.length} صورة${tgDraft.videoSeconds != null ? ' + فيديو' : ''}. بتنضاف للمنتج لما تنشر${photos.length ? '، والغلاف أول صورة اخترتها هون' : ''}.`}</Label>
+              <Label size={13} weight="bold">{`من تيليجرام: ${tgDraft.photos.length} صورة${tgDraft.videoSeconds != null ? ' + فيديو' : ''}. تُضاف إلى المنتج عند النشر${photos.length ? '، والغلاف هو أول صورة تختارها هنا' : ''}.`}</Label>
               {tgDraft.photoUrls.length > 0 && (
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space(2) }}>
                   {tgDraft.photoUrls.map((u, i) => <Image key={i} source={u} style={styles.thumb} contentFit="cover" />)}
@@ -342,16 +342,16 @@ function NewListing() {
               )}
             </Card>
           )}
-          <Label size={11} color={colors.muted}>الصور بتنضغط تلقائياً قبل الرفع (أقصى 1080px).</Label>
-          <Field label="رابط فيديو المخزن (YouTube أو TikTok، اختياري)" icon="logo-youtube" autoCapitalize="none" autoCorrect={false}
+          <Label size={11} color={colors.muted}>تُضغط الصور تلقائياً قبل الرفع (بحد أقصى 1080px).</Label>
+          <Field label="رابط فيديو المخزون (YouTube أو TikTok، اختياري)" icon="logo-youtube" autoCapitalize="none" autoCorrect={false}
             keyboardType="url" value={videoUrl} onChangeText={setVideoUrl} placeholder="https://youtube.com/watch?v=..." />
           {videoProblem
             ? <Label size={12} color={colors.danger}>{videoProblem}</Label>
-            : videoUrl.trim() ? <Label size={12} color={colors.success}>{`رابط ${parseVideoUrl(videoUrl)?.provider === 'tiktok' ? 'TikTok' : 'YouTube'} صحيح، رح يشتغل بصفحة المنتج.`}</Label> : null}
+            : videoUrl.trim() ? <Label size={12} color={colors.success}>{`رابط ${parseVideoUrl(videoUrl)?.provider === 'tiktok' ? 'TikTok' : 'YouTube'} صحيح، وسيعمل في صفحة المنتج.`}</Label> : null}
           <View style={{ flexDirection: 'row', gap: space(2) }}>
             <Pressable accessibilityRole="button" accessibilityLabel={ar.newListing.addPhotos} onPress={addPhotos} style={[styles.photos, { flex: 2 }]}>
               <Ionicons name="images-outline" size={26} color={colors.icon} />
-              <Label size={13} weight="bold" color={colors.textSoft}>{`أضف صور (${existing.photos + photos.length}/${MAX_LISTING_PHOTOS})`}</Label>
+              <Label size={13} weight="bold" color={colors.textSoft}>{`إضافة صور (${existing.photos + photos.length}/${MAX_LISTING_PHOTOS})`}</Label>
             </Pressable>
 
           </View>
@@ -360,21 +360,21 @@ function NewListing() {
         <Field label={ar.newListing.price} icon="logo-usd" keyboardType="decimal-pad" placeholder="0.00" value={price} onChangeText={setPrice} />
         {international && (
           <Label size={12} color={Number(price) > 300 ? colors.danger : colors.warn}>
-            متجرك دولي وغير موثّق بهوية أردنية: الحد الأعلى $300 للمنتج، وأرباحك بتضل معلّقة ضعف مدة الضمان.
+            متجرك دولي وغير موثّق بهوية أردنية: الحد الأعلى $300 للمنتج، وتبقى أرباحك معلّقة ضعف مدة الضمان.
           </Label>
         )}
 
         {cat === 'accounts' && (
           <Card style={{ gap: space(4) }}>
             <Label size={15} weight="heavy">{ar.newListing.specs}</Label>
-            <Field label="Player ID تبع الحساب (خاص، ما بيظهر للمشترين)" icon="lock-closed-outline" keyboardType="number-pad"
+            <Field label="معرّف اللاعب (Player ID) للحساب (خاص، لا يظهر للمشترين)" icon="lock-closed-outline" keyboardType="number-pad"
               placeholder="5123456789" value={gamePlayerId} onChangeText={setGamePlayerId} />
-            <Label size={12} color={colors.muted}>بنستعمله عشان نعرض للمشتري إذا الحساب انباع قبل على إنزال أو كان عليه نزاع، بدون ما نكشف الرقم.</Label>
-            <Label size={14} weight="bold" color={colors.textSoft}>طريقة التأسيس (أول ربط انعمل فيه الحساب)</Label>
+            <Label size={12} color={colors.muted}>نستخدمه لنعرض للمشتري إن كان الحساب قد بيع سابقاً على إنزال أو كان عليه نزاع، دون كشف الرقم.</Label>
+            <Label size={14} weight="bold" color={colors.textSoft}>طريقة التأسيس (أول ربط أُنشئ به الحساب)</Label>
             <View style={styles.wrap}>
               {(Object.keys(firstLinkNames) as FirstLink[]).map((k) => <Chip key={k} label={firstLinkNames[k]} active={firstLink === k} onPress={() => setFirstLink(k)} />)}
             </View>
-            <Label size={12} color={colors.muted}>لازم تسلّمها للمشتري مع الحساب. إذا ضلت معك، بتقدر تسترجع الحساب، وهاد بيفتح نزاع ضدك.</Label>
+            <Label size={12} color={colors.muted}>يجب تسليمها إلى المشتري مع الحساب. إن بقيت معك أمكنك استرجاع الحساب، وهذا يفتح نزاعاً ضدك.</Label>
             <View style={styles.two}>
               <View style={{ flex: 1 }}><Field label="مستوى المجموعات" keyboardType="number-pad" placeholder="92" value={collection} onChangeText={setCollection} /></View>
               <View style={{ flex: 1 }}><Field label="عدد الميثيك" keyboardType="number-pad" placeholder="0" value={mythic} onChangeText={setMythic} /></View>
@@ -388,7 +388,7 @@ function NewListing() {
               <View style={{ flex: 1 }}><Field label="أسلحة مطوّرة" keyboardType="number-pad" placeholder="0" value={guns} onChangeText={setGuns} /></View>
               <View style={{ flex: 1 }}><Field label="سيارات مطوّرة" keyboardType="number-pad" placeholder="0" value={vehicles} onChangeText={setVehicles} /></View>
             </View>
-            <Label size={13} color={colors.textSoft}>النوادر الموجودة بالحساب</Label>
+            <Label size={13} color={colors.textSoft}>النوادر الموجودة في الحساب</Label>
             <View style={styles.wrap}>
               {rareList.map((r) => (
                 <Chip key={r.key} label={r.name} icon="star" active={rares.includes(r.key)}
@@ -426,14 +426,14 @@ function NewListing() {
             <>
               <Label size={13} weight="bold" color={colors.textSoft}>نوع العرض</Label>
               <View style={styles.wrap}>
-                <Chip label="قطعة وحدة" active={listingType === 'single'} onPress={() => setListingType('single')} />
-                <Chip label="كمية (بيتكرر البيع)" active={listingType === 'package'} onPress={() => setListingType('package')} />
+                <Chip label="قطعة واحدة" active={listingType === 'single'} onPress={() => setListingType('single')} />
+                <Chip label="كمية (بيع متكرر)" active={listingType === 'package'} onPress={() => setListingType('package')} />
               </View>
               {listingType === 'package' && (
-                <Field label="الكمية المتوفرة (فاضي = مفتوحة)" keyboardType="number-pad" placeholder="مثلاً 50" value={stock} onChangeText={setStock} />
+                <Field label="الكمية المتوفرة (فارغ = مفتوحة)" keyboardType="number-pad" placeholder="مثلاً 50" value={stock} onChangeText={setStock} />
               )}
               <Label size={12} color={colors.muted}>
-                {listingType === 'single' ? 'بعد أول طلب المنتج بيختفي من السوق.' : 'المشتري بيختار الكمية، والمخزون بينقص لحاله مع كل طلب.'}
+                {listingType === 'single' ? 'يختفي المنتج من السوق بعد أول طلب.' : 'يختار المشتري الكمية، وينقص المخزون تلقائياً مع كل طلب.'}
               </Label>
             </>
           )}
@@ -443,11 +443,11 @@ function NewListing() {
           <View style={{ flex: 1 }}><Field label="الضمان (أيام)" keyboardType="number-pad" placeholder="7" value={warranty} onChangeText={setWarranty} /></View>
           <View style={{ flex: 1 }}><Field label="وقت التسليم (دقائق)" keyboardType="number-pad" placeholder="15" value={eta} onChangeText={setEta} /></View>
         </View>
-        <Label size={12} color={colors.muted}>التسليم خلال 15 دقيقة أو أقل بيظهر للمشتري «تسليم فوري».</Label>
-        <Field label={cat === 'accounts' ? 'مواصفات وملاحظات إضافية' : ar.newListing.description} multiline placeholder="اكتب تفاصيل المنتج وطريقة التسليم" value={description} onChangeText={setDescription} />
+        <Label size={12} color={colors.muted}>التسليم خلال 15 دقيقة أو أقل يظهر للمشتري «تسليم فوري».</Label>
+        <Field label={cat === 'accounts' ? 'مواصفات وملاحظات إضافية' : ar.newListing.description} multiline placeholder="أدخل تفاصيل المنتج وطريقة التسليم" value={description} onChangeText={setDescription} />
       </View>
       {error && <Label size={14} color={colors.danger} align="center" style={{ marginTop: space(3) }}>{error}</Label>}
-      <Button label={busy ? '...' : editId ? 'احفظ التعديلات' : ar.newListing.publish} icon="cloud-upload" variant="gold" style={{ marginTop: space(5) }} onPress={busy ? undefined : publish} />
+      <Button label={busy ? '...' : editId ? 'حفظ التعديلات' : ar.newListing.publish} icon="cloud-upload" variant="gold" style={{ marginTop: space(5) }} onPress={busy ? undefined : publish} />
     </Screen>
   );
 }

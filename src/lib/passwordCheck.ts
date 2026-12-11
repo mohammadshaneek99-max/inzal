@@ -27,5 +27,5 @@ export function passwordTooWeak(password: string): boolean {
   return password.length < 8 || !/[A-Za-z؀-ۿ]/.test(password) || !/\d/.test(password);
 }
 
-export const LEAKED_PASSWORD_TEXT = 'كلمة السر هاي مسرّبة بتسريبات قديمة ومعروفة للمخترقين. اختار كلمة سر ثانية.';
-export const WEAK_PASSWORD_TEXT = 'كلمة السر لازم تكون 8 أحرف على الأقل وفيها حروف وأرقام.';
+export const LEAKED_PASSWORD_TEXT = 'كلمة المرور هذه وردت في تسريبات قديمة ومعروفة للمخترقين. اختر كلمة مرور أخرى.';
+export const WEAK_PASSWORD_TEXT = 'كلمة المرور يجب ألا تقل عن 8 أحرف وأن تضم حروفاً وأرقاماً.';

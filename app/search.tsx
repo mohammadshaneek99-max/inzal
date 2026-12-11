@@ -25,8 +25,8 @@ export default function Search() {
         <SearchBox value={text} onChangeText={setText} autoFocus={!params.q}
           onSubmit={(t) => setQ(t)} onPick={(sg) => setQ(sg.label)} />
       </View>
-      {q.length > 0 && !loading && items.length === 0 && <EmptyState text={`ما لقينا إشي عن «${q}». جرّب كلمة ثانية أو ادخل على القسم.`} icon="search-outline" />}
-      {q.length === 0 && <Label size={13} color={colors.muted} align="center" style={{ marginTop: space(6) }}>اكتب اسم سلاح، بدلة، رتبة، أو أي إشي بدك إياه.</Label>}
+      {q.length > 0 && !loading && items.length === 0 && <EmptyState text={`لم نعثر على نتائج لـ «${q}». جرّب كلمة أخرى أو تصفّح القسم.`} icon="search-outline" />}
+      {q.length === 0 && <Label size={13} color={colors.muted} align="center" style={{ marginTop: space(6) }}>اكتب اسم سلاح أو بدلة أو رتبة أو أي شيء تبحث عنه.</Label>}
       <View style={styles.grid}>
         {items.map((item) => <View key={item.id} style={styles.cell}><ListingCard item={item} width="100%" /></View>)}
       </View>

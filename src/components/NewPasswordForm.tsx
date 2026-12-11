@@ -19,7 +19,7 @@ export function NewPasswordForm() {
     if (!supabase) return;
     setError(null);
     if (passwordTooWeak(password)) { setError(WEAK_PASSWORD_TEXT); return; }
-    if (password !== confirm) { setError('كلمتين السر مش متطابقات.'); return; }
+    if (password !== confirm) { setError('كلمتا المرور غير متطابقتين.'); return; }
     setBusy(true);
     try {
       if (await isLeakedPassword(password)) { setError(LEAKED_PASSWORD_TEXT); return; }
@@ -31,10 +31,10 @@ export function NewPasswordForm() {
 
   return (
     <View style={{ gap: space(4), marginTop: space(8) }}>
-      <Field label="كلمة السر الجديدة" icon="lock-closed-outline" secureTextEntry autoComplete="new-password" value={password} onChangeText={setPassword} />
-      <Field label="أعد كتابة كلمة السر" icon="lock-closed-outline" secureTextEntry autoComplete="new-password" value={confirm} onChangeText={setConfirm} />
+      <Field label="كلمة المرور الجديدة" icon="lock-closed-outline" secureTextEntry autoComplete="new-password" value={password} onChangeText={setPassword} />
+      <Field label="أعد كتابة كلمة المرور" icon="lock-closed-outline" secureTextEntry autoComplete="new-password" value={confirm} onChangeText={setConfirm} />
       {error && <Label size={14} color={colors.danger} align="center">{error}</Label>}
-      <Button label={busy ? '...' : 'احفظ كلمة السر'} onPress={busy || !password || !confirm ? undefined : save} />
+      <Button label={busy ? '...' : 'حفظ كلمة المرور'} onPress={busy || !password || !confirm ? undefined : save} />
     </View>
   );
 }

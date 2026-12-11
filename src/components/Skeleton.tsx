@@ -33,7 +33,7 @@ export function SkeletonGrid({ count = 4 }: { count?: number }) {
   const { opacity, visible } = usePulse();
   if (!visible) return null;
   return (
-    <Animated.View style={[styles.grid, { opacity }]} accessibilityLabel="جاري التحميل" accessible>
+    <Animated.View style={[styles.grid, { opacity }]} accessibilityLabel="جارٍ التحميل" accessible>
       {Array.from({ length: count }, (_, i) => (
         <View key={i} style={styles.cell}>
           <View style={styles.card}>
@@ -55,7 +55,7 @@ export function SkeletonRows({ count = 5 }: { count?: number }) {
   const { opacity, visible } = usePulse();
   if (!visible) return null;
   return (
-    <Animated.View style={{ gap: space(3), opacity }} accessibilityLabel="جاري التحميل" accessible>
+    <Animated.View style={{ gap: space(3), opacity }} accessibilityLabel="جارٍ التحميل" accessible>
       {Array.from({ length: count }, (_, i) => (
         <View key={i} style={[styles.card, styles.row]}>
           <Bone w={48} h={48} r={radius.md} />
@@ -74,7 +74,7 @@ export function SkeletonDetail() {
   const { opacity, visible } = usePulse();
   if (!visible) return null;
   return (
-    <Animated.View style={{ gap: space(3), opacity }} accessibilityLabel="جاري التحميل" accessible>
+    <Animated.View style={{ gap: space(3), opacity }} accessibilityLabel="جارٍ التحميل" accessible>
       <Bone w="100%" h={260} r={radius.lg} />
       <Bone w="60%" h={22} />
       <Bone w="30%" h={26} />

@@ -16,7 +16,7 @@ function Favorites() {
   return (
     <Screen>
       <ScreenHeader title="المفضلة" />
-      {!loading && items.length === 0 && <EmptyState text="ما حفظت إشي لسا. اكبس ♡ بصفحة أي منتج عشان ترجعله بعدين." icon="heart-outline" />}
+      {!loading && items.length === 0 && <EmptyState text="لم تحفظ شيئاً بعد. اضغط ♡ في صفحة أي منتج لتعود إليه لاحقاً." icon="heart-outline" />}
       <View style={styles.grid}>
         {items.map((item) => <View key={item.id} style={styles.cell}><ListingCard item={item} width="100%" /></View>)}
       </View>

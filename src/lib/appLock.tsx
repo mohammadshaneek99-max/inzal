@@ -44,12 +44,12 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
     return () => sub.remove();
   }, [enabled]);
 
-  const unlock = useCallback(async () => { if (await verify('افتح إنزال')) setLocked(false); }, []);
+  const unlock = useCallback(async () => { if (await verify('فتح إنزال')) setLocked(false); }, []);
   useEffect(() => { if (locked) unlock(); }, [locked, unlock]);
 
   const setEnabled = useCallback(async (v: boolean) => {
     // Turning it on or off both need the owner's face or finger.
-    if (!(await verify(v ? 'فعّل قفل التطبيق' : 'وقّف قفل التطبيق'))) return false;
+    if (!(await verify(v ? 'تفعيل قفل التطبيق' : 'إيقاف قفل التطبيق'))) return false;
     await AsyncStorage.setItem(KEY, v ? '1' : '0');
     setEnabledState(v);
     return true;
@@ -61,7 +61,7 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
       {locked && (
         <View style={styles.cover} accessibilityViewIsModal>
           <Ionicons name="lock-closed" size={48} color={colors.gold} />
-          <Label size={18} weight="heavy" align="center">إنزال مقفول</Label>
+          <Label size={18} weight="heavy" align="center">إنزال مقفل</Label>
           <Button label="افتح" icon="finger-print" onPress={unlock} style={{ minWidth: 180 }} />
         </View>
       )}

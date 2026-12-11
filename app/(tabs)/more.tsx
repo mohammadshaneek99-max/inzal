@@ -26,7 +26,7 @@ export default function MoreScreen() {
   return (
     <Screen>
       <ScreenHeader title={ar.more.title} back={false} />
-      {needsSignIn ? <SignInPrompt text="سجّل دخولك عشان تشوف حسابك" /> : (
+      {needsSignIn ? <SignInPrompt text="سجّل الدخول لعرض حسابك" /> : (
         <Card glow style={styles.profile}>
           <Tap label="الملف الشخصي" onPress={() => router.push('/profile')} scaleTo={0.92}>
             <Avatar source={profile?.avatar_url ? { uri: profile.avatar_url } : require('../../assets/x/n_accounts.png')} size={64} />
@@ -48,10 +48,10 @@ export default function MoreScreen() {
           {hasStore
             ? <MenuRow icon="storefront" label={ar.more.myStore} tone="gold" onPress={() => router.push('/seller')} />
             : <MenuRow icon="storefront" label={ar.more.openStore} tone="gold" onPress={() => router.push('/apply')} />}
-          {hasStore && <MenuRow icon="paper-plane" label="تليجرام والمسودات" onPress={() => router.push('/seller/telegram')} />}
+          {hasStore && <MenuRow icon="paper-plane" label="تيليجرام والمسودات" onPress={() => router.push('/seller/telegram')} />}
           <MenuRow icon="heart" label={ar.more.favorites} onPress={() => router.push(session ? '/favorites' : '/login')} />
           <MenuRow icon="cart" label="السلة" onPress={() => router.push('/cart')} />
-          <MenuRow icon="logo-usd" label="حوّل رصيدك لشدات" tone="gold" onPress={() => router.push('/uc')} />
+          <MenuRow icon="logo-usd" label="حوّل رصيدك إلى شدات" tone="gold" onPress={() => router.push('/uc')} />
         </Card>
       )}
       {isAdmin && !needsSignIn && (
@@ -64,7 +64,7 @@ export default function MoreScreen() {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
           {currencies.map((c) => <Chip key={c.code} label={`${c.label} (${c.symbol})`} active={code === c.code} onPress={() => setCode(c.code)} />)}
         </View>
-        <Label size={12} color={colors.muted}>للعرض بس: الرصيد والدفع دايماً بالدولار.</Label>
+        <Label size={12} color={colors.muted}>للعرض فقط: الرصيد والدفع بالدولار دائماً.</Label>
       </Card>
       {!needsSignIn && (
         <Card style={styles.group}>
@@ -75,7 +75,7 @@ export default function MoreScreen() {
           <MenuRow icon="lock-closed" label="الأمان" onPress={() => router.push('/security')} />
           <MenuRow icon="notifications" label="الإشعارات" trailing={unread ? String(unread) : undefined} onPress={() => router.push('/notifications')} />
           <MenuRow icon="receipt" label="سجل المعاملات" onPress={() => router.push('/transactions')} />
-          <MenuRow icon="gift" label="ادعُ أصحابك" tone="gold" onPress={() => router.push('/referral')} />
+          <MenuRow icon="gift" label="ادعُ أصدقاءك" tone="gold" onPress={() => router.push('/referral')} />
         </Card>
       )}
       <Card style={styles.group}>
@@ -84,7 +84,7 @@ export default function MoreScreen() {
         <MenuRow icon="search" label="البحث" onPress={() => router.push('/search')} />
       </Card>
       <Card style={styles.group}>
-        {!needsSignIn && <MenuRow icon="headset" label="تكلم مع الدعم" tone="gold" onPress={() => router.push('/support')} />}
+        {!needsSignIn && <MenuRow icon="headset" label="تحدّث مع الدعم" tone="gold" onPress={() => router.push('/support')} />}
         <MenuRow icon="help-circle" label="مركز المساعدة" onPress={() => router.push('/help')} />
         <MenuRow icon="document-text" label={ar.more.terms} onPress={() => router.push('/legal/terms')} />
         <MenuRow icon="shield" label="سياسة الخصوصية" onPress={() => router.push('/legal/privacy')} />

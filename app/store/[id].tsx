@@ -42,7 +42,7 @@ export default function StoreScreen() {
     if (!isLive) { router.push('/chat/c1'); return; }
     try { router.push(`/chat/${await startConversation(id)}`); } catch (e) { setError(errorText(e)); }
   };
-  if (!store) return <Screen><ScreenHeader title="" />{storeLoading ? <Label color={colors.muted} align="center">...</Label> : <EmptyState text="المتجر مش موجود" icon="storefront-outline" />}</Screen>;
+  if (!store) return <Screen><ScreenHeader title="" />{storeLoading ? <Label color={colors.muted} align="center">...</Label> : <EmptyState text="المتجر غير موجود" icon="storefront-outline" />}</Screen>;
   return (
     <Screen>
       <ScreenHeader title={store.name} />
@@ -85,8 +85,8 @@ export default function StoreScreen() {
       </View>
       {loading && items.length === 0 && <SkeletonGrid />}
       <LoadMore hasMore={hasMore} loading={loading && items.length > 0} onPress={loadMore} />
-      {!loading && items.length === 0 && <EmptyState text="ما في منتجات معروضة هسه" icon="cube-outline" />}
-      {isLive && <ReportButton storeId={id} label="بلّغ عن هالمتجر" />}
+      {!loading && items.length === 0 && <EmptyState text="لا توجد منتجات معروضة حالياً" icon="cube-outline" />}
+      {isLive && <ReportButton storeId={id} label="الإبلاغ عن هذا المتجر" />}
     </Screen>
   );
 }

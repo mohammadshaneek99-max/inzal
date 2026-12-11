@@ -148,7 +148,7 @@ function CategoryList({ k }: { k: CategoryKey }) {
       {loading && rows.length === 0 && <SkeletonGrid />}
       <LoadMore hasMore={hasMore} loading={loading && rows.length > 0} onPress={loadMore} />
       {!loading && rows.length === 0 && (
-        <EmptyState text={active || filters.q ? 'ما في نتائج بهالفلاتر. جرّب توسّع البحث.' : 'ما في منتجات معروضة بهالقسم لسا'} icon="search-outline" />
+        <EmptyState text={active || filters.q ? 'لا توجد نتائج بهذه المرشّحات. وسّع البحث.' : 'لا توجد منتجات معروضة في هذا القسم بعد'} icon="search-outline" />
       )}
 
       <FilterSheet visible={sheet} value={filters} accounts={accounts} onClose={() => setSheet(false)}
@@ -161,7 +161,7 @@ export default function CategoryScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const k = categoryKeyFor(slug);
   if (!k) {
-    return <Screen><ScreenHeader title="" /><EmptyState text="القسم مش موجود" icon="help-circle-outline" /></Screen>;
+    return <Screen><ScreenHeader title="" /><EmptyState text="القسم غير موجود" icon="help-circle-outline" /></Screen>;
   }
   // Keyed so switching category resets the filters.
   return <CategoryBrowse key={k} k={k} />;

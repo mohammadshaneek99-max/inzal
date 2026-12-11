@@ -39,11 +39,11 @@ export function AgentsAdmin({ act }: { act: AdminAct }) {
   const save = () => {
     setErr(null);
     const fee = Number(d.fee.replace(',', '.'));
-    if (!d.user) { setErr('اختار الحساب أول.'); return; }
-    if (d.name.trim().length < 2) { setErr('اكتب اسم الوكيل اللي بيشوفه الناس.'); return; }
-    if (d.methods.length === 0) { setErr('اختار طريقة دفع وحدة على الأقل.'); return; }
+    if (!d.user) { setErr('اختر الحساب أولاً.'); return; }
+    if (d.name.trim().length < 2) { setErr('أدخل اسم الوكيل الذي يراه المستخدمون.'); return; }
+    if (d.methods.length === 0) { setErr('اختر طريقة دفع واحدة على الأقل.'); return; }
     if (!Number.isFinite(fee) || fee < 0 || fee > 10) { setErr('العمولة بين 0 و 10٪.'); return; }
-    if (d.instructions.trim().length < 5) { setErr('اكتب تعليمات الدفع (مثلاً اسم CliQ أو رقم المحفظة).'); return; }
+    if (d.instructions.trim().length < 5) { setErr('أدخل تعليمات الدفع (مثلاً اسم CliQ أو رقم المحفظة).'); return; }
     act(async () => {
       await adminRegisterAgent({ userId: d.user!.id, name: d.name.trim(), country: d.country, methods: d.methods, fee, instructions: d.instructions.trim() });
       setD(blank); setQ(''); setFound([]);
@@ -53,8 +53,8 @@ export function AgentsAdmin({ act }: { act: AdminAct }) {
 
   return (
     <View style={{ gap: space(3) }}>
-      <ConfirmDialog visible={!!stopping} danger title={`توقف الوكيل ${stopping?.name ?? ''}؟`} confirmLabel="أوقف"
-        message="ما رح يظهر للناس كخيار شحن. الطلبات المعلّقة عنده بتضل زي ما هي."
+      <ConfirmDialog visible={!!stopping} danger title={`إيقاف الوكيل ${stopping?.name ?? ''}؟`} confirmLabel="أوقف"
+        message="لن يظهر للمستخدمين خياراً للشحن. تبقى الطلبات المعلّقة لديه كما هي."
         onCancel={() => setStopping(null)}
         onConfirm={() => { const a = stopping!; setStopping(null); act(async () => { await adminSetAgentActive(a.id, false); await reload(); }); }} />
 
@@ -67,7 +67,7 @@ export function AgentsAdmin({ act }: { act: AdminAct }) {
           </View>
         ) : (
           <>
-            <Field placeholder="ابحث عن الحساب بالإيميل أو الاسم" icon="search" autoCapitalize="none" value={q} onChangeText={setQ}
+            <Field placeholder="ابحث عن الحساب بالبريد الإلكتروني أو الاسم" icon="search" autoCapitalize="none" value={q} onChangeText={setQ}
               returnKeyType="search" onSubmitEditing={search} />
             {found.map((u) => (
               <Act key={u.id} label={`${u.name || '—'} • ${u.email}`} tone="plain"
@@ -75,8 +75,8 @@ export function AgentsAdmin({ act }: { act: AdminAct }) {
             ))}
           </>
         )}
-        <Field label="اسم الوكيل (بيظهر للناس)" value={d.name} onChangeText={(v) => setD({ ...d, name: v })} />
-        <Label size={13} weight="bold" color={colors.textSoft}>طرق الدفع اللي بيستقبلها</Label>
+        <Field label="اسم الوكيل (يظهر للمستخدمين)" value={d.name} onChangeText={(v) => setD({ ...d, name: v })} />
+        <Label size={13} weight="bold" color={colors.textSoft}>طرق الدفع التي يستقبلها</Label>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
           {local.map((m) => <Chip key={m.key} label={m.name} active={d.methods.includes(m.key)} onPress={() => toggleMethod(m.key)} />)}
         </View>
@@ -85,16 +85,16 @@ export function AgentsAdmin({ act }: { act: AdminAct }) {
           {countries.slice(0, 8).map((c) => <Chip key={c.code} label={c.name} active={d.country === c.code} onPress={() => setD({ ...d, country: c.code })} />)}
         </View>
         <Field label="عمولة الوكيل ٪" keyboardType="decimal-pad" value={d.fee} onChangeText={(v) => setD({ ...d, fee: v })} />
-        <Field label="تعليمات الدفع" multiline placeholder="مثلاً: حوّل على CliQ باسم ... واكتب رقم الطلب بالملاحظة" value={d.instructions}
+        <Field label="تعليمات الدفع" multiline placeholder="مثلاً: حوّل عبر CliQ إلى الاسم ... واكتب رقم الطلب في الملاحظة" value={d.instructions}
           onChangeText={(v) => setD({ ...d, instructions: v })} />
         {err && <Label size={12} color={colors.danger}>{err}</Label>}
         <View style={adminStyles.acts}>
-          <Act label="احفظ الوكيل" tone="ok" onPress={save} />
+          <Act label="حفظ الوكيل" tone="ok" onPress={save} />
           {(d.user || d.name) && <Act label="إلغاء" tone="no" onPress={() => { setD(blank); setErr(null); }} />}
         </View>
       </Card>
 
-      {agents.length === 0 && <EmptyState text="ما في وكلاء شحن لسا" icon="people-outline" />}
+      {agents.length === 0 && <EmptyState text="لا يوجد وكلاء شحن بعد" icon="people-outline" />}
       {agents.map((a) => (
         <Card key={a.id} style={{ gap: space(2), opacity: a.active ? 1 : 0.6 }}>
           <View style={adminStyles.top}>
@@ -104,7 +104,7 @@ export function AgentsAdmin({ act }: { act: AdminAct }) {
                 {`${a.email} • ${countryName(a.country)} • عمولة ${a.fee}٪ • ${a.methods.map((k) => local.find((m) => m.key === k)?.name ?? k).join('، ')}`}
               </Label>
             </View>
-            <Pill tone={a.active ? 'gold' : undefined} icon={a.active ? 'checkmark-circle' : 'pause-circle'}>{a.active ? 'شغّال' : 'موقوف'}</Pill>
+            <Pill tone={a.active ? 'gold' : undefined} icon={a.active ? 'checkmark-circle' : 'pause-circle'}>{a.active ? 'يعمل' : 'موقوف'}</Pill>
           </View>
           <View style={adminStyles.acts}>
             <Act label="عدّل" tone="plain" onPress={() => edit(a)} />

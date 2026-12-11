@@ -15,7 +15,7 @@ const reasons = Object.keys(reportReasonNames) as ReportReason[];
  * «بلّغ» link that opens a short form (reason + details) and sends a report on a store,
  * optionally about one of its listings. Reports land in the admin «البلاغات» tab.
  */
-export function ReportButton({ storeId, listingId, label = 'بلّغ عن مشكلة' }: { storeId: string; listingId?: string | null; label?: string }) {
+export function ReportButton({ storeId, listingId, label = 'الإبلاغ عن مشكلة' }: { storeId: string; listingId?: string | null; label?: string }) {
   const { session } = useAuth();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState<ReportReason>('fake_listing');
@@ -28,11 +28,11 @@ export function ReportButton({ storeId, listingId, label = 'بلّغ عن مشك
     setMsg(null); setOpen(true);
   };
   const send = async () => {
-    if (details.trim().length < 10) { setMsg({ ok: false, text: 'اشرح شو صار بـ 10 أحرف على الأقل.' }); return; }
+    if (details.trim().length < 10) { setMsg({ ok: false, text: 'اشرح ما حدث في 10 أحرف على الأقل.' }); return; }
     setBusy(true); setMsg(null);
     try {
       await createReport({ storeId, reason, details: details.trim(), listingId });
-      setMsg({ ok: true, text: 'وصل بلاغك، والإدارة رح تراجعه. شكراً إنك بتحمي غيرك.' });
+      setMsg({ ok: true, text: 'وصل بلاغك وستراجعه الإدارة. شكراً لمساهمتك في حماية الآخرين.' });
       setDetails('');
     } catch (e) { setMsg({ ok: false, text: errorText(e) }); } finally { setBusy(false); }
   };
@@ -47,7 +47,7 @@ export function ReportButton({ storeId, listingId, label = 'بلّغ عن مشك
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.backdrop}>
           <View style={styles.sheet}>
             <View style={styles.head}>
-              <Label size={17} weight="heavy" style={{ flex: 1 }}>بلّغ الإدارة</Label>
+              <Label size={17} weight="heavy" style={{ flex: 1 }}>إبلاغ الإدارة</Label>
               <Pressable accessibilityRole="button" accessibilityLabel="سكّر" onPress={() => setOpen(false)} hitSlop={8}>
                 <Ionicons name="close" size={24} color={colors.textSoft} />
               </Pressable>
@@ -68,9 +68,9 @@ export function ReportButton({ storeId, listingId, label = 'بلّغ عن مشك
                     </Pressable>
                   ))}
                 </View>
-                <Field multiline placeholder="شو صار بالضبط؟" value={details} onChangeText={setDetails} />
+                <Field multiline placeholder="ماذا حدث تحديداً؟" value={details} onChangeText={setDetails} />
                 {msg && <Label size={13} color={colors.danger}>{msg.text}</Label>}
-                <Button label={busy ? '...' : 'أرسل البلاغ'} icon="flag" onPress={busy ? undefined : send} />
+                <Button label={busy ? '...' : 'إرسال البلاغ'} icon="flag" onPress={busy ? undefined : send} />
               </>
             )}
           </View>

@@ -120,7 +120,7 @@ export function FilterSheet({ visible, value, accounts, onApply, onClose }: {
               {collectionBad && <Label size={13} weight="bold" color={colors.danger}>{COLLECTION_LEVEL_ERROR}. أعلى مستوى في اللعبة {MAX_COLLECTION_LEVEL}.</Label>}
             </Section>
 
-            <Section title="النوادر (لازم تكون كلها موجودة)">
+            <Section title="النوادر (يجب أن تتوفر كلها)">
               <View style={styles.wrap}>
                 {rares.map((r) => <Chip key={r.key} label={r.name} icon="star" active={f.rares.includes(r.key)} onPress={() => set({ rares: toggle(f.rares, r.key) })} />)}
               </View>
@@ -146,13 +146,13 @@ export function FilterSheet({ visible, value, accounts, onApply, onClose }: {
               <Steps value={f.vehiclesMin} steps={vehicleSteps} suffix="" onChange={(v) => set({ vehiclesMin: v })} />
             </Section>
 
-            <Section title="أسلحة بالاسم (لازم تكون كلها موجودة)">
+            <Section title="أسلحة بالاسم (يجب أن تتوفر كلها)">
               <View style={styles.wrap}>
                 {gunCatalog.map((g) => <Chip key={g.key} label={g.label} active={f.guns.includes(g.key)} onPress={() => set({ guns: toggle(f.guns, g.key) })} />)}
               </View>
             </Section>
 
-            <Section title="ربط بتقدر تغيّره">
+            <Section title="ربط يمكنك تغييره">
               <View style={styles.wrap}>
                 {(Object.keys(linkLabels) as LinkKind[]).map((k) => (
                   <Chip key={k} label={linkLabels[k]} active={f.links.includes(k)} onPress={() => set({ links: toggle(f.links, k) })} />

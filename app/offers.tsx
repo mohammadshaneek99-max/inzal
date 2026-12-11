@@ -17,7 +17,7 @@ export default function OffersScreen() {
       <ScreenHeader title={ar.home.offers} />
       {offers.length > 0 && <View style={{ alignItems: 'flex-start', marginBottom: space(3) }}><Countdown endsAt={offers[0].endsAt} /></View>}
       {loading && offers.length === 0 && <SkeletonGrid />}
-      {!loading && offers.length === 0 && <EmptyState text="ما في عروض شغّالة هلأ" icon="time-outline" />}
+      {!loading && offers.length === 0 && <EmptyState text="لا توجد عروض جارية الآن" icon="time-outline" />}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -space(1.5) }}>
         {offers.map((o) => (
           <View key={o.id} style={{ width: '50%', padding: space(1.5) }}>

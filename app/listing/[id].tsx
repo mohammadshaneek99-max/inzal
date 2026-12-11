@@ -86,7 +86,7 @@ function AccountHistory({ listingId, isAdmin }: { listingId: string; isAdmin: bo
       {h.known ? (
         <>
           <View style={styles.linkRow}>
-            <Label size={14} style={{ flex: 1 }}>انباع قبل على إنزال</Label>
+            <Label size={14} style={{ flex: 1 }}>بيع سابقاً على إنزال</Label>
             <Label size={13} weight="bold" color={h.soldCount > 0 ? colors.warn : colors.success}>{h.soldCount > 0 ? `${h.soldCount} مرة` : 'ولا مرة'}</Label>
           </View>
           <View style={styles.linkRow}>
@@ -94,7 +94,7 @@ function AccountHistory({ listingId, isAdmin }: { listingId: string; isAdmin: bo
             <Label size={13} weight="bold" color={h.hadDispute ? colors.danger : colors.success}>{h.hadDispute ? 'نعم' : 'لا'}</Label>
           </View>
         </>
-      ) : <Label size={13} color={colors.muted}>البائع ما سجّل الـ Player ID لهالحساب، فما في سجل نعرضه.</Label>}
+      ) : <Label size={13} color={colors.muted}>لم يسجّل البائع معرّف اللاعب (Player ID) لهذا الحساب، فلا يوجد سجل لعرضه.</Label>}
       {isAdmin && !full && (
         <Pressable accessibilityRole="button" onPress={openFull}>
           <Label size={13} weight="bold" color={colors.primaryBright}>السجل الكامل (للإدارة)</Label>
@@ -103,9 +103,9 @@ function AccountHistory({ listingId, isAdmin }: { listingId: string; isAdmin: bo
       {err && <Label size={12} color={colors.danger}>{err}</Label>}
       {full && (
         <View style={{ gap: space(2) }}>
-          <Label size={13} color={colors.textSoft}>{`Player ID: ${full.playerId ?? 'غير مسجّل'}${full.ownership ? ` • كود الملكية ${full.ownership.code} (${full.ownership.status})` : ''}`}</Label>
+          <Label size={13} color={colors.textSoft}>{`Player ID: ${full.playerId ?? 'غير مسجّل'}${full.ownership ? ` • رمز الملكية ${full.ownership.code} (${full.ownership.status})` : ''}`}</Label>
           {full.listings.map((x) => <Label key={x.id} size={12} color={colors.muted}>{`إعلان: ${x.title} • ${x.store} • ${x.status}`}</Label>)}
-          {full.orders.length === 0 && <Label size={12} color={colors.muted}>ما في طلبات على هالحساب.</Label>}
+          {full.orders.length === 0 && <Label size={12} color={colors.muted}>لا توجد طلبات على هذا الحساب.</Label>}
           {full.orders.map((o) => (
             <Pressable key={o.number} onPress={() => router.push(`/order/${o.number}`)}>
               <Label size={12} color={o.disputed ? colors.danger : colors.textSoft}>
@@ -121,15 +121,15 @@ function AccountHistory({ listingId, isAdmin }: { listingId: string; isAdmin: bo
 
 const needsPlayerId = ['by_player_id', 'gift_friendship', 'in_match', 'clan_transfer'];
 const deliveryText: Record<string, string> = {
-  by_player_id: 'على الـ ID تبعك', gift_friendship: 'هدية بعد الصداقة', in_match: 'داخل المباراة',
-  account_handover: 'تسليم بيانات الحساب', redeem_code: 'كود استرداد', clan_transfer: 'نقل الكلان',
+  by_player_id: 'على معرّفك (ID)', gift_friendship: 'هدية بعد الصداقة', in_match: 'داخل المباراة',
+  account_handover: 'تسليم بيانات الحساب', redeem_code: 'رمز استرداد', clan_transfer: 'نقل الكلان',
   service_session: 'جلسة خدمة', file: 'ملف',
 };
 const linkText: Record<string, { label: string; tone: string }> = {
-  changeable: { label: 'بتقدر تغيّره', tone: colors.success },
-  delayed: { label: 'بيتغيّر بعد فترة', tone: colors.warn },
+  changeable: { label: 'يمكنك تغييره', tone: colors.success },
+  delayed: { label: 'يتغيّر بعد فترة', tone: colors.warn },
   locked: { label: 'مقفول', tone: colors.danger },
-  none: { label: 'مش مربوط', tone: colors.muted },
+  none: { label: 'غير مربوط', tone: colors.muted },
 };
 const short = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n.toLocaleString('en-US'));
 
@@ -230,7 +230,7 @@ function ListingScreen() {
       categorySlug: l.categorySlug, coverUri: typeof cover === 'object' && cover?.uri ? cover.uri : null,
       deliveryMethod: l.deliveryMethod,
     });
-    setCartNote(result === 'full' ? 'السلة مليانة (20 منتج كحد أعلى).' : null);
+    setCartNote(result === 'full' ? 'السلة ممتلئة (20 منتجاً بحد أعلى).' : null);
   };
   const inCart = l ? cart.has(l.id) : false;
 
@@ -254,8 +254,8 @@ function ListingScreen() {
     setError(null);
     // Friendly early check only; the server checks the balance again inside the same
     // transaction that holds the money, and nothing is reserved if it falls short.
-    if (needsPlayerId.includes(l.deliveryMethod) && !/^\d{5,15}$/.test(playerUid.trim())) { setError('اكتب الـ ID تبعك بببجي (أرقام بس) عشان البائع يعرف وين يسلّم.'); return; }
-    if (l.categorySlug === 'popularity' && !popOpen) { setError('أكّد إنه الشعبية مفتوحة عندك قبل الدفع.'); return; }
+    if (needsPlayerId.includes(l.deliveryMethod) && !/^\d{5,15}$/.test(playerUid.trim())) { setError('أدخل معرّفك (ID) في ببجي (أرقام فقط) ليعرف البائع أين يسلّم.'); return; }
+    if (l.categorySlug === 'popularity' && !popOpen) { setError('أكّد أن الشعبية مفتوحة لديك قبل الدفع.'); return; }
     const total = Math.round(l.price * qty * 100) / 100;
     if (wallet.available < total) { setShortBy(Math.round((total - wallet.available) * 100) / 100); return; }
     setBusy(true);
@@ -279,7 +279,7 @@ function ListingScreen() {
   if (!l) {
     return (
       <Screen><ScreenHeader title="" />
-        {loading ? <SkeletonDetail /> : <EmptyState text="المنتج مش متوفر" icon="cube-outline" />}
+        {loading ? <SkeletonDetail /> : <EmptyState text="المنتج غير متوفر" icon="cube-outline" />}
       </Screen>
     );
   }
@@ -299,9 +299,9 @@ function ListingScreen() {
             <Card style={styles.short}>
               <Ionicons name="wallet-outline" size={22} color={colors.warn} />
               <View style={{ flex: 1, gap: 2 }}>
-                <Label size={14} weight="bold">رصيدك ما بكفي لهالطلب</Label>
+                <Label size={14} weight="bold">رصيدك لا يكفي لهذا الطلب</Label>
                 <Label size={12} color={colors.textSoft}>
-                  {`رصيدك ${money(wallet.available)}، وناقصك ${money(shortBy)}. المنتج مش محجوز، اشحن وارجع كمّل.`}
+                  {`رصيدك ${money(wallet.available)}، وناقصك ${money(shortBy)}. المنتج غير محجوز؛ اشحن رصيدك ثم عُد لإتمام الشراء.`}
                 </Label>
               </View>
               <Pressable accessibilityRole="button" onPress={goTopup} style={styles.topupBtn}>
@@ -313,19 +313,19 @@ function ListingScreen() {
           {!available ? (
             <Card style={styles.short}>
               <Ionicons name="close-circle-outline" size={22} color={colors.muted} />
-              <Label size={14} weight="bold" style={{ flex: 1 }}>{l.status === 'sold' ? 'هالمنتج انباع أو خلصت كميته' : 'هالمنتج مش متوفر هسه'}</Label>
+              <Label size={14} weight="bold" style={{ flex: 1 }}>{l.status === 'sold' ? 'هذا المنتج مُباع أو نفدت كميته' : 'هذا المنتج غير متوفر حالياً'}</Label>
             </Card>
           ) : isOwn ? (
             <>
-              <Label size={13} color={colors.muted} align="center">هاد منتجك، ما بتقدر تشتريه.</Label>
-              <Button label="عدّل المنتج" icon="create-outline" variant="outline" onPress={() => router.push({ pathname: '/seller/new', params: { id: l.id } })} />
+              <Label size={13} color={colors.muted} align="center">هذا منتجك، ولا يمكنك شراؤه.</Label>
+              <Button label="تعديل المنتج" icon="create-outline" variant="outline" onPress={() => router.push({ pathname: '/seller/new', params: { id: l.id } })} />
             </>
           ) : (
             <>
-              {l.categorySlug === 'metro' && <AppOnlyNotice text="شراء أغراض المترو من تطبيق إنزال على الموبايل بس، عشان نحمي البايعين والمشترين من النصّابين." />}
+              {l.categorySlug === 'metro' && <AppOnlyNotice text="شراء أغراض المترو متاح من تطبيق إنزال على الهاتف فقط، حمايةً للبائعين والمشترين من المحتالين." />}
               <Button label={busy ? '...' : `اشترِ عبر الوسيط المضمون • ${money(l.price * qty)}`} icon="shield-checkmark" variant="gold" onPress={busy ? undefined : buy} />
               {cartNote && <Label size={13} color={colors.warn} align="center">{cartNote}</Label>}
-              <Button label={inCart ? 'بالسلة • اعرض السلة' : 'أضف إلى السلة'} icon={inCart ? 'cart' : 'cart-outline'} variant="outline"
+              <Button label={inCart ? 'في السلة • عرض السلة' : 'أضف إلى السلة'} icon={inCart ? 'cart' : 'cart-outline'} variant="outline"
                 onPress={inCart ? () => router.push('/cart') : addToCart} />
             </>
           )}
@@ -342,7 +342,7 @@ function ListingScreen() {
         <View style={{ marginTop: space(4), gap: space(2) }}>
           <View style={styles.row}>
             <Ionicons name={l.video.provider === 'youtube' ? 'logo-youtube' : 'logo-tiktok'} size={18} color={colors.textSoft} />
-            <Label size={15} weight="heavy">فيديو المخزن</Label>
+            <Label size={15} weight="heavy">فيديو المخزون</Label>
           </View>
           <VideoEmbed video={l.video} />
         </View>
@@ -351,7 +351,7 @@ function ListingScreen() {
         <View style={{ marginTop: space(4), gap: space(2) }}>
           <View style={styles.row}>
             <Ionicons name="videocam" size={18} color={colors.textSoft} />
-            <Label size={15} weight="heavy">فيديو المخزن</Label>
+            <Label size={15} weight="heavy">فيديو المخزون</Label>
           </View>
           <TgVideo url={l.tgVideo.url} />
         </View>
@@ -360,7 +360,7 @@ function ListingScreen() {
       <View style={{ gap: space(2), marginTop: space(4) }}>
         <View style={styles.row}>
           <Label size={20} weight="heavy" style={{ flex: 1 }}>{l.title}</Label>
-          <Pressable accessibilityRole="button" accessibilityLabel={faved ? 'شيل من المفضلة' : 'أضف للمفضلة'} onPress={flipFav} hitSlop={8}>
+          <Pressable accessibilityRole="button" accessibilityLabel={faved ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'} onPress={flipFav} hitSlop={8}>
             <Ionicons name={faved ? 'heart' : 'heart-outline'} size={26} color={faved ? colors.danger : colors.textSoft} />
           </Pressable>
         </View>
@@ -420,7 +420,7 @@ function ListingScreen() {
               </View>
             );
           })}
-          {s.thirdLinkFree && <Label size={12} color={colors.success}>في خانة ربط ثالثة فاضية تربط عليها حسابك.</Label>}
+          {s.thirdLinkFree && <Label size={12} color={colors.success}>توجد خانة ربط ثالثة فارغة تربط بها حسابك.</Label>}
           {s.firstLink && (
             <View style={styles.linkRow}>
               <Label size={14} style={{ flex: 1 }}>طريقة التأسيس (أول ربط)</Label>
@@ -457,8 +457,8 @@ function ListingScreen() {
           <Card style={[styles.row, { marginTop: space(4), borderColor: popOpen ? colors.success : colors.warn + '88' }]}>
             <Ionicons name={popOpen ? 'checkbox' : 'square-outline'} size={24} color={popOpen ? colors.success : colors.warn} />
             <View style={{ flex: 1, gap: 2 }}>
-              <Label size={14} weight="bold">الشعبية مفتوحة عندي</Label>
-              <Label size={12} color={colors.muted}>من الإعدادات ← الخصوصية ← خلّي استقبال الشعبية مفتوح. إذا مسكّرة البائع ما بيقدر يبعت.</Label>
+              <Label size={14} weight="bold">الشعبية مفتوحة لديّ</Label>
+              <Label size={12} color={colors.muted}>من الإعدادات ← الخصوصية ← اجعل استقبال الشعبية مفتوحاً. إن كان مغلقاً فلن يتمكن البائع من الإرسال.</Label>
             </View>
           </Card>
         </Pressable>
@@ -466,7 +466,7 @@ function ListingScreen() {
 
       {needsPlayerId.includes(l.deliveryMethod) && (
         <View style={{ marginTop: space(4) }}>
-          <Field label="الـ ID تبعك بببجي" icon="game-controller-outline" keyboardType="number-pad" value={playerUid} onChangeText={setPlayerUid} placeholder="5123456789" />
+          <Field label="معرّفك (ID) في ببجي" icon="game-controller-outline" keyboardType="number-pad" value={playerUid} onChangeText={setPlayerUid} placeholder="5123456789" />
         </View>
       )}
 
@@ -511,10 +511,10 @@ function ListingScreen() {
       </Pressable>
       <View style={{ marginTop: space(3) }}><SellerPlayerCard storeId={l.storeId} /></View>
       {!isOwn && (
-        <Button label={asking ? '...' : 'اسأل البائع قبل ما تشتري'} icon="chatbubble-ellipses-outline" variant="outline" style={{ marginTop: space(3) }}
+        <Button label={asking ? '...' : 'اسأل البائع قبل الشراء'} icon="chatbubble-ellipses-outline" variant="outline" style={{ marginTop: space(3) }}
           onPress={asking ? undefined : askSeller} />
       )}
-      {!isOwn && <ReportButton storeId={l.storeId} listingId={l.id} label="بلّغ عن هالإعلان" />}
+      {!isOwn && <ReportButton storeId={l.storeId} listingId={l.id} label="الإبلاغ عن هذا الإعلان" />}
 
       {l.reviews.length > 0 && (
         <View style={{ gap: space(2), marginTop: space(3) }}>
@@ -533,9 +533,9 @@ function ListingScreen() {
       <Card style={[styles.escrow]}>
         <Ionicons name="shield-checkmark" size={26} color={colors.success} />
         <View style={{ flex: 1, gap: 2 }}>
-          <Label size={14} weight="heavy">كيف بيحميك الوسيط المضمون؟</Label>
+          <Label size={14} weight="heavy">كيف يحميك الوسيط المضمون؟</Label>
           <Label size={12} color={colors.textSoft}>
-            المبلغ بينحجز عند إنزال وما بيوصل للبائع إلا بعد ما تستلم وتفحص. وإذا في مشكلة بتفتح نزاع ودعم إنزال بيتدخل.
+            يُحجز المبلغ لدى إنزال ولا يصل إلى البائع إلا بعد أن تستلم وتفحص. وإذا حدثت مشكلة تفتح نزاعاً فيتدخل دعم إنزال.
           </Label>
         </View>
       </Card>

@@ -64,7 +64,7 @@ export default function WalletScreen() {
   useFocusEffect(useCallback(() => { if (uid) { reloadLedger(); reloadSummary(); } }, [uid, reloadLedger, reloadSummary]));
 
   if (needsSignIn) {
-    return <Screen><ScreenHeader title={ar.wallet.title} back={false} /><SignInPrompt text="سجّل دخولك عشان تشوف محفظتك" /></Screen>;
+    return <Screen><ScreenHeader title={ar.wallet.title} back={false} /><SignInPrompt text="سجّل الدخول لعرض محفظتك" /></Screen>;
   }
   const total = sum.available + sum.escrow + sum.pending + sum.withdrawing;
   return (
@@ -83,24 +83,24 @@ export default function WalletScreen() {
         <Button label={ar.wallet.topup} icon="add" style={{ flex: 1 }} onPress={() => router.push('/topup')} />
         <Button label={ar.wallet.withdraw} icon="arrow-up-circle-outline" variant="outline" style={{ flex: 1 }} onPress={() => router.push('/withdraw')} />
       </View>
-      <Button label="حوّل رصيدك لشدات" icon="logo-usd" variant="outline" style={{ marginTop: space(3) }} onPress={() => router.push('/uc')} />
+      <Button label="حوّل رصيدك إلى شدات" icon="logo-usd" variant="outline" style={{ marginTop: space(3) }} onPress={() => router.push('/uc')} />
 
       <View style={{ gap: space(2), marginTop: space(4) }}>
-        <Bucket icon="lock-closed" tone={colors.primaryBright} title="محجوز بطلباتك" amount={sum.escrow}
-          hint="فلوس مشترياتك عند الوسيط، بتروح للتاجر لما تأكد الاستلام أو بترجعلك إذا انلغى الطلب." />
+        <Bucket icon="lock-closed" tone={colors.primaryBright} title="محجوز في طلباتك" amount={sum.escrow}
+          hint="مبالغ مشترياتك محفوظة لدى الوسيط، وتُحوَّل إلى التاجر عند تأكيد الاستلام أو تعود إليك إذا أُلغي الطلب." />
         <Bucket icon="hourglass" tone={colors.warn} title="أرباح معلّقة" amount={sum.pending}
           hint={sum.pending > 0 && sum.nextReleaseAt
-            ? `أرباح مبيعاتك خلال فترة الضمان. أقرب دفعة ${money(sum.nextReleaseAmount)} بتصير متاحة ${shortDate(sum.nextReleaseAt)}.`
-            : 'أرباح مبيعاتك بتضل هون لحد ما تخلص فترة الضمان، وبعدين بتنزل على المتاح لحالها.'} />
+            ? `أرباح مبيعاتك خلال فترة الضمان. أقرب دفعة ${money(sum.nextReleaseAmount)} تصبح متاحة ${shortDate(sum.nextReleaseAt)}.`
+            : 'تبقى أرباح مبيعاتك هنا إلى أن تنتهي فترة الضمان، ثم تنتقل تلقائياً إلى الرصيد المتاح.'} />
         {sum.withdrawing > 0 && (
           <Bucket icon="arrow-up-circle" tone={colors.success} title="قيد السحب" amount={sum.withdrawing}
-            hint="طلب سحب عم تعالجه الإدارة. بيوصلك إشعار أول ما ينحوّل." />
+            hint="طلب سحب قيد المعالجة لدى الإدارة. سيصلك إشعار فور تحويله." />
         )}
         {sum.international && (
           <Card style={[styles.bucket, { borderColor: colors.warn }]}>
             <Ionicons name="earth" size={20} color={colors.warn} />
             <Label size={12} color={colors.textSoft} style={{ flex: 1 }}>
-              متجرك دولي وغير موثّق بهوية أردنية، فأرباحك بتضل معلّقة ضعف مدة الضمان. وثّق متجرك عشان تنحل أسرع.
+              متجرك دولي وغير موثّق بهوية أردنية، لذا تبقى أرباحك معلّقة ضعف مدة الضمان. وثّق متجرك لتُصرف أسرع.
             </Label>
           </Card>
         )}
@@ -108,7 +108,7 @@ export default function WalletScreen() {
 
       <SectionTitle title={ar.wallet.recent} action={ar.wallet.seeAll} onAction={() => router.push('/transactions')} />
       <View style={{ gap: space(2) }}>
-        {wallet.ledger.length === 0 ? <EmptyState text="ما في حركات لسا" /> : wallet.ledger.map((item) => <LedgerRow key={item.id} item={item} />)}
+        {wallet.ledger.length === 0 ? <EmptyState text="لا توجد حركات بعد" /> : wallet.ledger.map((item) => <LedgerRow key={item.id} item={item} />)}
       </View>
 
       <Card style={styles.secure}>

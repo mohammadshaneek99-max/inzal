@@ -50,7 +50,7 @@ export function AdminDrawer<K extends string>({ groups, value, onChange }: {
 
       <Modal visible={mounted} transparent animationType="none" onRequestClose={() => setOpen(false)}>
         <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, { opacity: x.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }]}>
-          <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="سكّر القائمة" onPress={() => setOpen(false)} />
+          <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="إغلاق القائمة" onPress={() => setOpen(false)} />
         </Animated.View>
         <Animated.View style={[styles.panel, { transform: [{ translateX: x.interpolate({ inputRange: [0, 1], outputRange: [0, 340] }) }] }]}>
           <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>

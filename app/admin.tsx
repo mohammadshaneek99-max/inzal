@@ -79,24 +79,24 @@ function VerificationCard({ v, onDecide }: { v: Verification; onDecide: (approve
       <Label size={13} color={colors.textSoft}>{`الحساب: ${v.name}${v.storeName ? ` • متجر ${v.storeName}` : ''}`}</Label>
       <Label size={13} color={colors.textSoft}>{`الوثيقة: ${docTypeNames[v.docType]}`}</Label>
       {v.playerId
-        ? <Label size={13} color={colors.textSoft}>{`ببجي: ${v.playerId} • ${v.gameName ?? ''} (لازم يقولهم بالفيديو)`}</Label>
-        : <Label size={13} color={colors.warn}>ما سجّل الـ ID تبع ببجي لسا</Label>}
+        ? <Label size={13} color={colors.textSoft}>{`ببجي: ${v.playerId} • ${v.gameName ?? ''} (يجب أن ينطقها في الفيديو)`}</Label>
+        : <Label size={13} color={colors.warn}>لم يسجّل معرّفه (ID) في ببجي بعد</Label>}
       {urls[0] ? <Image source={{ uri: urls[0] }} style={styles.doc} contentFit="cover" accessibilityLabel="صورة الوثيقة" /> : null}
-      <Act label="شغّل فيديو التحقق" tone="plain" onPress={playVideo} />
+      <Act label="تشغيل فيديو التحقق" tone="plain" onPress={playVideo} />
       <View style={styles.top}>
         <Label size={13} color={colors.textSoft}>{nid ? `رقم الوثيقة: ${nid}` : `رقم الوثيقة ينتهي بـ ${v.last4}`}</Label>
         <View style={{ flex: 1 }} />
         {!nid && (
           <Pressable accessibilityRole="button" onPress={async () => { try { setNid(await revealNationalId(v.userId)); } catch { setNid('—'); } }}>
-            <Label size={12} weight="bold" color={colors.primaryBright}>اكشف (بينسجّل)</Label>
+            <Label size={12} weight="bold" color={colors.primaryBright}>كشف (يُسجَّل)</Label>
           </Pressable>
         )}
       </View>
       {rejecting ? (
         <View style={{ gap: space(2) }}>
-          <Field label="سبب الرفض (بيوصله)" value={reason} onChangeText={setReason} placeholder="مثلاً: الهوية مش واضحة بالفيديو" />
+          <Field label="سبب الرفض (يصل إليه)" value={reason} onChangeText={setReason} placeholder="مثلاً: الهوية غير واضحة في الفيديو" />
           <View style={styles.acts}>
-            <Act label="أكّد الرفض" tone="no" onPress={reason.trim().length >= 3 ? () => onDecide(false, reason.trim()) : undefined} />
+            <Act label="تأكيد الرفض" tone="no" onPress={reason.trim().length >= 3 ? () => onDecide(false, reason.trim()) : undefined} />
             <Act label="تراجع" tone="plain" onPress={() => setRejecting(false)} />
           </View>
         </View>
@@ -122,7 +122,7 @@ function StoresAdmin({ act }: { act: (fn: () => Promise<void>) => Promise<void> 
     <View style={{ gap: space(3) }}>
       <CloseRequests act={act} onChanged={reload} />
       <Field placeholder="ابحث باسم المتجر أو رابطه" icon="search" value={q} onChangeText={setQ} returnKeyType="search" onSubmitEditing={() => setQuery(q)} />
-      {rows.length === 0 && <EmptyState text="ما في متاجر" icon="storefront-outline" />}
+      {rows.length === 0 && <EmptyState text="لا توجد متاجر" icon="storefront-outline" />}
       {rows.map((s) => {
         const international = s.country !== 'JO';
         return (
@@ -139,15 +139,15 @@ function StoresAdmin({ act }: { act: (fn: () => Promise<void>) => Promise<void> 
             </Pressable>
             {editing === s.id ? (
               <View style={{ gap: space(2) }}>
-                <Label size={13} weight="bold" color={colors.textSoft}>اختار البلد الجديد</Label>
+                <Label size={13} weight="bold" color={colors.textSoft}>اختر البلد الجديد</Label>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
                   {countries.map((c) => <Chip key={c.code} label={`${c.flag} ${c.name}`} active={picked === c.code} onPress={() => setPicked(c.code)} />)}
                 </View>
                 {picked !== 'JO' && !s.idVerified && (
-                  <Label size={12} color={colors.warn}>{`كدولي غير موثّق: حد $${INTERNATIONAL_PRICE_CAP} للمنتج، والأرباح محجوزة ضعف مدة الضمان. المنتجات المنشورة فوق الحد بتضل، بس أي تعديل عليها لازم يلتزم بالحد.`}</Label>
+                  <Label size={12} color={colors.warn}>{`بصفته دولياً غير موثّق: الحد $${INTERNATIONAL_PRICE_CAP} للمنتج، والأرباح محجوزة ضعف مدة الضمان. تبقى المنتجات المنشورة فوق الحد، لكن أي تعديل عليها يجب أن يلتزم بالحد.`}</Label>
                 )}
                 <View style={styles.acts}>
-                  <Act label={picked === s.country ? 'نفس البلد' : `احفظ: ${countryName(picked)}`} tone="ok" onPress={picked === s.country ? undefined : () => save(s)} />
+                  <Act label={picked === s.country ? 'البلد نفسه' : `احفظ: ${countryName(picked)}`} tone="ok" onPress={picked === s.country ? undefined : () => save(s)} />
                   <Act label="إلغاء" tone="no" onPress={() => setEditing(null)} />
                 </View>
               </View>
@@ -181,7 +181,7 @@ function ListingsAdmin({ act }: { act: (fn: () => Promise<void>) => Promise<void
   return (
     <View style={{ gap: space(3) }}>
       <Field placeholder="ابحث باسم المنتج" icon="search" value={q} onChangeText={setQ} returnKeyType="search" onSubmitEditing={() => setQuery(q)} />
-      {rows.length === 0 && <EmptyState text="ما في منتجات" icon="cube-outline" />}
+      {rows.length === 0 && <EmptyState text="لا توجد منتجات" icon="cube-outline" />}
       {rows.map((l) => (
         <Card key={l.id} style={{ gap: space(3) }}>
           <Pressable accessibilityRole="button" onPress={() => router.push(`/listing/${l.id}`)} style={styles.top}>
@@ -191,7 +191,7 @@ function ListingsAdmin({ act }: { act: (fn: () => Promise<void>) => Promise<void
               <Label size={12} color={colors.muted}>{`${l.store} • ${l.category}`}</Label>
               <View style={styles.top}>
                 <Num size={15} color={colors.gold}>{usd(l.price)}</Num>
-                <Pill tone={l.status === 'active' ? 'success' : 'gold'}>{l.status === 'active' ? 'منشور' : l.status === 'paused' ? 'موقوف' : l.status === 'sold' ? 'انباع' : l.status}</Pill>
+                <Pill tone={l.status === 'active' ? 'success' : 'gold'}>{l.status === 'active' ? 'منشور' : l.status === 'paused' ? 'موقوف' : l.status === 'sold' ? 'مُباع' : l.status}</Pill>
               </View>
             </View>
           </Pressable>
@@ -200,7 +200,7 @@ function ListingsAdmin({ act }: { act: (fn: () => Promise<void>) => Promise<void
               <View style={{ flex: 1 }}>
                 <Field placeholder="سعر جديد $" keyboardType="decimal-pad" value={price[l.id] ?? ''} onChangeText={(v) => setPrice((p) => ({ ...p, [l.id]: v }))} />
               </View>
-              <Act label="غيّر السعر" tone="plain" onPress={() => { const n = Number(price[l.id]); if (n > 0) run(() => adminUpdateListing(l.id, { price: n, reason: 'تعديل سعر من الإدارة' })); }} />
+              <Act label="تغيير السعر" tone="plain" onPress={() => { const n = Number(price[l.id]); if (n > 0) run(() => adminUpdateListing(l.id, { price: n, reason: 'تعديل سعر من الإدارة' })); }} />
             </View>
           )}
           {l.status !== 'sold' && (
@@ -213,14 +213,14 @@ function ListingsAdmin({ act }: { act: (fn: () => Promise<void>) => Promise<void
           )}
           {l.status === 'active' && (
             <View style={styles.acts}>
-              <Act label="ثبّت أول القسم 7 أيام" tone="plain" onPress={() => run(() => promoteListing(l.id, 'list_top', 7).then(() => undefined))} />
-              <Act label="مميز بالرئيسية 7 أيام" tone="plain" onPress={() => run(() => promoteListing(l.id, 'home_featured', 7).then(() => undefined))} />
+              <Act label="تثبيت في أعلى القسم 7 أيام" tone="plain" onPress={() => run(() => promoteListing(l.id, 'list_top', 7).then(() => undefined))} />
+              <Act label="مميز في الرئيسية 7 أيام" tone="plain" onPress={() => run(() => promoteListing(l.id, 'home_featured', 7).then(() => undefined))} />
             </View>
           )}
         </Card>
       ))}
       <LoadMore hasMore={hasMore} loading={loading && rows.length > 0} onPress={loadMore} />
-      <ConfirmDialog visible={!!removing} danger title="تحذف المنتج؟" message={removing?.title} confirmLabel="احذف"
+      <ConfirmDialog visible={!!removing} danger title="حذف المنتج؟" message={removing?.title} confirmLabel="احذف"
         onCancel={() => setRemoving(null)}
         onConfirm={() => { const l = removing; setRemoving(null); if (l) run(() => adminUpdateListing(l.id, { status: 'removed', reason: 'حذف من الإدارة' })); }} />
     </View>
@@ -234,7 +234,7 @@ function StatsAdmin({ onOpen }: { onOpen: (t: Tab) => void }) {
   const { data: s, loading, error } = useQuery(fetchAdminStats, null as AdminStats | null);
   const [period, setPeriod] = useState<'day' | 'week' | 'month'>('day');
   if (error != null) return <Label size={13} color={colors.danger}>{errorText(error)}</Label>;
-  if (!s) return loading ? <Label size={13} color={colors.muted} align="center">…</Label> : <EmptyState text="ما في أرقام" icon="stats-chart-outline" />;
+  if (!s) return loading ? <Label size={13} color={colors.muted} align="center">…</Label> : <EmptyState text="لا توجد أرقام" icon="stats-chart-outline" />;
   const p = s.periods[period];
   const tile = (label: string, value: string, tone?: string) => (
     <Card key={label} style={styles.tile}>
@@ -260,10 +260,10 @@ function StatsAdmin({ onOpen }: { onOpen: (t: Tab) => void }) {
         {tile('طلبات جديدة', String(p.orders))}
         {tile('طلبات مكتملة', String(p.completed))}
         {tile('نزاعات', String(p.disputes), p.disputes ? colors.danger : undefined)}
-        {tile('مستخدمين جدد', String(p.signups))}
+        {tile('مستخدمون جدد', String(p.signups))}
         {tile('شحن مؤكد', money2(p.topups))}
       </View>
-      <Label size={15} weight="heavy">بستناك هسه</Label>
+      <Label size={15} weight="heavy">أنا بانتظارك الآن</Label>
       {waiting.map((w) => (
         <Pressable key={w.tab} accessibilityRole="button" onPress={() => onOpen(w.tab)} style={[styles.top, styles.waitRow]}>
           <Label size={14} style={{ flex: 1 }}>{w.label}</Label>
@@ -273,14 +273,14 @@ function StatsAdmin({ onOpen }: { onOpen: (t: Tab) => void }) {
       ))}
       <Label size={15} weight="heavy">الوضع العام</Label>
       <View style={styles.tiles}>
-        {tile('المستخدمين', String(s.now.users))}
+        {tile('المستخدمون', String(s.now.users))}
         {tile('متاجر فعّالة', String(s.now.stores))}
         {tile('منتجات منشورة', String(s.now.listings))}
         {tile('طلبات جارية', String(s.now.open_orders))}
-        {tile('محجوز بالوسيط', money2(s.now.escrow_held), colors.gold)}
+        {tile('محجوز لدى الوسيط', money2(s.now.escrow_held), colors.gold)}
         {tile('أرصدة المستخدمين', money2(s.now.user_balances))}
       </View>
-      {s.top.length > 0 && <Label size={15} weight="heavy">أكثر الأقسام بيع (30 يوم)</Label>}
+      {s.top.length > 0 && <Label size={15} weight="heavy">الأقسام الأكثر مبيعاً (30 يوماً)</Label>}
       {s.top.map((c) => (
         <View key={c.name} style={[styles.top, styles.waitRow]}>
           <Label size={14} style={{ flex: 1 }}>{c.name}</Label>
@@ -299,14 +299,14 @@ function TelegramSetup() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const run = async () => {
     setBusy(true); setMsg(null);
-    try { const u = await adminSetupTelegram(); setMsg({ ok: true, text: `البوت @${u} شغّال. التجار بيقدروا يربطوا من لوحة البائع.` }); }
+    try { const u = await adminSetupTelegram(); setMsg({ ok: true, text: `البوت @${u} يعمل. يستطيع التجار الربط من لوحة البائع.` }); }
     catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : errorText(e) }); }
     finally { setBusy(false); }
   };
   return (
     <Card style={{ gap: space(2) }}>
-      <Label size={15} weight="heavy">بوت تليجرام</Label>
-      <Label size={12} color={colors.textSoft}>بعد ما تحط TELEGRAM_BOT_TOKEN بـ Supabase Secrets، اكبس هون مرة وحدة (وكل ما تغيّر التوكن).</Label>
+      <Label size={15} weight="heavy">بوت تيليجرام</Label>
+      <Label size={12} color={colors.textSoft}>بعد إضافة TELEGRAM_BOT_TOKEN في Supabase Secrets، اضغط هنا مرة واحدة (وكلما غيّرت الرمز).</Label>
       <View style={styles.acts}><Act label={busy ? '...' : 'تفعيل البوت'} tone="ok" onPress={busy ? undefined : run} /></View>
       {msg && <Label size={12} color={msg.ok ? colors.success : colors.danger}>{msg.text}</Label>}
     </Card>
@@ -334,7 +334,7 @@ function CategoryEditor({ c, onSave }: { c: AdminCategory; onSave: (c: AdminCate
         <View style={styles.cell}><Field label="مدة الفحص (دقيقة)" keyboardType="number-pad" value={v.confirm} onChangeText={set('confirm')} /></View>
         <View style={styles.cell}><Field label="الضمان الافتراضي (يوم)" keyboardType="number-pad" value={v.warranty} onChangeText={set('warranty')} /></View>
       </View>
-      <Label size={11} color={colors.muted}>العمولة 0-30%، القبول 5-1440، التسليم 10-10080، الفحص 30-20160 دقيقة، الضمان 0-90 يوم. التغيير بيمشي على الطلبات الجديدة بس.</Label>
+      <Label size={11} color={colors.muted}>العمولة 0-30%، القبول 5-1440، التسليم 10-10080، الفحص 30-20160 دقيقة، الضمان 0-90 يوماً. يسري التغيير على الطلبات الجديدة فقط.</Label>
       <View style={styles.acts}><Act label="حفظ" tone="ok" onPress={() => setAsking(true)} /></View>
       <ConfirmDialog visible={asking} title={`تغيّر إعدادات ${c.name}؟`} confirmLabel="احفظ"
         message={`العمولة ${v.commission}% • القبول ${v.accept} د • التسليم ${v.deliver} د • الفحص ${v.confirm} د • الضمان ${v.warranty} يوم`}
@@ -347,7 +347,7 @@ function CategoriesAdmin({ act }: { act: (fn: () => Promise<void>) => Promise<vo
   const { data: cats, reload } = useQuery(fetchAdminCategories, [] as AdminCategory[]);
   return (
     <View style={{ gap: space(3) }}>
-      {cats.length === 0 && <EmptyState text="ما في أقسام" icon="grid-outline" />}
+      {cats.length === 0 && <EmptyState text="لا توجد أقسام" icon="grid-outline" />}
       {cats.map((c) => <CategoryEditor key={`${c.slug}:${c.commission}:${c.acceptMinutes}:${c.deliverMinutes}:${c.autoConfirmMinutes}:${c.warrantyDays}`} c={c}
         onSave={(x) => act(async () => { await adminSetCategory(x); await reload(); })} />)}
     </View>
@@ -361,7 +361,7 @@ const auditLabels: Record<string, string> = {
   'listing_ownership.approved': 'قبول ملكية', 'listing_ownership.rejected': 'رفض ملكية', 'listing.moderate': 'تعديل منتج', 'report.decide': 'قرار بلاغ',
   'verification.review': 'مراجعة توثيق', 'payment_method.set': 'طريقة دفع', 'payment_method.cliq_alias': 'اسم كليك', 'fx.set': 'سعر صرف',
   'promotion.activate': 'ترويج', 'subscription.activate': 'اشتراك', 'rare_item.save': 'نادرة', 'metro_item.save': 'غرض مترو', 'season.save': 'موسم', 'agent.register': 'وكيل',
-  'timer.error': 'خطأ بالمؤقتات',
+  'timer.error': 'خطأ في المؤقتات',
 };
 function AuditAdmin() {
   const { items, loading, hasMore, loadMore, error } = usePaged<AuditEntry>((o, l) => fetchAuditLog(o, l), [], (a) => a.id, 30);
@@ -370,7 +370,7 @@ function AuditAdmin() {
       <Field placeholder="رقم طلب للمراجعة (INZ-…)" icon="search" autoCapitalize="characters" returnKeyType="go"
         onSubmitEditing={(e) => { const n = e.nativeEvent.text.trim().toUpperCase(); if (n) router.push(`/order/${n}`); }} />
       {!!error && <Label size={13} color={colors.danger}>{errorText(error)}</Label>}
-      {!loading && items.length === 0 && <EmptyState text="السجل فاضي" icon="document-text-outline" />}
+      {!loading && items.length === 0 && <EmptyState text="السجل فارغ" icon="document-text-outline" />}
       {items.map((a) => (
         <Card key={a.id} style={{ gap: 4 }}>
           <View style={styles.top}>
@@ -398,21 +398,21 @@ function UsersAdmin({ act }: { act: (fn: () => Promise<void>) => Promise<void> }
   if (profileOf) return <UserProfile userId={profileOf} act={act} onClose={() => setProfileOf(null)} />;
   return (
     <View style={{ gap: space(3) }}>
-      <Field placeholder="ابحث بالإيميل أو الاسم" icon="search" autoCapitalize="none" value={q} onChangeText={setQ} returnKeyType="search" onSubmitEditing={() => setQuery(q)} />
-      <ConfirmDialog visible={!!banning} danger title="تحظر هالمستخدم؟" confirmLabel="احظر"
-        message={banning ? `${banning.name || banning.email}: ما رح يقدر يشتري أو يبيع أو يسحب لحد ما تفك الحظر.` : undefined}
+      <Field placeholder="ابحث بالبريد الإلكتروني أو الاسم" icon="search" autoCapitalize="none" value={q} onChangeText={setQ} returnKeyType="search" onSubmitEditing={() => setQuery(q)} />
+      <ConfirmDialog visible={!!banning} danger title="حظر هذا المستخدم؟" confirmLabel="احظر"
+        message={banning ? `${banning.name || banning.email}: لن يتمكن من الشراء أو البيع أو السحب إلى أن ترفع الحظر.` : undefined}
         onCancel={() => setBanning(null)}
         onConfirm={() => { const u = banning!; setBanning(null); act(async () => { await adminSetUserBanned(u.id, true); await reload(); }); }} />
       {scammer && (
         <Card style={{ gap: space(2), borderColor: colors.danger }}>
-          <Label size={15} weight="heavy" color={colors.danger}>{`حظر نصّاب: ${scammer.name || scammer.email}`}</Label>
+          <Label size={15} weight="heavy" color={colors.danger}>{`حظر محتال: ${scammer.name || scammer.email}`}</Label>
           <Label size={12} color={colors.textSoft}>
-            بنحظر حسابه، وكل حساب دخل من نفس أجهزته، وكل أجهزته، وبنعلّم شبكاته، وبنحظر آيديات ببجي تبعونه وهويته، وبنوقف متجره. بتقدر تفك الحظر من تبويب «الحظر» بس.
+            يُحظر حسابه وكل حساب دخل من أجهزته، وتُحظر أجهزته كلها، وتُعلَّم شبكاته، وتُحظر معرّفاته في ببجي وهويته، ويُوقف متجره. يُرفع الحظر من تبويب «الحظر» فقط.
           </Label>
-          <Field placeholder="شو عمل؟ (السبب)" value={scamReason} onChangeText={setScamReason} multiline />
+          <Field placeholder="ماذا فعل؟ (السبب)" value={scamReason} onChangeText={setScamReason} multiline />
           <Field placeholder="رقم الطلب (اختياري) مثل INZ-123456" autoCapitalize="characters" value={scamOrder} onChangeText={setScamOrder} />
           <View style={styles.acts}>
-            <Act label="احظر هسه" tone="no" onPress={scamReason.trim().length < 5 ? undefined : () => {
+            <Act label="حظر الآن" tone="no" onPress={scamReason.trim().length < 5 ? undefined : () => {
               const u = scammer; setScammer(null);
               act(async () => { await adminBanScammer(u.id, scamReason.trim(), scamOrder.trim() || undefined); await reload(); });
             }} />
@@ -420,7 +420,7 @@ function UsersAdmin({ act }: { act: (fn: () => Promise<void>) => Promise<void> }
           </View>
         </Card>
       )}
-      {rows.length === 0 && <EmptyState text="ما في نتائج" icon="people-outline" />}
+      {rows.length === 0 && <EmptyState text="لا توجد نتائج" icon="people-outline" />}
       {rows.map((u) => (
         <Card key={u.id} style={{ gap: space(2), borderColor: u.banned ? colors.danger : undefined }}>
           <View style={styles.top}>
@@ -428,10 +428,10 @@ function UsersAdmin({ act }: { act: (fn: () => Promise<void>) => Promise<void> }
               <Label size={15} weight="heavy">{u.name || '—'}</Label>
               <Label size={12} color={colors.muted}>{u.email}</Label>
             </View>
-            {u.role === 'admin' && <Pill tone="gold" icon="shield">أدمن</Pill>}
+            {u.role === 'admin' && <Pill tone="gold" icon="shield">مدير</Pill>}
             {u.banned && <Pill tone="gold" icon="ban">محظور</Pill>}
           </View>
-          <Label size={12} color={colors.textSoft}>{`الرصيد ${money2(u.available)} • بالوسيط ${money2(u.escrow)} • انضم ${u.joined}${u.lastSeen ? ` • آخر دخول ${u.lastSeen}` : ''}`}</Label>
+          <Label size={12} color={colors.textSoft}>{`الرصيد ${money2(u.available)} • لدى الوسيط ${money2(u.escrow)} • انضم ${u.joined}${u.lastSeen ? ` • آخر دخول ${u.lastSeen}` : ''}`}</Label>
           {u.storeName && u.storeId && (
             <Pressable onPress={() => router.push(`/store/${u.storeId}`)}><Label size={13} weight="bold" color={colors.primaryBright}>{`متجر: ${u.storeName}`}</Label></Pressable>
           )}
@@ -440,8 +440,8 @@ function UsersAdmin({ act }: { act: (fn: () => Promise<void>) => Promise<void> }
             <View style={styles.acts}>
               {u.banned
                 ? <Act label="فك الحظر" tone="ok" onPress={() => act(async () => { await adminSetUserBanned(u.id, false); await reload(); })} />
-                : <Act label="احظر المستخدم" tone="no" onPress={() => setBanning(u)} />}
-              {!u.banned && <Act label="حظر نصّاب (كل أجهزته)" tone="no" onPress={() => { setScammer(u); setScamReason(''); setScamOrder(''); }} />}
+                : <Act label="حظر المستخدم" tone="no" onPress={() => setBanning(u)} />}
+              {!u.banned && <Act label="حظر محتال (جميع أجهزته)" tone="no" onPress={() => { setScammer(u); setScamReason(''); setScamOrder(''); }} />}
             </View>
           )}
         </Card>
@@ -453,7 +453,7 @@ function UsersAdmin({ act }: { act: (fn: () => Promise<void>) => Promise<void> }
 /** Every open support ticket; opening one shows the thread, and replies go out as «الدعم». */
 function SupportAdmin() {
   const { data: rows } = useQuery(fetchAdminTickets, [] as AdminTicket[]);
-  if (rows.length === 0) return <EmptyState text="ما في تذاكر مفتوحة" icon="chatbubbles-outline" />;
+  if (rows.length === 0) return <EmptyState text="لا توجد تذاكر مفتوحة" icon="chatbubbles-outline" />;
   return (
     <View style={{ gap: space(3) }}>
       {rows.map((t) => (
@@ -461,7 +461,7 @@ function SupportAdmin() {
           <Card style={{ gap: 4 }}>
             <View style={styles.top}>
               <Label size={14} weight="heavy" style={{ flex: 1 }} numberOfLines={1}>{t.subject || t.number}</Label>
-              <Pill tone={t.status === 'open' ? 'gold' : 'success'}>{t.status === 'open' ? 'بانتظار رد' : 'انرد عليها'}</Pill>
+              <Pill tone={t.status === 'open' ? 'gold' : 'success'}>{t.status === 'open' ? 'بانتظار رد' : 'تم الرد عليها'}</Pill>
             </View>
             <Label size={12} color={colors.muted}>{`${t.number} • ${t.user} • ${t.when}`}</Label>
           </Card>
@@ -486,7 +486,7 @@ function RaresAdmin({ act }: { act: (fn: () => Promise<void>) => Promise<void> }
   });
   return (
     <View style={{ gap: space(3) }}>
-      <Label size={12} color={colors.muted}>التعديلات بتظهر للمستخدمين لما يفتحوا التطبيق من جديد.</Label>
+      <Label size={12} color={colors.muted}>تظهر التعديلات للمستخدمين عند فتح التطبيق من جديد.</Label>
       {rares.map((r, i) => (
         <Card key={r.key} style={{ gap: space(2) }}>
           <View style={styles.top}>
@@ -495,15 +495,15 @@ function RaresAdmin({ act }: { act: (fn: () => Promise<void>) => Promise<void> }
           </View>
           <View style={styles.acts}>
             <Act label="صورة" tone="plain" onPress={() => pickImage(r, i)} />
-            <Act label="احفظ الاسم" tone="ok" onPress={() => act(() => saveRareItem({ key: r.key, name: names[r.key] ?? r.name, image: r.image, sort: i, active: true }))} />
+            <Act label="حفظ الاسم" tone="ok" onPress={() => act(() => saveRareItem({ key: r.key, name: names[r.key] ?? r.name, image: r.image, sort: i, active: true }))} />
             <Act label="أخفِ" tone="no" onPress={() => act(() => saveRareItem({ key: r.key, name: r.name, image: r.image, sort: i, active: false }))} />
           </View>
         </Card>
       ))}
       <Card style={{ gap: space(2) }}>
         <Label size={14} weight="heavy">نادرة جديدة</Label>
-        <Field placeholder="المفتاح بالإنجليزي (مثل: pharaoh_x)" autoCapitalize="none" value={newKey} onChangeText={setNewKey} />
-        <Field placeholder="الاسم بالعربي" value={newName} onChangeText={setNewName} />
+        <Field placeholder="المفتاح بالإنجليزية (مثل: pharaoh_x)" autoCapitalize="none" value={newKey} onChangeText={setNewKey} />
+        <Field placeholder="الاسم بالعربية" value={newName} onChangeText={setNewName} />
         <Act label="أضف" tone="ok" onPress={() => /^[a-z0-9_]{2,40}$/.test(newKey) && newName.trim()
           ? act(async () => { await saveRareItem({ key: newKey, name: newName.trim(), image: null, sort: rares.length, active: true }); setNewKey(''); setNewName(''); })
           : undefined} />
@@ -522,10 +522,10 @@ function ProofImage({ path }: { path: string }) {
   };
   return (
     <View style={{ gap: space(2), width: '100%' }}>
-      <Act label={open ? 'خبّي صورة الإثبات' : 'شوف صورة الإثبات'} tone="plain" onPress={show} />
+      <Act label={open ? 'إخفاء صورة الإثبات' : 'عرض صورة الإثبات'} tone="plain" onPress={show} />
       {open && (url
         ? <Pressable onPress={() => Linking.openURL(url)}><Image source={{ uri: url }} style={styles.proof} contentFit="contain" /></Pressable>
-        : <Label size={12} color={colors.danger}>ما قدرنا نفتح الصورة.</Label>)}
+        : <Label size={12} color={colors.danger}>تعذّر فتح الصورة.</Label>)}
     </View>
   );
 }
@@ -538,9 +538,9 @@ function CliqAliasEditor({ onSave }: { onSave: (alias: string) => void }) {
   return (
     <Card style={{ gap: space(3) }}>
       <Label size={15} weight="heavy">اسم كليك المستعار للمنصة</Label>
-      <Label size={12} color={colors.muted}>هاد اللي بيحوّل عليه المشتري. بدونه شاشة الشحن بكليك بتطلع «قريباً».</Label>
+      <Label size={12} color={colors.muted}>هذا ما يحوّل إليه المشتري. من دونه تظهر شاشة الشحن عبر كليك بعبارة «قريباً».</Label>
       <Field label="Alias" icon="at-outline" autoCapitalize="characters" autoCorrect={false} value={alias} onChangeText={setAlias} />
-      <Act label="احفظ الاسم المستعار" tone="ok" onPress={() => onSave(alias)} />
+      <Act label="حفظ الاسم المستعار" tone="ok" onPress={() => onSave(alias)} />
     </Card>
   );
 }
@@ -586,7 +586,7 @@ function FxRates({ onSave, onUnpin }: { onSave: (code: 'JOD' | 'SAR', perUsd: nu
   const [draft, setDraft] = useState<Record<string, string>>({});
   return (
     <Card style={{ gap: space(4) }}>
-      <Label size={13} color={colors.muted}>كم يساوي الدولار الواحد. بيأثر على العرض بس، الرصيد والدفع بالدولار. السعر بيتحدّث لحاله كل يوم، وإذا كتبت سعر بإيدك بيثبت لحد ما ترجّعه للتلقائي.</Label>
+      <Label size={13} color={colors.muted}>كم يساوي الدولار الواحد. يؤثر في العرض فقط؛ الرصيد والدفع بالدولار. يُحدَّث السعر تلقائياً كل يوم، وإذا أدخلت سعراً يدوياً يبقى ثابتاً إلى أن تعيده إلى التحديث التلقائي.</Label>
       {(['JOD', 'SAR'] as const).map((c) => (
         <View key={c} style={{ gap: space(2) }}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space(3) }}>
@@ -601,10 +601,10 @@ function FxRates({ onSave, onUnpin }: { onSave: (code: 'JOD' | 'SAR', perUsd: nu
         </View>
         {pinned[c] ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(3) }}>
-            <Label size={12} weight="bold" color={colors.gold} style={{ flex: 1 }}>مثبّت يدوياً، التحديث اليومي ما بيغيّره.</Label>
-            <Act label="رجّعه للتلقائي" tone="plain" onPress={() => { onUnpin(c); setTimeout(reload, 600); }} />
+            <Label size={12} weight="bold" color={colors.gold} style={{ flex: 1 }}>مثبّت يدوياً، ولا يغيّره التحديث اليومي.</Label>
+            <Act label="إعادته إلى التلقائي" tone="plain" onPress={() => { onUnpin(c); setTimeout(reload, 600); }} />
           </View>
-        ) : <Label size={12} color={colors.muted}>تلقائي: بيتحدّث كل يوم.</Label>}
+        ) : <Label size={12} color={colors.muted}>تلقائي: يُحدَّث كل يوم.</Label>}
         </View>
       ))}
     </Card>
@@ -644,14 +644,14 @@ function AdminScreen() {
     setConfirming({ title, message, label, run, danger });
 
   if (isLive && profile?.role !== 'admin') {
-    return <Screen><ScreenHeader title={ar.admin.title} /><EmptyState text="هاي الصفحة للإدارة بس" icon="lock-closed-outline" /></Screen>;
+    return <Screen><ScreenHeader title={ar.admin.title} /><EmptyState text="هذه الصفحة للإدارة فقط" icon="lock-closed-outline" /></Screen>;
   }
   if (isLive && !mfaOk) {
     return <AdminMfaGate title={ar.admin.title}><MfaPassed onPass={() => { setMfaOk(true); reload(); }} /></AdminMfaGate>;
   }
 
   const groups: DrawerGroup<Tab>[] = [
-    { title: 'شغل بستناك', items: [
+    { title: 'مهام بانتظارك', items: [
       { key: 'disputes', label: 'النزاعات', icon: 'shield-half-outline', badge: q.disputes.length },
       { key: 'topups', label: 'طلبات الشحن', icon: 'arrow-down-circle-outline', badge: q.topups.length },
       { key: 'withdrawals', label: 'طلبات السحب', icon: 'arrow-up-circle-outline', badge: q.withdrawals.length },
@@ -662,7 +662,7 @@ function AdminScreen() {
       { key: 'suspicious', label: 'طلبات مشبوهة', icon: 'warning-outline' },
     ] },
     { title: 'الناس', items: [
-      { key: 'users', label: 'المستخدمين', icon: 'people-outline' },
+      { key: 'users', label: 'المستخدمون', icon: 'people-outline' },
       { key: 'bans', label: 'الحظر', icon: 'ban-outline' },
       { key: 'support', label: 'الدعم الفني', icon: 'chatbubbles-outline' },
       { key: 'reports', label: 'البلاغات', icon: 'flag-outline' },
@@ -676,7 +676,7 @@ function AdminScreen() {
       { key: 'seasons', label: 'المواسم', icon: 'calendar-outline' },
       { key: 'banners', label: 'الإعلانات (البنرات)', icon: 'megaphone-outline' },
     ] },
-    { title: 'الفلوس', items: [
+    { title: 'المالية', items: [
       { key: 'methods', label: 'طرق الدفع', icon: 'card-outline' },
       { key: 'fx', label: 'أسعار الصرف', icon: 'swap-horizontal-outline' },
       { key: 'agents', label: 'وكلاء الشحن', icon: 'person-circle-outline' },
@@ -694,15 +694,15 @@ function AdminScreen() {
       {error && <Label size={14} color={colors.danger} align="center" style={{ marginTop: space(3) }}>{error}</Label>}
       {ok && !error && <Label size={13} color={colors.success} align="center" style={{ marginTop: space(3) }}>{ok}</Label>}
       <View style={{ gap: space(3), marginTop: space(4) }}>
-        {tab === 'disputes' && (q.disputes.length === 0 ? <EmptyState text="ما في نزاعات مفتوحة" icon="shield-checkmark-outline" /> : q.disputes.map((d) => (
+        {tab === 'disputes' && (q.disputes.length === 0 ? <EmptyState text="لا توجد نزاعات مفتوحة" icon="shield-checkmark-outline" /> : q.disputes.map((d) => (
           <Row key={d.id} title={d.order} sub={`${d.reason} • ${d.when}`} amount={d.amount}>
-            <Act label="افتح ملف النزاع" tone="plain" onPress={() => router.push(`/admin-dispute/${d.order}`)} />
+            <Act label="فتح ملف النزاع" tone="plain" onPress={() => router.push(`/admin-dispute/${d.order}`)} />
           </Row>
         )))}
         {tab === 'ownership' && conflicts.map((c) => (
           <Card key={c.playerId} style={{ gap: space(2), borderColor: colors.danger }}>
             <Label size={15} weight="heavy" color={colors.danger}>{`Player ID مكرر: ${c.playerId}`}</Label>
-            <Label size={12} color={colors.muted}>نفس الحساب معروض عند أكثر من بائع. ممكن يكون نصب أو حساب انباع وانعرض من جديد.</Label>
+            <Label size={12} color={colors.muted}>الحساب نفسه معروض لدى أكثر من بائع. قد يكون احتيالاً أو حساباً بيع ثم عُرض من جديد.</Label>
             {c.listings.map((l) => (
               <Pressable key={l.id} accessibilityRole="link" onPress={() => router.push(`/listing/${l.id}`)}>
                 <Label size={13} weight="bold" color={colors.primaryBright}>{`${l.title} • ${l.store}`}</Label>
@@ -710,39 +710,39 @@ function AdminScreen() {
             ))}
           </Card>
         ))}
-        {tab === 'ownership' && (owners.length === 0 ? (conflicts.length ? null : <EmptyState text="ما في إثباتات ملكية ولا تكرار" icon="shield-outline" />) : owners.map((o) => (
-          <Row key={o.listingId} title={o.title} sub={`${o.store} • الكود المطلوب: ${o.code}${o.playerId ? ` • Player ID ${o.playerId}` : ''} • ${o.when}`}>
+        {tab === 'ownership' && (owners.length === 0 ? (conflicts.length ? null : <EmptyState text="لا توجد إثباتات ملكية ولا تكرار" icon="shield-outline" />) : owners.map((o) => (
+          <Row key={o.listingId} title={o.title} sub={`${o.store} • الرمز المطلوب: ${o.code}${o.playerId ? ` • Player ID ${o.playerId}` : ''} • ${o.when}`}>
             <ProofImage path={o.proofPath} />
-            <Act label="افتح الإعلان" tone="plain" onPress={() => router.push(`/listing/${o.listingId}`)} />
+            <Act label="فتح الإعلان" tone="plain" onPress={() => router.push(`/listing/${o.listingId}`)} />
             <Act label="وثّق" tone="ok" onPress={() => act(() => reviewOwnership(o.listingId, true))} />
-            <Act label="ارفض" tone="no" onPress={() => act(() => reviewOwnership(o.listingId, false, 'الكود مش باين بالصورة أو الصورة مش من الحساب'))} />
+            <Act label="ارفض" tone="no" onPress={() => act(() => reviewOwnership(o.listingId, false, 'الرمز غير ظاهر في الصورة أو الصورة ليست من الحساب'))} />
           </Row>
         )))}
         {tab === 'topups' && <UsdtUnmatched act={act} />}
-        {tab === 'topups' && (q.topups.length === 0 ? <EmptyState text="ما في طلبات شحن" icon="arrow-down-circle-outline" /> : q.topups.map((t) => (
+        {tab === 'topups' && (q.topups.length === 0 ? <EmptyState text="لا توجد طلبات شحن" icon="arrow-down-circle-outline" /> : q.topups.map((t) => (
           <Row key={t.id} title={t.user} sub={`${t.method} • ${ar.admin.ref}: ${t.ref} • ${t.when}`} amount={t.amount}>
             {t.proofPath && <ProofImage path={t.proofPath} />}
-            <Act label={ar.admin.approve} tone="ok" onPress={() => confirmAct(`تعتمد شحن ${usd(t.amount)}؟`,
-              `لـ ${t.user}. تأكد إنه المبلغ وصل فعلاً بكشف الحساب أو المحفظة، مش من الصورة بس. بينضاف ${usd(t.amount)} ناقص عمولة الشحن.`,
+            <Act label={ar.admin.approve} tone="ok" onPress={() => confirmAct(`اعتماد شحن ${usd(t.amount)}؟`,
+              `لـ ${t.user}. تأكد من وصول المبلغ فعلاً من كشف الحساب أو المحفظة، لا من الصورة فقط. يُضاف ${usd(t.amount)} مخصوماً منه عمولة الشحن.`,
               'اعتمد', () => reviewTopup(t.id, true))} />
-            <Act label={ar.admin.reject} tone="no" onPress={() => confirmAct('ترفض طلب الشحن؟', `${t.user} • ${usd(t.amount)}`, 'ارفض',
+            <Act label={ar.admin.reject} tone="no" onPress={() => confirmAct('رفض طلب الشحن؟', `${t.user} • ${usd(t.amount)}`, 'ارفض',
               () => reviewTopup(t.id, false), true)} />
           </Row>
         )))}
-        {tab === 'withdrawals' && (q.withdrawals.length === 0 ? <EmptyState text="ما في طلبات سحب" icon="arrow-up-circle-outline" /> : q.withdrawals.map((w) => (
+        {tab === 'withdrawals' && (q.withdrawals.length === 0 ? <EmptyState text="لا توجد طلبات سحب" icon="arrow-up-circle-outline" /> : q.withdrawals.map((w) => (
           <WithdrawalRow key={w.id} w={w} methodName={methodName}
             onPay={(ref) => confirmAct(`حوّلت ${usd(w.amount - w.fee)} لـ ${w.user}؟`,
-              `على ${methodName(w.method)}: ${w.address}. اكبس «تم التحويل» بس بعد ما يكون التحويل طلع فعلاً.`,
+              `على ${methodName(w.method)}: ${w.address}. اضغط «تم التحويل» بعد خروج التحويل فعلاً فقط.`,
               'تم التحويل', () => decideWithdrawal(w.id, true, ref))}
-            onReject={() => confirmAct('ترفض طلب السحب؟', `${w.user} • ${usd(w.amount)}. المبلغ بيرجع لمحفظته.`, 'ارفض',
+            onReject={() => confirmAct('رفض طلب السحب؟', `${w.user} • ${usd(w.amount)}. يعود المبلغ إلى محفظته.`, 'ارفض',
               () => decideWithdrawal(w.id, false), true)} />
         )))}
-        {tab === 'verify' && (verifs.length === 0 ? <EmptyState text="ما في طلبات توثيق" icon="id-card-outline" /> : verifs.map((v) => (
-          <VerificationCard key={v.userId} v={v} onDecide={(a, why) => confirmAct(a ? `توثّق هوية ${v.legalName}؟` : 'ترفض التوثيق؟',
-            a ? 'تأكد إنه الوجه والوثيقة واضحين، والاسم والرقم والـ ID مطابقين للي انقال بالفيديو. بعد التوثيق الاسم بيتقفل.' : `السبب اللي بيوصله: ${why ?? ''}`,
+        {tab === 'verify' && (verifs.length === 0 ? <EmptyState text="لا توجد طلبات توثيق" icon="id-card-outline" /> : verifs.map((v) => (
+          <VerificationCard key={v.userId} v={v} onDecide={(a, why) => confirmAct(a ? `توثيق هوية ${v.legalName}؟` : 'رفض التوثيق؟',
+            a ? 'تأكد من وضوح الوجه والوثيقة، ومن مطابقة الاسم والرقم والمعرّف (ID) لما قيل في الفيديو. يُقفل الاسم بعد التوثيق.' : `السبب الذي يصل إليه: ${why ?? ''}`,
             a ? 'وثّق' : 'ارفض', () => reviewVerification(v.userId, a, why), !a)} />
         )))}
-        {tab === 'stores' && (apps.length === 0 ? <EmptyState text="ما في طلبات متاجر" icon="storefront-outline" /> : apps.map((a) => (
+        {tab === 'stores' && (apps.length === 0 ? <EmptyState text="لا توجد طلبات متاجر" icon="storefront-outline" /> : apps.map((a) => (
           <ApplicationCard key={a.id} a={a} onDecide={(approve, note) => act(() => reviewApplication(a.id, approve, note))} />
         )))}
         <ConfirmDialog visible={!!confirming} danger={confirming?.danger} title={confirming?.title ?? ''}
@@ -768,7 +768,7 @@ function AdminScreen() {
         {tab === 'fx' && <FxRates onSave={(c, r) => act(() => setFxRate(c, r))} onUnpin={(c) => act(() => unpinFxRate(c))} />}
         {tab === 'cats' && <CategoriesAdmin act={act} />}
         {tab === 'audit' && <AuditAdmin />}
-        {tab === 'large' && q.largeOrders.length === 0 && <EmptyState text="ما في طلبات كبيرة بانتظار مراجعة" icon="alert-circle-outline" />}
+        {tab === 'large' && q.largeOrders.length === 0 && <EmptyState text="لا توجد طلبات كبيرة بانتظار المراجعة" icon="alert-circle-outline" />}
         {tab === 'large' && q.largeOrders.map((l) => (
           <Row key={l.id} title={l.order} sub={`${l.title} • ${l.when}`} amount={l.amount}>
             <Act label={ar.admin.review} tone="plain" onPress={() => router.push(`/order/${l.order}`)} />

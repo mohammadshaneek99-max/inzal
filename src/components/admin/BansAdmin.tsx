@@ -24,16 +24,16 @@ export function BansAdmin({ act }: { act: AdminAct }) {
 
   return (
     <View style={{ gap: space(3) }}>
-      <ConfirmDialog visible={!!lifting} title={`تفك الحظر عن ${lifting?.user ?? ''}؟`} confirmLabel="فك الحظر"
-        message="بنفك الحظر عن كل الحسابات والأجهزة والشبكات و IDs ببجي اللي انحظرت بهالقضية، وبيرجع متجره زي ما كان."
+      <ConfirmDialog visible={!!lifting} title={`رفع الحظر عن ${lifting?.user ?? ''}؟`} confirmLabel="فك الحظر"
+        message="يُرفع الحظر عن جميع الحسابات والأجهزة والشبكات ومعرّفات ببجي التي حُظرت في هذه القضية، ويعود متجره كما كان."
         onCancel={() => setLifting(null)}
         onConfirm={() => { const b = lifting!; setLifting(null); act(async () => { await adminLiftBanIncident(b.id); await reload(); }); }} />
 
       <Label size={15} weight="heavy">حسابات قيد المراجعة</Label>
       <Label size={12} color={colors.muted}>
-        حسابات انفتحت من نفس شبكة نصّاب محظور. بتقدر تشتري برّا المترو، بس ما بتقدر تبيع أو تتعامل بالمترو لحد ما تسمحلها.
+        حسابات فُتحت من شبكة محتال محظور نفسها. يمكنها الشراء خارج المترو، لكنها لا تستطيع البيع أو التعامل في المترو إلى أن تسمح لها.
       </Label>
-      {flagged.length === 0 && <Label size={13} color={colors.muted}>ما في حسابات قيد المراجعة.</Label>}
+      {flagged.length === 0 && <Label size={13} color={colors.muted}>لا توجد حسابات قيد المراجعة.</Label>}
       {flagged.map((f) => (
         <Card key={f.userId} style={{ gap: space(2) }}>
           <Label size={14} weight="heavy">{f.user}</Label>
@@ -45,7 +45,7 @@ export function BansAdmin({ act }: { act: AdminAct }) {
       ))}
 
       <Label size={15} weight="heavy" style={{ marginTop: space(3) }}>قضايا الحظر</Label>
-      {incidents.length === 0 && <EmptyState text="ما في حظر لسا" icon="shield-checkmark-outline" />}
+      {incidents.length === 0 && <EmptyState text="لا يوجد حظر بعد" icon="shield-checkmark-outline" />}
       {incidents.map((b) => (
         <Card key={b.id} style={{ gap: space(2), borderColor: b.lifted ? undefined : colors.danger, opacity: b.lifted ? 0.6 : 1 }}>
           <View style={adminStyles.top}>
@@ -58,11 +58,11 @@ export function BansAdmin({ act }: { act: AdminAct }) {
           <Label size={13}>{`السبب: ${b.reason}`}</Label>
           <Label size={12} color={colors.textSoft}>
             {[plural(b.counts.accounts, 'حساب', 'حسابات'), plural(b.counts.devices, 'جهاز', 'أجهزة'),
-              plural(b.counts.networks, 'شبكة', 'شبكات'), plural(b.counts.playerIds, 'آيدي ببجي', 'آيديات ببجي')]
+              plural(b.counts.networks, 'شبكة', 'شبكات'), plural(b.counts.playerIds, 'معرّف ببجي', 'معرّفات ببجي')]
               .concat(b.counts.nationalIds ? [plural(b.counts.nationalIds, 'هوية', 'هويات')] : []).join(' • ')}
           </Label>
           <View style={adminStyles.acts}>
-            {b.orderNumber && <Act label="افتح الطلب" tone="plain" onPress={() => router.push(`/order/${b.orderNumber}`)} />}
+            {b.orderNumber && <Act label="فتح الطلب" tone="plain" onPress={() => router.push(`/order/${b.orderNumber}`)} />}
             {!b.lifted && <Act label="فك الحظر" tone="no" onPress={() => setLifting(b)} />}
           </View>
         </Card>

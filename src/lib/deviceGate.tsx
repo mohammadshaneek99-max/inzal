@@ -96,7 +96,7 @@ export function DeviceGate({ children }: { children: ReactNode }) {
       <Ionicons name="ban" size={64} color={colors.danger} />
       <Label size={20} weight="heavy" align="center">هذا الجهاز محظور من إنزال</Label>
       <Label size={14} color={colors.textSoft} align="center">
-        انحظر الجهاز بسبب نصب على مستخدمين. إذا بتعتقد إنه في غلط، تواصل مع دعم إنزال وبيراجعوا الموضوع.
+        حُظر الجهاز بسبب الاحتيال على مستخدمين. إن رأيت أن في ذلك خطأ فتواصل مع دعم إنزال ليراجع الأمر.
       </Label>
     </View>
   );

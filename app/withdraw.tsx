@@ -80,11 +80,11 @@ function WithdrawScreen() {
       <Card style={{ gap: 6, marginTop: space(3) }}>
         <Label size={14} weight="heavy">شروط السحب</Label>
         {[
-          `الحد الأدنى $${min}، وطلب سحب واحد مفتوح بنفس الوقت.`,
-          'اللي ما إلهم متجر: لازم يكون عندك طلب شراء مكتمل، وتسحب بنفس الطريقة اللي شحنت فيها.',
-          'ما بتقدر تسحب وعندك نزاع مفتوح على متجرك.',
-          'أي وجهة سحب جديدة أو معدّلة بتتفعّل بعد 48 ساعة، للحماية من سرقة الحساب.',
-          'الرصيد المحجوز بالوسيط والأرباح المعلّقة ما بتنسحب لحد ما تتحرر.',
+          `الحد الأدنى $${min}، وطلب سحب واحد مفتوح في الوقت نفسه.`,
+          'لمن ليس لديه متجر: يجب أن يكون لديك طلب شراء مكتمل، وأن تسحب بالطريقة نفسها التي شحنت بها.',
+          'لا يمكنك السحب ولديك نزاع مفتوح على متجرك.',
+          'أي وجهة سحب جديدة أو معدّلة تُفعَّل بعد 48 ساعة، حمايةً من سرقة الحساب.',
+          'الرصيد المحجوز لدى الوسيط والأرباح المعلّقة لا تُسحب إلى أن تُحرَّر.',
         ].map((t) => (
           <View key={t} style={{ flexDirection: 'row', gap: 6 }}>
             <Label size={12} color={colors.gold}>•</Label>
@@ -95,7 +95,7 @@ function WithdrawScreen() {
 
       {showForm ? (
         <View style={{ gap: space(4), marginTop: space(5) }}>
-          <Label size={15} weight="heavy">وين بدك تستلم؟</Label>
+          <Label size={15} weight="heavy">أين تريد أن تستلم؟</Label>
           <View style={{ gap: space(2) }}>
             {withdrawMethods.map((m) => (
               <Pressable key={m.key} accessibilityRole="radio" accessibilityState={{ selected: provider === m.key }} onPress={() => setProvider(m.key)}>
@@ -103,7 +103,7 @@ function WithdrawScreen() {
                   <Ionicons name={m.channel === 'usdt' ? 'logo-usd' : 'phone-portrait-outline'} size={22} color={colors.icon} />
                   <View style={{ flex: 1, gap: 2 }}>
                     <Label size={15} weight="bold">{m.name}</Label>
-                    <Label size={12} color={colors.muted}>{`${feeText(m)} • أقل سحب $${m.withdrawMin}${m.eta ? ` • ${m.eta}` : ''}`}</Label>
+                    <Label size={12} color={colors.muted}>{`${feeText(m)} • الحد الأدنى للسحب $${m.withdrawMin}${m.eta ? ` • ${m.eta}` : ''}`}</Label>
                   </View>
                   <Ionicons name={provider === m.key ? 'radio-button-on' : 'radio-button-off'} size={20} color={provider === m.key ? colors.primaryBright : colors.muted} />
                 </Card>
@@ -123,7 +123,7 @@ function WithdrawScreen() {
                 <Ionicons name="lock-closed" size={16} color={colors.gold} />
                 <View style={{ flex: 1, gap: 2 }}>
                   <Label size={12} color={colors.muted}>اسم صاحب الحساب (من هويتك الموثّقة)</Label>
-                  <Label size={15} weight="bold">{verif?.status === 'approved' && verif.legalName ? verif.legalName : 'وثّق هويتك أول'}</Label>
+                  <Label size={15} weight="bold">{verif?.status === 'approved' && verif.legalName ? verif.legalName : 'وثّق هويتك أولاً'}</Label>
                 </View>
               </View>
             )}
@@ -133,9 +133,9 @@ function WithdrawScreen() {
               <Ionicons name="time-outline" size={16} color={colors.warn} />
               <Label size={12} color={colors.textSoft} style={{ flex: 1 }}>{ar.withdraw.addressHint}</Label>
             </View>
-            <Button label={busy ? '...' : 'احفظ وجهة السحب'} icon="save" onPress={busy ? undefined : () =>
+            <Button label={busy ? '...' : 'حفظ وجهة السحب'} icon="save" onPress={busy ? undefined : () =>
               run(async () => { await setPayoutDestination(provider, address.trim()); await reloadDest(); setEditing(false); },
-                () => 'انحفظت الوجهة. بتقدر تسحب عليها بعد 48 ساعة لحمايتك.')} />
+                () => 'حُفظت الوجهة. يمكنك السحب إليها بعد 48 ساعة حمايةً لك.')} />
           </>}
           {dest && <Button label="تراجع" variant="outline" onPress={() => setEditing(false)} />}
         </View>
@@ -154,7 +154,7 @@ function WithdrawScreen() {
           {!dest!.ready && (
             <View style={[styles.hint, { marginTop: space(3) }]}>
               <Ionicons name="time-outline" size={16} color={colors.warn} />
-              <Label size={12} color={colors.textSoft} style={{ flex: 1 }}>{`الوجهة بتتفعّل ${new Date(dest!.readyAt).toLocaleString('ar-JO')} لحمايتك من سرقة الحساب.`}</Label>
+              <Label size={12} color={colors.textSoft} style={{ flex: 1 }}>{`تُفعَّل الوجهة ${new Date(dest!.readyAt).toLocaleString('ar-JO')} لحمايتك من سرقة الحساب.`}</Label>
             </View>
           )}
 
@@ -164,7 +164,7 @@ function WithdrawScreen() {
               <Label size={12} color={tooLow ? colors.danger : colors.muted}>{tooHigh ? 'المبلغ أكبر من رصيدك المتاح' : `الحد الأدنى للسحب $${min}`}</Label>
               {wallet.available >= min && (
                 <Pressable accessibilityRole="button" onPress={() => setAmount(String(Math.floor(wallet.available * 100) / 100))} hitSlop={6}>
-                  <Label size={13} weight="bold" color={colors.primaryBright}>اسحب الكل</Label>
+                  <Label size={13} weight="bold" color={colors.primaryBright}>سحب الكل</Label>
                 </Pressable>
               )}
             </View>
@@ -179,9 +179,9 @@ function WithdrawScreen() {
               <Num size={20} color={colors.gold}>{usd(quote?.net ?? Math.max(0, value))}</Num>
             </View>
             {dest?.provider === 'cliq' && jodRate && (
-              <Label size={12} color={colors.textSoft}>{`بيوصلك تقريباً ${((quote?.net ?? Math.max(0, value)) * jodRate).toFixed(2)} دينار على كليك`}</Label>
+              <Label size={12} color={colors.textSoft}>{`يصلك تقريباً ${((quote?.net ?? Math.max(0, value)) * jodRate).toFixed(2)} دينار عبر كليك`}</Label>
             )}
-            <Label size={11} color={colors.muted}>الرسوم محسوبة من السيرفر، وهي نفسها اللي رح تنخصم فعلياً.</Label>
+            <Label size={11} color={colors.muted}>الرسوم محسوبة من الخادم، وهي نفسها التي ستُخصم فعلياً.</Label>
           </Card>
 
           <Button label={busy ? '...' : ar.withdraw.submit} icon="arrow-up-circle" style={{ marginTop: space(5) }}
@@ -189,7 +189,7 @@ function WithdrawScreen() {
               const r = await requestWithdrawal(value, key);
               renewKey(); await reloadWallet();
               return r;
-            }, (r) => `انبعث طلب السحب ${r ?? ''}. بتلاقي حالته بسجل المعاملات.`)} />
+            }, (r) => `أُرسل طلب السحب ${r ?? ''}. تجد حالته في سجل المعاملات.`)} />
         </>
       )}
       {message && <Label size={14} color={message.ok ? colors.success : colors.danger} align="center" style={{ marginTop: space(3) }}>{message.text}</Label>}

@@ -63,11 +63,11 @@ export function PlayerSetup({ onDone }: { onDone: () => void }) {
   const ready = match && name.trim().length > 0 && lv >= 1 && lv <= 100 && !!shot;
 
   const check = () => {
-    if (!idOk) return setError('الـ ID لازم يكون أرقام بس، من 5 لـ 15 رقم.');
-    if (id !== id2) return setError('الرقمين مش متطابقين. اكتب الـ ID نفسه بالخانتين.');
-    if (!name.trim()) return setError('اكتب اسمك باللعبة.');
-    if (!(lv >= 1 && lv <= 100)) return setError('اكتب ليفل حسابك (من 1 لـ 100).');
-    if (!shot) return setError('ارفع سكرين من بروفايلك باللعبة.');
+    if (!idOk) return setError('المعرّف (ID) يجب أن يكون أرقاماً فقط، من 5 إلى 15 رقماً.');
+    if (id !== id2) return setError('الرقمان غير متطابقين. أدخل المعرّف نفسه في الخانتين.');
+    if (!name.trim()) return setError('أدخل اسمك في اللعبة.');
+    if (!(lv >= 1 && lv <= 100)) return setError('أدخل مستوى حسابك (من 1 إلى 100).');
+    if (!shot) return setError('ارفع لقطة شاشة من ملفك في اللعبة.');
     setError(null);
     setConfirm(true);
   };
@@ -90,47 +90,47 @@ export function PlayerSetup({ onDone }: { onDone: () => void }) {
     <Screen>
       <View style={styles.head}>
         <View style={styles.badge}><Ionicons name="game-controller" size={30} color={colors.primary} /></View>
-        <Label size={22} weight="heavy" align="center">سجّل حسابك بببجي</Label>
+        <Label size={22} weight="heavy" align="center">سجّل حسابك في ببجي</Label>
         <Label size={14} color={colors.textSoft} align="center">
-          مرة وحدة بس. هيك كل اللي بيتعامل معك بيعرف إنك نفس اللاعب اللي باللعبة، وما حدا بيقدر ينتحل شخصيتك.
+          مرة واحدة فقط. بذلك يعرف كل من يتعامل معك أنك اللاعب نفسه في اللعبة، ولا يستطيع أحد انتحال شخصيتك.
         </Label>
       </View>
 
       <Card style={styles.lock}>
         <Ionicons name="lock-closed" size={20} color={colors.gold} />
         <Label size={13} color={colors.textSoft} style={{ flex: 1 }}>
-          الـ ID بيتقفل للأبد ولا إنت ولا حدا بيقدر يغيّره. إذا صار غلط، بس الدعم بيقدر يصلحه.
+          يُقفل المعرّف (ID) نهائياً ولا يستطيع أحد تغييره، ولا أنت. إن حدث خطأ فالدعم وحده يستطيع تصحيحه.
         </Label>
       </Card>
 
       <View style={{ gap: space(4), marginTop: space(4) }}>
-        <Field label="الـ ID تبعك بببجي" icon="finger-print" keyboardType="number-pad" value={id} onChangeText={(t) => setId(clean(t))}
+        <Field label="معرّفك (ID) في ببجي" icon="finger-print" keyboardType="number-pad" value={id} onChangeText={(t) => setId(clean(t))}
           placeholder="مثلاً 5123456789" maxLength={15} />
         <View style={{ gap: space(1) }}>
-          <Field label="اكتبه مرة ثانية للتأكيد" icon="repeat" keyboardType="number-pad" value={id2} onChangeText={(t) => setId2(clean(t))}
-            placeholder="نفس الرقم" maxLength={15} />
+          <Field label="أعد إدخاله للتأكيد" icon="repeat" keyboardType="number-pad" value={id2} onChangeText={(t) => setId2(clean(t))}
+            placeholder="الرقم نفسه" maxLength={15} />
           {id2.length > 0 && (
             <View style={styles.matchRow}>
               <Ionicons name={match ? 'checkmark-circle' : 'close-circle'} size={16} color={match ? colors.success : colors.danger} />
-              <Label size={12} color={match ? colors.success : colors.danger}>{match ? 'الرقمين متطابقين' : 'الرقمين مش متطابقين'}</Label>
+              <Label size={12} color={match ? colors.success : colors.danger}>{match ? 'الرقمان متطابقان' : 'الرقمان غير متطابقين'}</Label>
             </View>
           )}
         </View>
-        <Field label="اسمك باللعبة" icon="person" value={name} onChangeText={(t) => setName(t.slice(0, 32))} placeholder="متل ما هو مكتوب باللعبة" />
-        <Label size={12} color={colors.muted} style={{ marginTop: -space(2) }}>بتقدر تغيّره مرة كل 30 يوم، والأسماء القديمة بتضل ظاهرة.</Label>
-        <Field label="ليفل الحساب" icon="trending-up" keyboardType="number-pad" value={level} onChangeText={(t) => setLevel(t.replace(/\D/g, '').slice(0, 3))} placeholder="من 1 لـ 100" />
+        <Field label="اسمك في اللعبة" icon="person" value={name} onChangeText={(t) => setName(t.slice(0, 32))} placeholder="كما هو مكتوب في اللعبة" />
+        <Label size={12} color={colors.muted} style={{ marginTop: -space(2) }}>يمكنك تغييره مرة كل 30 يوماً، وتبقى الأسماء القديمة ظاهرة.</Label>
+        <Field label="مستوى الحساب" icon="trending-up" keyboardType="number-pad" value={level} onChangeText={(t) => setLevel(t.replace(/\D/g, '').slice(0, 3))} placeholder="من 1 إلى 100" />
 
         <View style={{ gap: space(2) }}>
-          <Label size={14} weight="bold" color={colors.textSoft}>سكرين من بروفايلك باللعبة</Label>
-          <Label size={12} color={colors.muted}>افتح بروفايلك بببجي وصوّر الشاشة، لازم يبين فيها الـ ID والليفل والاسم. بيشوفها الأدمن والدعم بس.</Label>
-          <Tap label={shot ? 'غيّر السكرين' : 'اختار السكرين'} onPress={async () => { const [f] = await pickMedia({ max: 1 }); if (f) setShot(f); }}
+          <Label size={14} weight="bold" color={colors.textSoft}>لقطة شاشة من ملفك في اللعبة</Label>
+          <Label size={12} color={colors.muted}>افتح ملفك في ببجي وصوّر الشاشة، على أن يظهر فيها المعرّف (ID) والمستوى والاسم. لا يراها إلا الإدارة والدعم.</Label>
+          <Tap label={shot ? 'تغيير لقطة الشاشة' : 'اختر لقطة الشاشة'} onPress={async () => { const [f] = await pickMedia({ max: 1 }); if (f) setShot(f); }}
             style={[styles.shot, shot && { borderStyle: 'solid', borderColor: colors.success }]} scaleTo={0.98}>
             {shot ? (
               <Image source={{ uri: shot.uri }} style={StyleSheet.absoluteFill} contentFit="contain" />
             ) : (
               <View style={{ alignItems: 'center', gap: space(2) }}>
                 <Ionicons name="image-outline" size={34} color={colors.icon} />
-                <Label size={14} weight="bold">اختار السكرين من الصور</Label>
+                <Label size={14} weight="bold">اختر لقطة الشاشة من الصور</Label>
               </View>
             )}
           </Tap>
@@ -138,14 +138,14 @@ export function PlayerSetup({ onDone }: { onDone: () => void }) {
 
         {error && <Label size={14} color={colors.danger} align="center">{error}</Label>}
         <Button label={busy ? 'لحظة...' : 'تأكيد وحفظ'} icon="shield-checkmark" onPress={busy || !ready ? undefined : check} />
-        <Tap label="تسجيل خروج" onPress={() => signOut()} style={{ alignSelf: 'center', padding: space(2) }}>
-          <Label size={13} color={colors.muted}>تسجيل خروج</Label>
+        <Tap label="تسجيل الخروج" onPress={() => signOut()} style={{ alignSelf: 'center', padding: space(2) }}>
+          <Label size={13} color={colors.muted}>تسجيل الخروج</Label>
         </Tap>
       </View>
 
-      <ConfirmDialog visible={confirm} title="متأكد من الـ ID؟"
-        message={`${id}\n\nما بتقدر تغيّره بعد الحفظ. تأكد إنه نفس الرقم اللي ببروفايلك باللعبة.`}
-        confirmLabel="متأكد، احفظ" onConfirm={save} onCancel={() => setConfirm(false)} />
+      <ConfirmDialog visible={confirm} title="هل المعرّف (ID) صحيح؟"
+        message={`${id}\n\nلا يمكنك تغييره بعد الحفظ. تأكد أنه الرقم نفسه الظاهر في ملفك داخل اللعبة.`}
+        confirmLabel="نعم، احفظ" onConfirm={save} onCancel={() => setConfirm(false)} />
     </Screen>
   );
 }

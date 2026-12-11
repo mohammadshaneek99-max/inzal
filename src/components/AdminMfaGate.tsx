@@ -56,7 +56,7 @@ export function AdminMfaGate({ title, children }: { title: string; children: Rea
 
   const submit = async () => {
     if (!supabase || stage.kind === 'ready' || stage.kind === 'loading' || !stage.factorId) return;
-    if (!/^\d{6}$/.test(code.trim())) { setMsg('اكتب الرمز المكوّن من 6 أرقام.'); return; }
+    if (!/^\d{6}$/.test(code.trim())) { setMsg('أدخل الرمز المكوّن من 6 أرقام.'); return; }
     setBusy(true); setMsg(null);
     try {
       const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId: stage.factorId, code: code.trim() });
@@ -65,7 +65,7 @@ export function AdminMfaGate({ title, children }: { title: string; children: Rea
       setStage({ kind: 'ready' });
     } catch (e) {
       const m = (e as { message?: string })?.message ?? '';
-      setMsg(/invalid|expired/i.test(m) ? 'الرمز غلط أو انتهى وقته. جرّب الرمز الجديد.' : errorText(e));
+      setMsg(/invalid|expired/i.test(m) ? 'الرمز غير صحيح أو انتهى وقته. جرّب الرمز الجديد.' : errorText(e));
     } finally { setBusy(false); }
   };
 
@@ -83,19 +83,19 @@ export function AdminMfaGate({ title, children }: { title: string; children: Rea
           {stage.kind === 'enroll' ? (
             <>
               <Label size={13} color={colors.textSoft}>
-                أول مرة بس: ضيف إنزال لتطبيق الرموز (كلمات السر بالآيفون، أو Google Authenticator)، وبعدين اكتب الرمز اللي بيطلعلك.
+                للمرة الأولى فقط: أضف إنزال إلى تطبيق الرموز (كلمات المرور في الآيفون، أو Google Authenticator)، ثم أدخل الرمز الذي يظهر لك.
               </Label>
               <View style={styles.qrWrap}>
                 <Image source={{ uri: stage.qr }} style={styles.qr} contentFit="contain" accessibilityLabel="رمز QR للمصادقة" />
               </View>
-              <Button label="أضفه لتطبيق الرموز" icon="key" variant="outline"
-                onPress={() => { Linking.openURL(stage.uri).catch(() => setMsg('ما في تطبيق رموز بيفتح الرابط. انسخ المفتاح.')); }} />
-              <Button label="انسخ المفتاح" icon="copy" variant="outline"
+              <Button label="أضفه إلى تطبيق الرموز" icon="key" variant="outline"
+                onPress={() => { Linking.openURL(stage.uri).catch(() => setMsg('لا يوجد تطبيق رموز يفتح الرابط. انسخ المفتاح.')); }} />
+              <Button label="نسخ المفتاح" icon="copy" variant="outline"
                 onPress={async () => { await Clipboard.setStringAsync(stage.secret); setCopied(true); }} />
-              {copied && <Label size={13} color={colors.success}>انسخ المفتاح ✓</Label>}
+              {copied && <Label size={13} color={colors.success}>نُسخ المفتاح</Label>}
             </>
           ) : (
-            <Label size={13} color={colors.textSoft}>افتح تطبيق الرموز واكتب رمز إنزال الحالي.</Label>
+            <Label size={13} color={colors.textSoft}>افتح تطبيق الرموز وأدخل رمز إنزال الحالي.</Label>
           )}
           <Field label="الرمز (6 أرقام)" keyboardType="number-pad" maxLength={6} value={code} onChangeText={setCode}
             textContentType="oneTimeCode" autoComplete="one-time-code" />

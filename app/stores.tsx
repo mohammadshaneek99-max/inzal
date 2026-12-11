@@ -57,7 +57,7 @@ export default function Stores() {
       </View>
       {loading && items.length === 0 && <SkeletonRows />}
       {!loading && items.length === 0 && (
-        <EmptyState icon="storefront-outline" text={q ? `ما في متجر اسمه «${q}».` : sort === 'rated' ? 'لسا ما في متاجر عندها تقييمات كفاية.' : 'ما في متاجر لسا.'} />
+        <EmptyState icon="storefront-outline" text={q ? `لا يوجد متجر باسم «${q}».` : sort === 'rated' ? 'لا توجد بعد متاجر لديها تقييمات كافية.' : 'لا توجد متاجر بعد.'} />
       )}
       <LoadMore hasMore={hasMore} loading={loading && items.length > 0} onPress={loadMore} />
     </Screen>

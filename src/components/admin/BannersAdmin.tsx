@@ -16,9 +16,9 @@ export function BannersAdmin({ act }: { act: AdminAct }) {
     <View style={{ gap: space(3) }}>
       <View style={{ flexDirection: 'row', gap: space(2) }}>
         <Chip label="بانتظار الموافقة" active={status === 'pending'} onPress={() => setStatus('pending')} />
-        <Chip label="شغّالة هسه" active={status === 'approved'} onPress={() => setStatus('approved')} />
+        <Chip label="معروضة الآن" active={status === 'approved'} onPress={() => setStatus('approved')} />
       </View>
-      {rows.length === 0 && <EmptyState text={status === 'pending' ? 'ما في طلبات إعلانات' : 'ما في إعلانات شغّالة'} icon="megaphone-outline" />}
+      {rows.length === 0 && <EmptyState text={status === 'pending' ? 'لا توجد طلبات إعلانات' : 'لا توجد إعلانات معروضة'} icon="megaphone-outline" />}
       {rows.map((b) => <BannerRow key={b.id} b={b} act={act} onDone={reload} />)}
     </View>
   );
@@ -33,13 +33,13 @@ function BannerRow({ b, act, onDone }: { b: Banner; act: AdminAct; onDone: () =>
       <Label size={15} weight="heavy">{b.title}</Label>
       {b.subtitle && <Label size={13} color={colors.textSoft}>{b.subtitle}</Label>}
       <Label size={12} color={colors.muted}>
-        {b.status === 'pending' ? `${b.storeName} • ${b.days} يوم • ${b.when}` : `${b.storeName} • لحد ${b.endsAt ? new Date(b.endsAt).toLocaleDateString('en-GB') : ''}`}
+        {b.status === 'pending' ? `${b.storeName} • ${b.days} يوم • ${b.when}` : `${b.storeName} • حتى ${b.endsAt ? new Date(b.endsAt).toLocaleDateString('en-GB') : ''}`}
       </Label>
       {b.status === 'pending' ? (rejecting ? (
         <View style={{ gap: space(2) }}>
-          <Field placeholder="سبب الرفض (بيوصل للمتجر)" value={reason} onChangeText={setReason} />
+          <Field placeholder="سبب الرفض (يصل إلى المتجر)" value={reason} onChangeText={setReason} />
           <View style={styles.acts}>
-            <Act label="أكّد الرفض" tone="no" onPress={reason.trim().length >= 3 ? () => act(async () => { await adminReviewBanner(b.id, false, reason.trim()); onDone(); }) : undefined} />
+            <Act label="تأكيد الرفض" tone="no" onPress={reason.trim().length >= 3 ? () => act(async () => { await adminReviewBanner(b.id, false, reason.trim()); onDone(); }) : undefined} />
             <Act label="تراجع" tone="plain" onPress={() => setRejecting(false)} />
           </View>
         </View>
@@ -49,7 +49,7 @@ function BannerRow({ b, act, onDone }: { b: Banner; act: AdminAct; onDone: () =>
           <Act label="ارفض" tone="no" onPress={() => setRejecting(true)} />
         </View>
       )) : (
-        <Act label="وقّف الإعلان" tone="no" onPress={() => act(async () => { await adminStopBanner(b.id); onDone(); })} />
+        <Act label="إيقاف الإعلان" tone="no" onPress={() => act(async () => { await adminStopBanner(b.id); onDone(); })} />
       )}
     </Card>
   );

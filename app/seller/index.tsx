@@ -31,13 +31,13 @@ function BanCard({ ban, onDone }: { ban: MyBan; onDone: () => void }) {
       <Label size={16} weight="heavy" color={colors.danger}>متجرك محظور</Label>
       <Label size={13} color={colors.textSoft}>{`السبب: ${ban.reason}`}</Label>
       {ban.final && <Label size={13} color={colors.textSoft}>القرار نهائي.</Label>}
-      {ban.appealedAt && !ban.final && <Label size={13} color={colors.gold}>وصل اعتراضك، والإدارة بتراجعه.</Label>}
+      {ban.appealedAt && !ban.final && <Label size={13} color={colors.gold}>وصل اعتراضك، والإدارة تراجعه.</Label>}
       {canAppeal && (
         <>
-          <Label size={12} color={colors.muted}>{`بتقدر تعترض لحد ${new Date(ban.appealUntil!).toLocaleString('ar-JO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}`}</Label>
-          <Field multiline placeholder="اشرح موقفك وأي دليل عندك" value={note} onChangeText={setNote} />
+          <Label size={12} color={colors.muted}>{`يمكنك الاعتراض حتى ${new Date(ban.appealUntil!).toLocaleString('ar-JO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}`}</Label>
+          <Field multiline placeholder="اشرح موقفك وأرفق ما لديك من أدلة" value={note} onChangeText={setNote} />
           {err && <Label size={12} color={colors.danger}>{err}</Label>}
-          <Button label={busy ? '...' : 'أرسل الاعتراض'} icon="send" variant="outline" onPress={busy || note.trim().length < 10 ? undefined : send} />
+          <Button label={busy ? '...' : 'إرسال الاعتراض'} icon="send" variant="outline" onPress={busy || note.trim().length < 10 ? undefined : send} />
         </>
       )}
     </Card>
@@ -66,8 +66,8 @@ function SellerDashboard() {
   useFocusEffect(useCallback(() => { reload(); reloadStats(); reloadPerf(); }, [reload, reloadStats, reloadPerf]));
   return (
     <Screen onRefresh={() => Promise.all([reload(), reloadStats(), reloadBan(), reloadPerf()])}>
-      <ConfirmDialog visible={!!declining} danger title={`ترفض الطلب ${declining?.number ?? ''}؟`} confirmLabel="ارفض"
-        message="المبلغ برجع للمشتري كامل، والرفض المتكرر بأثّر على تقييم متجرك."
+      <ConfirmDialog visible={!!declining} danger title={`رفض الطلب ${declining?.number ?? ''}؟`} confirmLabel="ارفض"
+        message="يعود المبلغ كاملاً إلى المشتري، والرفض المتكرر يؤثر في تقييم متجرك."
         onCancel={() => setDeclining(null)} onConfirm={() => { const d = declining!; setDeclining(null); act(() => declineOrder(d.id)); }} />
       <ScreenHeader title={ar.seller.title} />
       {ban && <BanCard ban={ban} onDone={reloadBan} />}
@@ -85,7 +85,7 @@ function SellerDashboard() {
         <Card style={styles.money}>
           <Label size={12} color={colors.muted}>{ar.seller.pending}</Label>
           <Num size={22}>{money(sellerStats.pending)}</Num>
-          <Label size={11} color={colors.muted}>بتنفك بعد فترة الضمان</Label>
+          <Label size={11} color={colors.muted}>تُصرف بعد فترة الضمان</Label>
         </Card>
       </View>
 
@@ -103,13 +103,13 @@ function SellerDashboard() {
         <Button label="توثيق المتجر" icon="shield-checkmark-outline" variant="outline" style={{ flex: 1 }} onPress={() => router.push('/seller/verify')} />
       </View>
       <View style={{ flexDirection: 'row', gap: space(3), marginTop: space(3) }}>
-        <Button label="أعلن بالرئيسية" icon="megaphone-outline" variant="outline" style={{ flex: 1 }} onPress={() => router.push('/seller/banner')} />
-        <Button label="تليجرام" icon="paper-plane-outline" variant="outline" style={{ flex: 1 }} onPress={() => router.push('/seller/telegram')} />
+        <Button label="إعلان في الرئيسية" icon="megaphone-outline" variant="outline" style={{ flex: 1 }} onPress={() => router.push('/seller/banner')} />
+        <Button label="تيليجرام" icon="paper-plane-outline" variant="outline" style={{ flex: 1 }} onPress={() => router.push('/seller/telegram')} />
       </View>
 
       {error && <Label size={14} color={colors.danger} align="center" style={{ marginTop: space(3) }}>{error}</Label>}
       <SectionTitle title={ar.seller.toAccept} />
-      {toAccept.length === 0 && <Label size={13} color={colors.muted}>ما في طلبات جديدة هسه.</Label>}
+      {toAccept.length === 0 && <Label size={13} color={colors.muted}>لا توجد طلبات جديدة حالياً.</Label>}
       <View style={{ gap: space(3) }}>
         {toAccept.map((o) => (
           <Card key={o.number} style={styles.accept}>

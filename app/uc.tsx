@@ -28,7 +28,7 @@ function UcScreen() {
 
   return (
     <Screen>
-      <ScreenHeader title="حوّل رصيدك لشدات" />
+      <ScreenHeader title="حوّل رصيدك إلى شدات" />
       <Card style={styles.balance}>
         <View style={{ gap: 2 }}>
           <Label size={12} color={colors.muted}>رصيدك</Label>
@@ -37,13 +37,13 @@ function UcScreen() {
         <View style={{ flex: 1 }} />
         {me && (
           <View style={{ alignItems: 'flex-end', gap: 2 }}>
-            <Label size={12} color={colors.muted}>بتنشحن على</Label>
+            <Label size={12} color={colors.muted}>تُشحن على</Label>
             <Num size={15}>{me.playerId}</Num>
           </View>
         )}
       </Card>
       <Label size={12} color={colors.textSoft} style={{ marginTop: space(2) }}>
-        الشدات بتنشحن على الـ ID تبعك. فلوسك محجوزة عند إنزال لحد ما توصلك الشدات وتأكد.
+        تُشحن الشدات على معرّفك (ID). مبلغك محجوز لدى إنزال إلى أن تصلك الشدات وتؤكد.
       </Label>
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -space(4), marginTop: space(4) }}
@@ -64,7 +64,7 @@ function UcScreen() {
                 <View style={styles.row}>
                   <Label size={12} color={colors.muted}>{o.storeName}</Label>
                   {o.instant && <View style={styles.row}><Ionicons name="flash" size={12} color={colors.success} /><Label size={11} color={colors.success}>فوري</Label></View>}
-                  <Label size={11} color={colors.muted}>{o.kind === 'uc_code' ? 'كود' : 'على الـ ID'}</Label>
+                  <Label size={11} color={colors.muted}>{o.kind === 'uc_code' ? 'رمز' : 'على المعرّف (ID)'}</Label>
                 </View>
                 {i === 0 && <Label size={11} weight="bold" color={colors.primary}>الأرخص لكل 100 شدة</Label>}
               </View>
@@ -77,7 +77,7 @@ function UcScreen() {
         ))}
       </View>
       {loading && offers.length === 0 && <SkeletonRows />}
-      {!loading && offers.length === 0 && <EmptyState text="ما في عروض شدات هسه بهالكمية." icon="logo-usd" />}
+      {!loading && offers.length === 0 && <EmptyState text="لا توجد عروض شدات بهذه الكمية حالياً." icon="logo-usd" />}
     </Screen>
   );
 }
@@ -89,4 +89,4 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
 });
 
-export default requireAuth(UcScreen, 'حوّل رصيدك لشدات');
+export default requireAuth(UcScreen, 'حوّل رصيدك إلى شدات');

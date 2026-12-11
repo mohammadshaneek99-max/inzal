@@ -34,9 +34,9 @@ export function SeasonsAdmin({ act }: { act: AdminAct }) {
 
   const save = () => {
     setErr(null);
-    if (d.title.trim().length < 3) { setErr('اكتب عنوان للموسم (3 أحرف على الأقل).'); return; }
-    if (!validDay(d.starts) || !validDay(d.ends)) { setErr('اكتب التاريخ بهالشكل: 2026-12-31'); return; }
-    if (d.ends < d.starts) { setErr('تاريخ النهاية لازم يكون بعد البداية.'); return; }
+    if (d.title.trim().length < 3) { setErr('أدخل عنواناً للموسم (3 أحرف على الأقل).'); return; }
+    if (!validDay(d.starts) || !validDay(d.ends)) { setErr('أدخل التاريخ بهذه الصيغة: 2026-12-31'); return; }
+    if (d.ends < d.starts) { setErr('تاريخ النهاية يجب أن يكون بعد تاريخ البداية.'); return; }
     act(async () => {
       await adminSaveSeason({
         id: d.id, kind: d.kind, title: d.title.trim(),
@@ -54,19 +54,19 @@ export function SeasonsAdmin({ act }: { act: AdminAct }) {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
           {kinds.map((k) => <Chip key={k} label={seasonKindNames[k]} active={d.kind === k} onPress={() => setD({ ...d, kind: k })} />)}
         </View>
-        <Field label="العنوان" placeholder="مثلاً: حرب الشعبية - السيزون 18" value={d.title} onChangeText={(v) => setD({ ...d, title: v })} />
+        <Field label="العنوان" placeholder="مثلاً: حرب الشعبية - الموسم 18" value={d.title} onChangeText={(v) => setD({ ...d, title: v })} />
         <View style={{ flexDirection: 'row', gap: space(2) }}>
           <View style={{ flex: 1 }}><Field label="من" placeholder="2026-12-01" autoCapitalize="none" value={d.starts} onChangeText={(v) => setD({ ...d, starts: v.trim() })} /></View>
-          <View style={{ flex: 1 }}><Field label="لحد" placeholder="2026-12-31" autoCapitalize="none" value={d.ends} onChangeText={(v) => setD({ ...d, ends: v.trim() })} /></View>
+          <View style={{ flex: 1 }}><Field label="حتى" placeholder="2026-12-31" autoCapitalize="none" value={d.ends} onChangeText={(v) => setD({ ...d, ends: v.trim() })} /></View>
         </View>
         {err && <Label size={12} color={colors.danger}>{err}</Label>}
         <View style={adminStyles.acts}>
-          <Act label={d.id ? 'احفظ التعديل' : 'أضف الموسم'} tone="ok" onPress={save} />
+          <Act label={d.id ? 'حفظ التعديل' : 'إضافة الموسم'} tone="ok" onPress={save} />
           {d.id && <Act label="إلغاء" tone="no" onPress={() => { setD(blank()); setErr(null); }} />}
         </View>
       </Card>
 
-      {seasons.length === 0 && <EmptyState text="ما في مواسم لسا" icon="calendar-outline" />}
+      {seasons.length === 0 && <EmptyState text="لا توجد مواسم بعد" icon="calendar-outline" />}
       {seasons.map((s) => {
         const live = Date.parse(s.startsAt) <= now && Date.parse(s.endsAt) > now;
         const past = Date.parse(s.endsAt) <= now;
@@ -75,15 +75,15 @@ export function SeasonsAdmin({ act }: { act: AdminAct }) {
             <View style={adminStyles.top}>
               <View style={{ flex: 1, gap: 2 }}>
                 <Label size={15} weight="heavy">{s.title}</Label>
-                <Label size={12} color={colors.muted}>{`${seasonKindNames[s.kind]} • من ${ltr(day(s.startsAt))} لحد ${ltr(day(s.endsAt))}`}</Label>
+                <Label size={12} color={colors.muted}>{`${seasonKindNames[s.kind]} • من ${ltr(day(s.startsAt))} حتى ${ltr(day(s.endsAt))}`}</Label>
               </View>
-              {live && <Pill tone="gold" icon="radio-button-on">شغّال</Pill>}
-              {past && <Pill icon="time-outline">خلص</Pill>}
+              {live && <Pill tone="gold" icon="radio-button-on">يعمل</Pill>}
+              {past && <Pill icon="time-outline">انتهى</Pill>}
             </View>
             <View style={adminStyles.acts}>
               <Act label="عدّل" tone="plain" onPress={() => setD({ id: s.id, kind: s.kind, title: s.title, starts: day(s.startsAt), ends: day(s.endsAt) })} />
               {live && (
-                <Act label="أنهِه هسه" tone="no" onPress={() => act(async () => {
+                <Act label="إنهاؤه الآن" tone="no" onPress={() => act(async () => {
                   await adminSaveSeason({ id: s.id, kind: s.kind, title: s.title, startsAt: s.startsAt, endsAt: new Date().toISOString(), banner: s.banner });
                   await reload();
                 })} />

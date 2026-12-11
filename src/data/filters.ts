@@ -47,30 +47,30 @@ export type PopularityType = string;
 export type SubType = { key: string; label: string; icon: string; hint?: string };
 export const subTypes: Partial<Record<CategoryKey, SubType[]>> = {
   popularity: [
-    { key: 'planes', label: 'طيارات', icon: 'airplane', hint: 'الطيارات بتظهر للمشتري مع وسم «دعم فوري»، يعني لازم ترد بسرعة على الطلبات.' },
+    { key: 'planes', label: 'طيارات', icon: 'airplane', hint: 'تظهر الطائرات للمشتري مع وسم «دعم فوري»، أي يجب أن ترد على الطلبات بسرعة.' },
     { key: 'cars_gifts', label: 'سيارات وهدايا كبيرة', icon: 'car-sport' },
     { key: 'misc', label: 'متفرقات', icon: 'sparkles' },
   ],
   uc: [
-    { key: 'uc_topup', label: 'اشحن بنفسك', icon: 'flash', hint: 'المشتري بيعطيك الـ ID تبعه وإنت بتشحنله الشدات على حسابه مباشرة.' },
-    { key: 'uc_code', label: 'كود شحن', icon: 'qr-code', hint: 'بتسلّم المشتري كود شحن رسمي، وهو بيستعمله بنفسه. الكود بيوصل بس بعد الدفع.' },
+    { key: 'uc_topup', label: 'اشحن بنفسك', icon: 'flash', hint: 'يعطيك المشتري معرّفه (ID) فتشحن له الشدات على حسابه مباشرة.' },
+    { key: 'uc_code', label: 'رمز شحن', icon: 'qr-code', hint: 'تسلّم المشتري رمز شحن رسمياً يستخدمه بنفسه. يصل الرمز بعد الدفع فقط.' },
     { key: 'royal_pass', label: 'رويال باس', icon: 'ribbon' },
     { key: 'prime', label: 'برايم وبرايم بلس', icon: 'star' },
   ],
   cars: [
     { key: 'coop_card', label: 'كروت تعاون', icon: 'card' },
-    { key: 'car_skin', label: 'سكنات سيارات', icon: 'car-sport' },
-    { key: 'car_seasonal', label: 'موسمية ومحدودة', icon: 'time', hint: 'سيارات بتنزل لفترة محدودة مع موسم أو تعاون.' },
+    { key: 'car_skin', label: 'مظاهر السيارات', icon: 'car-sport' },
+    { key: 'car_seasonal', label: 'موسمية ومحدودة', icon: 'time', hint: 'سيارات تُطرح لفترة محدودة مع موسم أو تعاون.' },
   ],
   xsuits: [
     { key: 'x_suit', label: 'بدلات X', icon: 'shirt' },
-    { key: 'seasonal', label: 'محتوى الموسم', icon: 'calendar', hint: 'سكنات وأطقم الموسم الحالي والأحداث المحدودة.' },
-    { key: 'outfit_skin', label: 'لبس وسكنات', icon: 'body' },
-    { key: 'gun_skin', label: 'سكنات أسلحة', icon: 'flame' },
+    { key: 'seasonal', label: 'محتوى الموسم', icon: 'calendar', hint: 'أزياء وأطقم الموسم الحالي والأحداث المحدودة.' },
+    { key: 'outfit_skin', label: 'ملابس وأزياء', icon: 'body' },
+    { key: 'gun_skin', label: 'مظاهر الأسلحة', icon: 'flame' },
   ],
   services: [
-    { key: 'level_up', label: 'رفع ليفل', icon: 'trending-up' },
-    { key: 'rank_push', label: 'رفع رتبة', icon: 'medal', hint: 'رفع رتبة لحد الإيس. رفع الكونكر إله قسمه الخاص.' },
+    { key: 'level_up', label: 'رفع المستوى', icon: 'trending-up' },
+    { key: 'rank_push', label: 'رفع رتبة', icon: 'medal', hint: 'رفع الرتبة حتى الإيس. لرفع الكونكر قسم خاص.' },
     { key: 'achievements', label: 'إنجازات وألقاب', icon: 'trophy' },
     { key: 'names', label: 'أسماء', icon: 'text' },
     { key: 'clans', label: 'كلانات', icon: 'people' },
@@ -81,8 +81,8 @@ export const subTypes: Partial<Record<CategoryKey, SubType[]>> = {
     { key: 'other', label: 'غير ذلك', icon: 'construct' },
   ],
   conqueror: [
-    { key: 'conq_classic', label: 'كونكر', icon: 'trophy', hint: 'كونكر الكلاسيك: أعلى رتبة، لأول 500 لاعب بالسيرفر.' },
-    { key: 'conq_ultimate', label: 'كونكر ألتيميت', icon: 'diamond', hint: 'ألتيميت رويال: رتبه من فانغارد لحد ليجند، وأعلى 500 لاعب بيطلعوا توب.' },
+    { key: 'conq_classic', label: 'كونكر', icon: 'trophy', hint: 'كونكر الكلاسيك: أعلى رتبة، لأول 500 لاعب في الخادم.' },
+    { key: 'conq_ultimate', label: 'كونكر ألتيميت', icon: 'diamond', hint: 'ألتيميت رويال: رتبه من فانغارد إلى ليجند، وأعلى 500 لاعب يدخلون قائمة التوب.' },
     { key: 'conq_metro', label: 'كونكر مترو', icon: 'cube', hint: 'رفع تصنيف مترو رويال.' },
   ],
   metro: [
@@ -96,7 +96,7 @@ export const subTypes: Partial<Record<CategoryKey, SubType[]>> = {
  * when a sub-type has them (categories.sub_options), so keys must match it.
  */
 export const subOptions: Record<string, { key: string; label: string }[]> = {
-  conq_classic: [{ key: 'normal', label: 'كونكر عادي' }, { key: 'high_kd', label: 'كونكر مع كيدي عالي' }, { key: 'top', label: 'توب (أول 100)' }],
+  conq_classic: [{ key: 'normal', label: 'كونكر عادي' }, { key: 'high_kd', label: 'كونكر بمعدل قتل (KD) مرتفع' }, { key: 'top', label: 'توب (أول 100)' }],
   conq_ultimate: [{ key: 'legend', label: 'ليجند' }, { key: 'top', label: 'توب ألتيميت' }, { key: 'title', label: 'ألقاب ألتيميت' }],
   conq_metro: [{ key: 'normal', label: 'كونكر مترو' }, { key: 'top', label: 'توب مترو' }],
 };
@@ -131,7 +131,7 @@ export const sorts: { key: Sort; label: string }[] = [
 ];
 
 export const filterRanks: Rank[] = ['conqueror', 'ace_dominator', 'ace_master', 'ace', 'crown', 'diamond'];
-export const linkLabels: Record<LinkKind, string> = { email: 'إيميل', phone: 'هاتف', facebook: 'فيسبوك', twitter: 'تويتر' };
+export const linkLabels: Record<LinkKind, string> = { email: 'بريد إلكتروني', phone: 'هاتف', facebook: 'فيسبوك', twitter: 'تويتر' };
 export const warrantySteps = [7, 14, 30];
 export const mythicSteps = [100, 300, 500, 1000];
 export const xSuitSteps = [1, 3, 5, 10];

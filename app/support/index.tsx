@@ -12,7 +12,7 @@ import { colors, space } from '../../src/theme';
 
 const topics = [
   { key: 'order', label: 'طلب' }, { key: 'payment', label: 'شحن أو سحب' }, { key: 'account', label: 'حسابي' },
-  { key: 'seller', label: 'متجري' }, { key: 'other', label: 'غير هيك' },
+  { key: 'seller', label: 'متجري' }, { key: 'other', label: 'غير ذلك' },
 ];
 const statusPill: Record<Ticket['status'], { text: string; tone: 'gold' | 'success' | 'primary' }> = {
   open: { text: 'بانتظار الدعم', tone: 'gold' }, answered: { text: 'وصل رد', tone: 'success' }, closed: { text: 'مسكّرة', tone: 'primary' },
@@ -44,8 +44,8 @@ function SupportScreen() {
         <Card style={{ gap: space(4) }}>
           <Label size={15} weight="heavy">تذكرة جديدة</Label>
           <View style={styles.wrap}>{topics.map((t) => <Chip key={t.key} label={t.label} active={topic === t.key} onPress={() => setTopic(t.key)} />)}</View>
-          <Field label="العنوان" value={subject} onChangeText={setSubject} maxLength={120} placeholder="باختصار شو المشكلة" />
-          {topic === 'order' && <Field label="رقم الطلب (إذا في)" value={order} onChangeText={setOrder} autoCapitalize="characters" placeholder="INZ-123456" />}
+          <Field label="العنوان" value={subject} onChangeText={setSubject} maxLength={120} placeholder="ما المشكلة باختصار" />
+          {topic === 'order' && <Field label="رقم الطلب (إن وُجد)" value={order} onChangeText={setOrder} autoCapitalize="characters" placeholder="INZ-123456" />}
           <Field label="التفاصيل" multiline value={body} onChangeText={setBody} placeholder="اشرح بالتفصيل" />
           {error && <Label size={13} color={colors.danger}>{error}</Label>}
           <View style={{ flexDirection: 'row', gap: space(3) }}>
@@ -57,7 +57,7 @@ function SupportScreen() {
         <Button label="تذكرة مفصّلة (طلب، دفع، حساب...)" icon="document-text-outline" variant="outline" onPress={() => setCreating(true)} />
       )}
       <View style={{ gap: space(2), marginTop: space(4) }}>
-        {!loading && tickets.length === 0 && !creating && <EmptyState text="ما عندك تذاكر" icon="help-buoy-outline" />}
+        {!loading && tickets.length === 0 && !creating && <EmptyState text="ليست لديك تذاكر" icon="help-buoy-outline" />}
         {tickets.map((t) => (
           <Pressable key={t.id} accessibilityRole="button" onPress={() => router.push(`/support/${t.id}`)}>
             <Card style={{ gap: space(1) }}>
@@ -92,11 +92,11 @@ function LiveSupport() {
       <View style={styles.row}>
         <View style={styles.live}><Ionicons name="headset" size={20} color={colors.primary} /></View>
         <View style={{ flex: 1 }}>
-          <Label size={16} weight="heavy">تكلم مع الدعم الآن</Label>
-          <Label size={12} color={colors.textSoft}>محادثة مباشرة، والرد بيوصلك فوراً.</Label>
+          <Label size={16} weight="heavy">تحدّث مع الدعم الآن</Label>
+          <Label size={12} color={colors.textSoft}>محادثة مباشرة، ويصلك الرد فوراً.</Label>
         </View>
       </View>
-      <Field multiline value={msg} onChangeText={setMsg} placeholder="شو بتحتاج؟ (10 حروف على الأقل)" />
+      <Field multiline value={msg} onChangeText={setMsg} placeholder="ما الذي تحتاج إليه؟ (10 أحرف على الأقل)" />
       {error && <Label size={13} color={colors.danger}>{error}</Label>}
       <Button label={busy ? '...' : 'ابدأ المحادثة'} icon="chatbubbles" onPress={busy || msg.trim().length < 10 ? undefined : start} />
     </Card>

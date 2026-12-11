@@ -7,22 +7,22 @@ import type { OrderStatus } from './mock';
 export type ChecklistItem = { key: string; label: string; hint: string };
 
 const accountItems: ChecklistItem[] = [
-  { key: 'specs_match', label: 'المواصفات مطابقة للإعلان', hint: 'الرتبة، المستوى، البدلات والأسلحة زي ما هي مكتوبة.' },
-  { key: 'player_id_match', label: 'الـ Player ID مطابق', hint: 'نفس الرقم اللي ظاهرلك بشاشة الطلب، يعني نفس الحساب المعروض.' },
-  { key: 'founding_link', label: 'استلمت طريقة التأسيس (أول ربط)', hint: 'الإيميل أو الحساب اللي انعمل فيه الحساب أول مرة صار إلك. هاد أهم بند ضد الاسترجاع.' },
-  { key: 'social_unbound', label: 'فكّيت ربط فيسبوك وتويتر وجوجل تبع البائع', hint: 'من إعدادات الحساب داخل اللعبة ← الربط.' },
-  { key: 'seller_email_removed', label: 'شلت إيميل البائع', hint: 'ما ضل أي إيميل للبائع مربوط بالحساب.' },
-  { key: 'email_phone_changed', label: 'ربطت إيميلي ورقم جوالي', hint: 'الإيميل والجوال الجداد إلك أنت.' },
-  { key: 'no_old_links', label: 'تأكدت ما في أي ربط قديم', hint: 'ولا Game Center ولا VK ولا أي ربط ثاني من البائع.' },
-  { key: 'password_changed', label: 'غيّرت كلمة السر', hint: 'كلمة سر جديدة ما حدا بيعرفها غيرك.' },
+  { key: 'specs_match', label: 'المواصفات مطابقة للإعلان', hint: 'الرتبة والمستوى والبدلات والأسلحة مطابقة لما هو مكتوب.' },
+  { key: 'player_id_match', label: 'الـ Player ID مطابق', hint: 'الرقم نفسه الظاهر لك في شاشة الطلب، أي الحساب المعروض نفسه.' },
+  { key: 'founding_link', label: 'استلمت طريقة التأسيس (أول ربط)', hint: 'البريد أو الحساب الذي أُنشئ به الحساب أول مرة أصبح لك. هذا أهم بند ضد الاسترجاع.' },
+  { key: 'social_unbound', label: 'فككت ربط فيسبوك وتويتر وجوجل الخاص بالبائع', hint: 'من إعدادات الحساب داخل اللعبة ← الربط.' },
+  { key: 'seller_email_removed', label: 'أزلت بريد البائع', hint: 'لم يبقَ أي بريد للبائع مربوطاً بالحساب.' },
+  { key: 'email_phone_changed', label: 'ربطت بريدي ورقم هاتفي', hint: 'البريد والهاتف الجديدان لك أنت.' },
+  { key: 'no_old_links', label: 'تأكدت من عدم وجود أي ربط قديم', hint: 'ولا Game Center ولا VK ولا أي ربط آخر من البائع.' },
+  { key: 'password_changed', label: 'غيّرت كلمة المرور', hint: 'كلمة مرور جديدة لا يعرفها أحد غيرك.' },
 ];
 const serviceItems: ChecklistItem[] = [
-  { key: 'service_done', label: 'الخدمة انعملت كاملة', hint: 'وصلت الرتبة أو النتيجة المتفق عليها.' },
-  { key: 'account_secured', label: 'غيّرت كلمة السر بعد الخدمة', hint: 'البائع ما عاد يقدر يدخل حسابك.' },
+  { key: 'service_done', label: 'نُفّذت الخدمة كاملة', hint: 'وصلت الرتبة أو النتيجة المتفق عليها.' },
+  { key: 'account_secured', label: 'غيّرت كلمة المرور بعد الخدمة', hint: 'لم يعد البائع قادراً على دخول حسابك.' },
 ];
 const defaultItems: ChecklistItem[] = [
-  { key: 'received', label: 'استلمت الطلب بحسابي', hint: 'تأكدت داخل اللعبة إنه وصل.' },
-  { key: 'matches_description', label: 'الكمية والنوع مطابقين', hint: 'نفس اللي اشتريته بالضبط.' },
+  { key: 'received', label: 'استلمت الطلب في حسابي', hint: 'تأكدت داخل اللعبة من وصوله.' },
+  { key: 'matches_description', label: 'الكمية والنوع مطابقان', hint: 'مطابق تماماً لما اشتريته.' },
 ];
 
 export function checklistFor(deliveryMethod: string): ChecklistItem[] {
@@ -45,11 +45,11 @@ export function stagesFor(p: {
   const heldSub = status === 'paid'
     ? (p.isBuyer ? 'المبلغ محجوز، بانتظار قبول البائع' : 'بانتظار قبولك للطلب')
     : status === 'accepted'
-      ? (p.isBuyer ? 'البائع قبل وبيجهّز الطلب' : 'جهّز الطلب وسلّمه')
-      : accepted ? 'المبلغ كان محجوز عند إنزال' : null;
+      ? (p.isBuyer ? 'قبل البائع الطلب وهو يجهّزه' : 'جهّز الطلب وسلّمه')
+      : accepted ? 'كان المبلغ محجوزاً لدى إنزال' : null;
 
   const held: Stage = {
-    key: 'held', title: 'محجوز بالوسيط', sub: heldSub,
+    key: 'held', title: 'محجوز لدى الوسيط', sub: heldSub,
     state: status === 'paid' || status === 'accepted' ? 'current' : status === 'cancelled' ? 'problem' : 'done',
   };
   const delivered: Stage = {
@@ -59,12 +59,12 @@ export function stagesFor(p: {
       : status === 'completed' || status === 'refunded' || status === 'disputed' ? 'done' : 'todo',
   };
   const final: Stage = status === 'disputed'
-    ? { key: 'final', title: 'نزاع', sub: 'المبلغ مجمّد و«دعم إنزال» بيراجع', state: 'problem' }
+    ? { key: 'final', title: 'نزاع', sub: 'المبلغ مجمّد و«دعم إنزال» يراجع', state: 'problem' }
     : status === 'refunded'
-      ? { key: 'final', title: 'انرجع المبلغ', sub: 'انحل النزاع لصالح المشتري', state: 'problem' }
+      ? { key: 'final', title: 'أُعيد المبلغ', sub: 'حُسم النزاع لصالح المشتري', state: 'problem' }
       : status === 'cancelled'
-        ? { key: 'final', title: 'انلغى الطلب', sub: 'المبلغ رجع للمحفظة', state: 'problem' }
-        : { key: 'final', title: 'مكتمل', sub: status === 'completed' ? 'المبلغ انحوّل للبائع' : null, state: status === 'completed' ? 'done' : 'todo' };
+        ? { key: 'final', title: 'أُلغي الطلب', sub: 'عاد المبلغ إلى المحفظة', state: 'problem' }
+        : { key: 'final', title: 'مكتمل', sub: status === 'completed' ? 'حُوّل المبلغ إلى البائع' : null, state: status === 'completed' ? 'done' : 'todo' };
 
   // A cancelled order never reached delivery.
   if (status === 'cancelled') delivered.state = 'todo';

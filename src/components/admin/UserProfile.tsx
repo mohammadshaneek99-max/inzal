@@ -16,7 +16,7 @@ import { Act, type AdminAct } from './parts';
 
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
 const statusAr: Record<string, string> = {
-  paid: 'مدفوع', accepted: 'مقبول', delivered: 'مسلّم', completed: 'مكتمل', disputed: 'نزاع', refunded: 'مسترجع', cancelled: 'ملغي',
+  paid: 'مدفوع', accepted: 'مقبول', delivered: 'مسلّم', completed: 'مكتمل', disputed: 'نزاع', refunded: 'مُسترَد', cancelled: 'ملغي',
 };
 
 function Section({ title, icon, children }: { title: string; icon: 'person' | 'game-controller' | 'finger-print' | 'wallet' | 'storefront' | 'globe' | 'phone-portrait' | 'receipt' | 'chatbubbles' | 'warning'; children: React.ReactNode }) {
@@ -61,9 +61,9 @@ export function UserProfile({ userId, act, onClose }: { userId: string; act: Adm
 
   return (
     <View style={{ gap: space(3) }}>
-      <Tap label="رجوع للقائمة" onPress={onClose} style={styles.back}>
+      <Tap label="العودة إلى القائمة" onPress={onClose} style={styles.back}>
         <Ionicons name="arrow-forward" size={18} color={colors.text} />
-        <Label size={14} weight="bold">رجوع للمستخدمين</Label>
+        <Label size={14} weight="bold">العودة إلى المستخدمين</Label>
       </Tap>
 
       <Section title="الحساب" icon="person">
@@ -74,19 +74,19 @@ export function UserProfile({ userId, act, onClose }: { userId: string; act: Adm
           {u.banned && <Pill tone="gold" icon="ban">محظور</Pill>}
           {u.onHold && <Pill tone="gold" icon="pause">موقوف (بلاغ)</Pill>}
         </View>
-        <Line k="الإيميل" v={u.email} mono />
+        <Line k="البريد الإلكتروني" v={u.email} mono />
         <Line k="التليفون" v={u.phone} mono />
         <Line k="انضم" v={day(u.joined)} />
         <Line k="آخر دخول" v={day(u.lastSignIn)} />
         <Line k="طلبات شراء / بيع" v={`${u.counts.bought} / ${u.counts.sold}`} />
-        <Line k="نزاعات / بلاغات نصب عليه" v={`${u.counts.disputes} / ${u.counts.reportsAgainst}`} />
+        <Line k="نزاعات / بلاغات احتيال عليه" v={`${u.counts.disputes} / ${u.counts.reportsAgainst}`} />
       </Section>
 
       {u.flags.length > 0 && (
         <Section title="علامات مفتوحة" icon="warning">
           {u.flags.map((f) => (
             <View key={f.id} style={styles.line}>
-              <Label size={13} color={colors.warn}>{f.kind === 'level_drop' ? `حاول ينزّل الليفل من ${String(f.detail.from)} لـ ${String(f.detail.to)}` : f.kind === 'false_fraud_reports' ? `${String(f.detail.count)} بلاغات نصب كاذبة (آخرها الطلب ${String(f.detail.order_number)})` : f.kind}</Label>
+              <Label size={13} color={colors.warn}>{f.kind === 'level_drop' ? `حاول خفض المستوى من ${String(f.detail.from)} لـ ${String(f.detail.to)}` : f.kind === 'false_fraud_reports' ? `${String(f.detail.count)} بلاغات احتيال كاذبة (آخرها الطلب ${String(f.detail.order_number)})` : f.kind}</Label>
               <View style={{ flex: 1 }} />
               <Label size={11} color={colors.muted}>{ago(f.at)}</Label>
               <Act label="تمّت المراجعة" tone="plain" onPress={() => act(async () => { await adminResolveFlag(f.id); await reload(); })} />
@@ -98,18 +98,18 @@ export function UserProfile({ userId, act, onClose }: { userId: string; act: Adm
       <Section title="حساب ببجي" icon="game-controller">
         {u.player ? <>
           <Line k="الـ ID" v={u.player.playerId} mono />
-          <Line k="الاسم باللعبة" v={u.player.gameName} />
-          <Line k="الليفل" v={u.player.level} mono />
+          <Line k="الاسم في اللعبة" v={u.player.gameName} />
+          <Line k="المستوى" v={u.player.level} mono />
           {u.player.names.length > 0 && <Label size={12} color={colors.warn}>{`أسماء قديمة: ${u.player.names.map((n) => n.name).join('، ')}`}</Label>}
-          {shotUrl ? <Image source={{ uri: shotUrl }} style={styles.shot} contentFit="contain" accessibilityLabel="سكرين بروفايل اللعبة" /> : null}
+          {shotUrl ? <Image source={{ uri: shotUrl }} style={styles.shot} contentFit="contain" accessibilityLabel="لقطة شاشة ملف اللعبة" /> : null}
           <View style={{ gap: space(2), marginTop: space(2) }}>
-            <Label size={13} weight="bold">تغيير الـ ID (عن طريق الدعم)</Label>
-            <Field placeholder="الـ ID الجديد" keyboardType="number-pad" value={newId} onChangeText={(t) => setNewId(t.replace(/\D/g, ''))} />
-            <Field placeholder="السبب (بينسجّل)" value={why} onChangeText={setWhy} />
-            <Act label="غيّر الـ ID" tone="no" onPress={/^\d{5,15}$/.test(newId) && why.trim().length >= 5
+            <Label size={13} weight="bold">تغيير المعرّف (ID) (عن طريق الدعم)</Label>
+            <Field placeholder="المعرّف (ID) الجديد" keyboardType="number-pad" value={newId} onChangeText={(t) => setNewId(t.replace(/\D/g, ''))} />
+            <Field placeholder="السبب (يُسجَّل)" value={why} onChangeText={setWhy} />
+            <Act label="تغيير المعرّف (ID)" tone="no" onPress={/^\d{5,15}$/.test(newId) && why.trim().length >= 5
               ? () => act(async () => { await adminSetPlayerId(u.id, newId, why.trim()); setNewId(''); setWhy(''); await reload(); }) : undefined} />
           </View>
-        </> : <Label size={13} color={colors.muted}>ما سجّل حساب ببجي لسا.</Label>}
+        </> : <Label size={13} color={colors.muted}>لم يسجّل حساب ببجي بعد.</Label>}
       </Section>
 
       <Section title="توثيق الهوية" icon="finger-print">
@@ -119,11 +119,11 @@ export function UserProfile({ userId, act, onClose }: { userId: string; act: Adm
           <Line k="الوثيقة" v={docTypeNames[u.verification.docType]} />
           {u.verification.rejectReason && <Line k="سبب الرفض" v={u.verification.rejectReason} />}
           {docUrl ? <Image source={{ uri: docUrl }} style={styles.shot} contentFit="cover" accessibilityLabel="صورة الوثيقة" /> : null}
-          <Act label="شغّل فيديو التحقق" tone="plain" onPress={async () => {
+          <Act label="تشغيل فيديو التحقق" tone="plain" onPress={async () => {
             const [v] = await signedUrls('verification', [u.verification!.videoPath]);
             if (v) Linking.openURL(v);
           }} />
-        </> : <Label size={13} color={colors.muted}>ما وثّق هويته.</Label>}
+        </> : <Label size={13} color={colors.muted}>لم يوثّق هويته.</Label>}
       </Section>
 
       {u.wallet && (
@@ -147,7 +147,7 @@ export function UserProfile({ userId, act, onClose }: { userId: string; act: Adm
       )}
 
       <Section title="الدخول (IP والجهاز)" icon="globe">
-        {u.sessions.length === 0 && <Label size={13} color={colors.muted}>ما في جلسات مسجّلة.</Label>}
+        {u.sessions.length === 0 && <Label size={13} color={colors.muted}>لا توجد جلسات مسجّلة.</Label>}
         {u.sessions.map((s, i) => (
           <View key={i} style={styles.session}>
             <View style={styles.line}>
@@ -161,7 +161,7 @@ export function UserProfile({ userId, act, onClose }: { userId: string; act: Adm
       </Section>
 
       <Section title="الأجهزة" icon="phone-portrait">
-        {u.devices.length === 0 && <Label size={13} color={colors.muted}>ما في أجهزة مسجّلة.</Label>}
+        {u.devices.length === 0 && <Label size={13} color={colors.muted}>لا توجد أجهزة مسجّلة.</Label>}
         {u.devices.map((d, i) => (
           <View key={i} style={styles.line}>
             <Label size={13} weight="bold">{d.platform}</Label>
@@ -173,7 +173,7 @@ export function UserProfile({ userId, act, onClose }: { userId: string; act: Adm
       </Section>
 
       <Section title="الطلبات" icon="receipt">
-        {orders.length === 0 && <Label size={13} color={colors.muted}>ما في طلبات.</Label>}
+        {orders.length === 0 && <Label size={13} color={colors.muted}>لا توجد طلبات.</Label>}
         {orders.map((o) => (
           <Tap key={o.number} label={o.number} onPress={() => router.push(`/order/${o.number}`)} style={styles.line}>
             <Num size={13}>{o.number}</Num>
@@ -187,8 +187,8 @@ export function UserProfile({ userId, act, onClose }: { userId: string; act: Adm
       </Section>
 
       <Section title="المحادثات" icon="chatbubbles">
-        <Label size={12} color={colors.warn}>كل محادثة بتفتحها بتنسجّل بسجل الإدارة باسمك.</Label>
-        {convs.length === 0 && <Label size={13} color={colors.muted}>ما في محادثات.</Label>}
+        <Label size={12} color={colors.warn}>كل محادثة تفتحها تُسجَّل في سجل الإدارة باسمك.</Label>
+        {convs.length === 0 && <Label size={13} color={colors.muted}>لا توجد محادثات.</Label>}
         {convs.map((c) => (
           <Tap key={c.id} label={c.other} onPress={() => router.push({ pathname: '/chat/[id]', params: { id: c.id, admin: '1' } })} style={styles.line}>
             <Ionicons name="chatbubble-outline" size={15} color={colors.icon} />

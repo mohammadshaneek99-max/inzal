@@ -14,7 +14,7 @@ export function VideoEmbed({ video }: { video: VideoLink }) {
     <View style={[styles.box, { height }]}>
       {Platform.OS === 'web'
         ? createElement('iframe', {
-            src: video.embed, title: 'فيديو المخزن', allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen',
+            src: video.embed, title: 'فيديو المخزون', allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen',
             allowFullScreen: true, style: { border: 0, width: frameWidth, height },
           })
         : (

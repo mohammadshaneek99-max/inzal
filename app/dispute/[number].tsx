@@ -23,7 +23,7 @@ function DisputeScreen() {
 
   const submit = async () => {
     if (!isLive) return;
-    if (details.trim().length < 10) { setError('اشرح المشكلة بـ 10 أحرف على الأقل عشان «دعم إنزال» يقدر يساعدك.'); return; }
+    if (details.trim().length < 10) { setError('اشرح المشكلة في 10 أحرف على الأقل ليتمكن «دعم إنزال» من مساعدتك.'); return; }
     setBusy(true); setError(null);
     try {
       const id = await orderIdByNumber(number);
@@ -58,13 +58,13 @@ function DisputeScreen() {
         <Pressable accessibilityRole="button" accessibilityLabel={ar.dispute.proof} style={styles.upload}
           onPress={async () => { const picked = await pickMedia({ max: 6 - files.length }); setFiles((f) => [...f, ...picked].slice(0, 6)); }}>
           <Ionicons name="cloud-upload-outline" size={28} color={colors.icon} />
-          <Label size={14} weight="bold" color={colors.textSoft}>{files.length ? `أضف صور (${files.length}/6)` : 'أرفق صور الدليل (لحد 6)'}</Label>
-          <Label size={11} color={colors.muted}>لقطات شاشة للمحادثة، الحساب، أو رسالة اللعبة</Label>
+          <Label size={14} weight="bold" color={colors.textSoft}>{files.length ? `إضافة صور (${files.length}/6)` : 'أرفق صور الإثبات (حتى 6)'}</Label>
+          <Label size={11} color={colors.muted}>لقطات شاشة للمحادثة أو الحساب أو رسالة اللعبة</Label>
         </Pressable>
         {files.length > 0 && (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
             {files.map((f) => (
-              <Pressable key={f.uri} accessibilityLabel="شيل الصورة" onPress={() => setFiles((x) => x.filter((y) => y.uri !== f.uri))}>
+              <Pressable key={f.uri} accessibilityLabel="إزالة الصورة" onPress={() => setFiles((x) => x.filter((y) => y.uri !== f.uri))}>
                 <Image source={{ uri: f.uri }} style={styles.thumb} contentFit="cover" />
               </Pressable>
             ))}

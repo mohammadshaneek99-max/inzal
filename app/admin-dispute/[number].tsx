@@ -36,7 +36,7 @@ function AdminDisputeScreen() {
   const [history, setHistory] = useState<AdminListingHistory | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  if (profile?.role !== 'admin') return <Screen><ScreenHeader title="ملف النزاع" /><EmptyState text="للإدارة بس" icon="lock-closed-outline" /></Screen>;
+  if (profile?.role !== 'admin') return <Screen><ScreenHeader title="ملف النزاع" /><EmptyState text="للإدارة فقط" icon="lock-closed-outline" /></Screen>;
   if (!d) return <Screen><ScreenHeader title="ملف النزاع" /><Label color={colors.muted} align="center">...</Label></Screen>;
 
   const refund = decision === 'buyer' ? d.total : decision === 'seller' ? 0 : Math.min(d.total, Math.max(0, Number(partial) || 0));
@@ -54,17 +54,17 @@ function AdminDisputeScreen() {
         <Label size={16} weight="heavy">{d.title}</Label>
         <View style={styles.row}><Label size={13} color={colors.muted} style={{ flex: 1 }}>{`المشتري: ${d.buyer}`}</Label><Num size={18} color={colors.gold}>{usd(d.total)}</Num></View>
         <Label size={13} color={colors.muted}>{`المتجر: ${d.store}`}</Label>
-        {d.status !== 'disputed' && <Label size={13} color={colors.success}>{`انحسم: ${d.resolutionNote ?? ''}${d.refunded ? ` • استرجاع ${usd(d.refunded)}` : ''}`}</Label>}
+        {d.status !== 'disputed' && <Label size={13} color={colors.success}>{`صدر القرار: ${d.resolutionNote ?? ''}${d.refunded ? ` • استرجاع ${usd(d.refunded)}` : ''}`}</Label>}
       </Card>
 
       <View style={{ gap: space(3), marginTop: space(3) }}>
         <Section title="سبب النزاع (المشتري)"><Label size={14} color={colors.textSoft}>{d.reason ?? '—'}</Label></Section>
-        <Section title="رد البائع"><Label size={14} color={colors.textSoft}>{d.sellerResponse ?? 'ما رد لسا'}</Label></Section>
+        <Section title="رد البائع"><Label size={14} color={colors.textSoft}>{d.sellerResponse ?? 'لم يرد بعد'}</Label></Section>
         <Section title="ملاحظة وإثبات التسليم">
           <Label size={14} color={colors.textSoft}>{d.deliveryNote ?? '—'}</Label>
           {proofs.some(Boolean) && <View style={styles.images}>{proofs.filter(Boolean).map((u) => <Image key={u} source={{ uri: u }} style={styles.img} contentFit="cover" />)}</View>}
         </Section>
-        <Section title="قائمة الفحص (اللي أشّر عليه المشتري)">
+        <Section title="قائمة الفحص (ما أشّر عليه المشتري)">
           {checklistFor(d.deliveryMethod).map((it) => {
             const on = d.checklist.includes(it.key);
             return (
@@ -74,7 +74,7 @@ function AdminDisputeScreen() {
               </View>
             );
           })}
-          {d.checklist.length === 0 && <Label size={12} color={colors.muted}>ما أكّد الاستلام (النزاع انفتح قبل).</Label>}
+          {d.checklist.length === 0 && <Label size={12} color={colors.muted}>لم يؤكد الاستلام (فُتح النزاع قبل ذلك).</Label>}
         </Section>
         {d.snapshotSpecs && (
           <Section title="المواصفات وقت الشراء">
@@ -88,9 +88,9 @@ function AdminDisputeScreen() {
         )}
         {d.listingId && (
           <Section title="الحساب">
-            <Button label="افتح الإعلان" icon="pricetag-outline" variant="outline" onPress={() => router.push(`/listing/${d.listingId}`)} />
+            <Button label="فتح الإعلان" icon="pricetag-outline" variant="outline" onPress={() => router.push(`/listing/${d.listingId}`)} />
             {!history ? (
-              <Button label="اعرض سجل الحساب (Player ID والبيعات السابقة)" icon="time-outline" variant="outline"
+              <Button label="عرض سجل الحساب (Player ID والمبيعات السابقة)" icon="time-outline" variant="outline"
                 onPress={() => fetchAdminListingHistory(d.listingId!).then(setHistory).catch((e) => setError(errorText(e)))} />
             ) : (
               <View style={{ gap: 4 }}>
@@ -107,25 +107,25 @@ function AdminDisputeScreen() {
         {evidence.some(Boolean) && (
           <Section title="أدلة النزاع"><View style={styles.images}>{evidence.filter(Boolean).map((u) => <Image key={u} source={{ uri: u }} style={styles.img} contentFit="cover" />)}</View></Section>
         )}
-        {d.conversationId && <Button label="ادخل محادثة الطلب كـ «دعم إنزال»" icon="chatbubbles" variant="outline" onPress={() => router.push(`/chat/${d.conversationId}`)} />}
+        {d.conversationId && <Button label="الدخول إلى محادثة الطلب بصفة «دعم إنزال»" icon="chatbubbles" variant="outline" onPress={() => router.push(`/chat/${d.conversationId}`)} />}
 
         {d.status === 'disputed' && (
           <Card style={{ gap: space(3), borderColor: colors.gold + '66' }}>
             <View style={styles.row}><Ionicons name="hammer" size={18} color={colors.gold} /><Label size={15} weight="heavy">الحكم</Label></View>
             <View style={styles.wrap}>
-              <Chip label="رجّع كامل المبلغ للمشتري" active={decision === 'buyer'} onPress={() => setDecision('buyer')} />
-              <Chip label="الحق مع البائع" active={decision === 'seller'} onPress={() => setDecision('seller')} />
+              <Chip label="إعادة المبلغ كاملاً إلى المشتري" active={decision === 'buyer'} onPress={() => setDecision('buyer')} />
+              <Chip label="الحق للبائع" active={decision === 'seller'} onPress={() => setDecision('seller')} />
               <Chip label="استرجاع جزئي" active={decision === 'partial'} onPress={() => setDecision('partial')} />
             </View>
-            {decision === 'partial' && <Field label={`المبلغ اللي برجع للمشتري (أقل من ${usd(d.total)})`} keyboardType="decimal-pad" value={partial} onChangeText={setPartial} />}
-            <Field label="سبب الحكم (بيوصل للطرفين)" multiline value={note} onChangeText={setNote} />
-            <Label size={12} color={colors.muted}>{`المشتري بيسترجع ${usd(refund)}، والبائع بياخذ ${usd(d.total - refund)} ناقص العمولة.`}</Label>
+            {decision === 'partial' && <Field label={`المبلغ المُعاد إلى المشتري (أقل من ${usd(d.total)})`} keyboardType="decimal-pad" value={partial} onChangeText={setPartial} />}
+            <Field label="سبب القرار (يصل إلى الطرفين)" multiline value={note} onChangeText={setNote} />
+            <Label size={12} color={colors.muted}>{`يسترد المشتري ${usd(refund)}، ويحصل البائع على ${usd(d.total - refund)} مخصوماً منه العمولة.`}</Label>
             {error && <Label size={13} color={colors.danger}>{error}</Label>}
-            <Button label={busy ? '...' : 'نفّذ الحكم'} icon="checkmark-done" variant="gold" onPress={busy || !canSubmit ? undefined : () => setConfirm(true)} />
+            <Button label={busy ? '...' : 'تنفيذ القرار'} icon="checkmark-done" variant="gold" onPress={busy || !canSubmit ? undefined : () => setConfirm(true)} />
           </Card>
         )}
       </View>
-      <ConfirmDialog visible={confirm} danger title="تنفيذ الحكم نهائي" message={`استرجاع ${usd(refund)} للمشتري من ${usd(d.total)}.`}
+      <ConfirmDialog visible={confirm} danger title="تنفيذ القرار نهائي" message={`استرجاع ${usd(refund)} للمشتري من ${usd(d.total)}.`}
         confirmLabel="نفّذ" onCancel={() => setConfirm(false)} onConfirm={() => { setConfirm(false); submit(); }} />
     </Screen>
   );

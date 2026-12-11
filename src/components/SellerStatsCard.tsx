@@ -40,11 +40,11 @@ export function SellerStatsCard({ s }: { s: MySellerStats }) {
       </View>
 
       <View style={styles.grid}>
-        <Stat label="مبيعات آخر 30 يوم" value={String(s.sales30d)} />
-        <Stat label="إيراد آخر 30 يوم" value={money(s.revenue30d)} color={colors.gold} />
+        <Stat label="مبيعات آخر 30 يوماً" value={String(s.sales30d)} />
+        <Stat label="إيراد آخر 30 يوماً" value={money(s.revenue30d)} color={colors.gold} />
         <Stat label="نسبة الإكمال" value={pct(s.completionRate)} color={s.completionRate != null && s.completionRate < 0.8 ? colors.warn : colors.success} />
         <Stat label="سرعة قبول الطلب" value={minutes(s.acceptMinutes)} />
-        <Stat label="سرعة الرد بالمحادثة" value={minutes(s.chatMinutes)} />
+        <Stat label="سرعة الرد في المحادثة" value={minutes(s.chatMinutes)} />
         <Stat label="نسبة النزاعات" value={pct(s.disputeRate)} color={s.disputeRate != null && s.disputeRate > 0.1 ? colors.danger : undefined} />
       </View>
 
@@ -54,7 +54,7 @@ export function SellerStatsCard({ s }: { s: MySellerStats }) {
           <Num size={13} color={nearLimit ? colors.warn : colors.text}>{`${s.activeListings} / ${s.maxActiveListings}`}</Num>
         </View>
         <View style={styles.bar}><View style={[styles.fill, { width: `${used * 100}%`, backgroundColor: nearLimit ? colors.warn : colors.primary }]} /></View>
-        <Label size={11} color={colors.muted}>{`أعلى سعر لمنتج بمستواك: ${money(s.maxListingPrice)}`}</Label>
+        <Label size={11} color={colors.muted}>{`أعلى سعر لمنتج في مستواك: ${money(s.maxListingPrice)}`}</Label>
       </View>
     </Card>
   );

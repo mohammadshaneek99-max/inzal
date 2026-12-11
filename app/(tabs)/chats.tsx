@@ -19,10 +19,10 @@ export default function ChatsScreen() {
   return (
     <Screen onRefresh={needsSignIn ? undefined : reload}>
       <ScreenHeader title={ar.chats.title} back={false} />
-      {needsSignIn ? <SignInPrompt text="سجّل دخولك عشان تشوف محادثاتك" /> : <>
+      {needsSignIn ? <SignInPrompt text="سجّل الدخول لعرض محادثاتك" /> : <>
       <ErrorRetry error={error} onRetry={reload} />
       {!error && loading && conversations.length === 0 && <SkeletonRows />}
-      {!error && !loading && conversations.length === 0 && <EmptyState text="ما في محادثات لسا. بتقدر تسأل أي بائع من صفحة المنتج." icon="chatbubbles-outline" />}
+      {!error && !loading && conversations.length === 0 && <EmptyState text="لا توجد محادثات بعد. يمكنك مراسلة أي بائع من صفحة المنتج." icon="chatbubbles-outline" />}
       <View style={{ gap: space(2) }}>
         {conversations.map((c) => (
           <Tap key={c.id} label={`${c.name}: ${c.last}`} onPress={() => router.push(`/chat/${c.id}`)} scaleTo={0.98}>

@@ -28,7 +28,7 @@ function CreditLine({ gross }: { gross: number }) {
   if (!(gross > 0)) return null;
   return (
     <Label size={13} color={colors.gold}>
-      {`رح يوصل محفظتك $${creditForGross(gross).toFixed(2)} • عمولة الشحن $${feeForGross(gross).toFixed(2)}`}
+      {`سيصل إلى محفظتك $${creditForGross(gross).toFixed(2)} • عمولة الشحن $${feeForGross(gross).toFixed(2)}`}
     </Label>
   );
 }
@@ -39,10 +39,10 @@ function FeeCalculator() {
   const n = Number(want.replace(',', '.'));
   return (
     <Card style={{ gap: space(2), borderColor: colors.gold, marginBottom: space(3) }}>
-      <Label size={15} weight="heavy">بدك كم يوصل محفظتك؟</Label>
+      <Label size={15} weight="heavy">كم تريد أن يصل إلى محفظتك؟</Label>
       <Field icon="wallet-outline" keyboardType="decimal-pad" placeholder="مثلاً 50" value={want} onChangeText={setWant} />
       {n > 0 && <Label size={14} weight="bold">{`حوّل $${grossForNet(n).toFixed(2)} (منها $${(grossForNet(n) - n).toFixed(2)} عمولة شحن)`}</Label>}
-      <Label size={12} color={colors.muted}>عمولة الشحن: نص دولار تحت 10$، ودولار على كل 100$. أسعار المنتجات بتضل زي ما هي بالضبط.</Label>
+      <Label size={12} color={colors.muted}>عمولة الشحن: نصف دولار لما دون 10$، ودولار عن كل 100$. تبقى أسعار المنتجات كما هي تماماً.</Label>
     </Card>
   );
 }
@@ -137,12 +137,12 @@ function CliqForm({ deposit }: { deposit: CliqDeposit }) {
     return (
       <Card style={[styles.addressCard, { alignItems: 'center' }]}>
         <Ionicons name="time-outline" size={36} color={colors.gold} />
-        <Label size={15} weight="heavy" align="center">الشحن بكليك بيتفعّل قريباً</Label>
-        <Label size={13} color={colors.muted} align="center">لحد هداك الوقت بتقدر تشحن بـ USDT.</Label>
+        <Label size={15} weight="heavy" align="center">الشحن عبر كليك يُفعَّل قريباً</Label>
+        <Label size={13} color={colors.muted} align="center">إلى ذلك الحين يمكنك الشحن بـ USDT.</Label>
       </Card>
     );
   }
-  if (done) return <Done reference={done} text="رح نراجع التحويل وبينضاف الرصيد بعد التأكيد. بتتابع حالته بسجل المعاملات." />;
+  if (done) return <Done reference={done} text="سنراجع التحويل ويُضاف الرصيد بعد التأكيد. تابع حالته في سجل المعاملات." />;
 
   const copy = async () => {
     await Clipboard.setStringAsync(deposit.alias ?? '');
@@ -165,7 +165,7 @@ function CliqForm({ deposit }: { deposit: CliqDeposit }) {
   return (
     <>
       <Card style={styles.addressCard}>
-        <Label size={15} weight="heavy">1. حوّل بالدينار على كليك لهالاسم المستعار</Label>
+        <Label size={15} weight="heavy">1. حوّل بالدينار عبر كليك إلى هذا الاسم المستعار</Label>
         <View style={styles.addressRow}>
           <Num size={16} color={colors.text} style={{ flex: 1, textAlign: textEnd }}>{deposit.alias}</Num>
           <Pressable accessibilityRole="button" accessibilityLabel="نسخ الاسم المستعار" onPress={copy} style={styles.copyBtn}>
@@ -176,8 +176,8 @@ function CliqForm({ deposit }: { deposit: CliqDeposit }) {
         <Label size={12} color={colors.muted}>{`أقل شحن ${minJod} دينار ($${deposit.min}). الدولار = ${deposit.jodPerUsd} دينار.`}</Label>
       </Card>
       <Card style={[styles.addressCard, { gap: space(4) }]}>
-        <Label size={15} weight="heavy">2. عبّي معلومات التحويل</Label>
-        <Field label="المبلغ اللي حوّلته (دينار)" icon="cash-outline" keyboardType="decimal-pad" value={jod} onChangeText={setJod} />
+        <Label size={15} weight="heavy">2. أدخل معلومات التحويل</Label>
+        <Field label="المبلغ الذي حوّلته (دينار)" icon="cash-outline" keyboardType="decimal-pad" value={jod} onChangeText={setJod} />
         <CreditLine gross={usd} />
         <Field label="رقم مرجع التحويل (من إشعار البنك)" icon="receipt-outline" autoCapitalize="characters" autoCorrect={false}
           value={ref} onChangeText={setRef} />
@@ -185,14 +185,14 @@ function CliqForm({ deposit }: { deposit: CliqDeposit }) {
         <Pressable accessibilityRole="button" onPress={pick} style={styles.proofBox}>
           {proof ? <Image source={{ uri: proof.uri }} style={styles.proofImg} contentFit="contain" />
             : <Ionicons name="image-outline" size={30} color={colors.textSoft} />}
-          <Label size={13} weight="bold" color={colors.textSoft}>{proof ? 'غيّر صورة الإثبات' : 'ارفع صورة إثبات التحويل (إجباري)'}</Label>
+          <Label size={13} weight="bold" color={colors.textSoft}>{proof ? 'تغيير صورة الإثبات' : 'ارفع صورة إثبات التحويل (إلزامي)'}</Label>
         </Pressable>
         {error && <Label size={13} color={colors.danger}>{error}</Label>}
         <Button label={busy ? '...' : 'أرسلت المبلغ'} icon="send" onPress={busy || !ready ? undefined : submit} />
       </Card>
       <View style={styles.warning}>
         <Ionicons name="alert-circle-outline" size={24} color={colors.warn} />
-        <Label size={13} color={colors.textSoft} style={{ flex: 1 }}>الرصيد بينضاف بعد ما الإدارة تتأكد إنه التحويل وصل. أي إثبات مزوّر بيوقف الحساب.</Label>
+        <Label size={13} color={colors.textSoft} style={{ flex: 1 }}>يُضاف الرصيد بعد أن تتأكد الإدارة من وصول التحويل. أي إثبات مزوّر يوقف الحساب.</Label>
       </View>
     </>
   );
@@ -223,14 +223,14 @@ function UsdtForm({ address, min }: { address: string; min: number }) {
   return (
     <>
       <Card style={[styles.addressCard, { gap: space(4) }]}>
-        <Label size={15} weight="heavy">1. قديش بدك يوصل محفظتك؟</Label>
+        <Label size={15} weight="heavy">1. كم تريد أن يصل إلى محفظتك؟</Label>
         <Field label="المبلغ بالدولار" icon="logo-usd" keyboardType="decimal-pad" value={want} onChangeText={setWant}
-          placeholder={`أقل إشي ${min}`} />
+          placeholder={`الحد الأدنى ${min}`} />
         {net > 0 && net < min && <Label size={12} color={colors.danger}>{`أقل شحن $${min}.`}</Label>}
         {error && <Label size={13} color={colors.danger}>{error}</Label>}
-        <Button label={busy ? '...' : 'احجزلي مبلغ التحويل'} icon="lock-closed" onPress={busy || !(net >= min) ? undefined : reserve} />
+        <Button label={busy ? '...' : 'حجز مبلغ التحويل'} icon="lock-closed" onPress={busy || !(net >= min) ? undefined : reserve} />
         <Label size={12} color={colors.muted}>
-          بنعطيك مبلغ خاص فيك (مثلاً 51.37) تحوّله بالضبط خلال ساعة، وأول ما يوصل بينضاف رصيدك لحاله. ما في رقم عملية تكتبه.
+          نعطيك مبلغاً خاصاً بك (مثلاً 51.37) تحوّله تماماً خلال ساعة، ويُضاف رصيدك تلقائياً فور وصوله. لا حاجة إلى إدخال رقم عملية.
         </Label>
       </Card>
       <View style={styles.warning}>
@@ -257,20 +257,20 @@ function UsdtSend({ intent, onNew }: { intent: UsdtIntent; onNew: () => void }) 
   return (
     <>
       <Card style={[styles.addressCard, { gap: space(3), borderColor: colors.gold }]}>
-        <Label size={15} weight="heavy">حوّل هالمبلغ بالضبط</Label>
+        <Label size={15} weight="heavy">حوّل هذا المبلغ تماماً</Label>
         <View style={styles.addressRow}>
           <Num size={28} color={colors.gold} style={{ flex: 1, textAlign: textEnd }}>{`${intent.amount.toFixed(2)} USDT`}</Num>
-          <Pressable accessibilityRole="button" accessibilityLabel="انسخ المبلغ" onPress={() => copy('amount')} style={styles.copyBtn}>
+          <Pressable accessibilityRole="button" accessibilityLabel="نسخ المبلغ" onPress={() => copy('amount')} style={styles.copyBtn}>
             <Ionicons name={copied === 'amount' ? 'checkmark' : 'copy-outline'} size={20} color={colors.text} />
           </Pressable>
         </View>
-        <Label size={13} color={colors.textSoft}>{`رح يوصل محفظتك $${intent.credit.toFixed(2)} • عمولة الشحن $${(intent.amount - intent.credit).toFixed(2)}`}</Label>
+        <Label size={13} color={colors.textSoft}>{`سيصل إلى محفظتك $${intent.credit.toFixed(2)} • عمولة الشحن $${(intent.amount - intent.credit).toFixed(2)}`}</Label>
         <Label size={13} color={colors.danger}>
-          لازم يوصل المبلغ بالضبط زي ما هو، بدون زيادة ولا نقصان. إذا المنصة بتخصم رسوم سحب، حط الرسوم فوق المبلغ.
+          يجب أن يصل المبلغ كما هو تماماً دون زيادة أو نقصان. إن كانت المنصة تخصم رسوم سحب، فأضف الرسوم فوق المبلغ.
         </Label>
       </Card>
       <Card style={[styles.addressCard, { gap: space(3) }]}>
-        <Label size={15} weight="heavy">على هالعنوان (شبكة TRC20 بس)</Label>
+        <Label size={15} weight="heavy">إلى هذا العنوان (شبكة TRC20 فقط)</Label>
         <View style={styles.addressRow}>
           <Num size={13} color={colors.textSoft} style={{ flex: 1, textAlign: textEnd }}>{intent.address}</Num>
           <Pressable accessibilityRole="button" accessibilityLabel={ar.topup.copy} onPress={() => copy('address')} style={styles.copyBtn}>
@@ -282,9 +282,9 @@ function UsdtSend({ intent, onNew }: { intent: UsdtIntent; onNew: () => void }) 
         <Label size={13} color={colors.muted}>{left > 0 ? 'الحجز صالح لمدة' : 'انتهى وقت الحجز'}</Label>
         {left > 0 && <Num size={24}>{`${mm}:${String(ss).padStart(2, '0')}`}</Num>}
         <Label size={12} color={colors.muted} style={{ textAlign: 'center' }}>
-          {`أول ما يتأكد التحويل على الشبكة (عادةً دقيقة أو دقيقتين) بينضاف رصيدك وبيوصلك إشعار. رقم الطلب: ${intent.reference}`}
+          {`فور تأكيد التحويل على الشبكة (عادةً دقيقة أو دقيقتان) يُضاف رصيدك ويصلك إشعار. رقم الطلب: ${intent.reference}`}
         </Label>
-        {left <= 0 && <Button label="احجز مبلغ جديد" icon="refresh" onPress={onNew} />}
+        {left <= 0 && <Button label="حجز مبلغ جديد" icon="refresh" onPress={onNew} />}
       </Card>
     </>
   );
@@ -314,10 +314,10 @@ function Topup() {
         <Card style={styles.returnCard}>
           <Ionicons name="cart-outline" size={22} color={colors.gold} />
           <View style={{ flex: 1, gap: 2 }}>
-            <Label size={14} weight="bold">{need ? `ناقصك $${need} لإكمال طلبك` : 'اشحن وكمّل طلبك'}</Label>
-            <Label size={12} color={colors.textSoft}>المنتج مش محجوز. لما يوصل الرصيد ارجع واضغط شراء.</Label>
+            <Label size={14} weight="bold">{need ? `ناقصك $${need} لإكمال طلبك` : 'اشحن وأكمل طلبك'}</Label>
+            <Label size={12} color={colors.textSoft}>المنتج غير محجوز. عند وصول الرصيد عُد واضغط «شراء».</Label>
           </View>
-          <Button size="sm" label="رجوع للمنتج" onPress={goBack} />
+          <Button size="sm" label="العودة إلى المنتج" onPress={goBack} />
         </Card>
       )}
       <View style={styles.methods}>
@@ -332,16 +332,16 @@ function Topup() {
       {method === 'cliq' && (cliq ? <CliqForm deposit={cliq} /> : !cliqLoading && (
         <Card style={[styles.addressCard, { alignItems: 'center' }]}>
           <Ionicons name="time-outline" size={36} color={colors.gold} />
-          <Label size={15} weight="heavy" align="center">الشحن بكليك مش متاح هسه</Label>
-          <Label size={13} color={colors.muted} align="center">اشحن بـ USDT لحد ما يرجع.</Label>
+          <Label size={15} weight="heavy" align="center">الشحن عبر كليك غير متاح حالياً</Label>
+          <Label size={13} color={colors.muted} align="center">اشحن بـ USDT إلى أن يعود.</Label>
         </Card>
       ))}
 
       {method === 'usdt' && (deposit ? <UsdtForm address={deposit.address} min={deposit.min} /> : (
         <Card style={[styles.addressCard, { alignItems: 'center' }]}>
           <Ionicons name="time-outline" size={36} color={colors.gold} />
-          <Label size={15} weight="heavy" align="center">الشحن المباشر بـ USDT مش متاح هسه</Label>
-          <Label size={13} color={colors.muted} align="center">اشحن بكليك لحد ما يرجع.</Label>
+          <Label size={15} weight="heavy" align="center">الشحن المباشر بـ USDT غير متاح حالياً</Label>
+          <Label size={13} color={colors.muted} align="center">اشحن عبر كليك إلى أن يعود.</Label>
         </Card>
       ))}
 
@@ -352,12 +352,12 @@ function Topup() {
               <Ionicons name="checkmark-circle" size={44} color={colors.success} />
               <Label size={16} weight="heavy" align="center">وصل طلب الشحن</Label>
               <Num size={15} color={colors.gold}>{sentRef}</Num>
-              <Label size={13} color={colors.muted} align="center">رح ينضاف الرصيد أول ما يتأكد التحويل. احتفظ بالرقم.</Label>
+              <Label size={13} color={colors.muted} align="center">يُضاف الرصيد فور تأكيد التحويل. احتفظ بالرقم.</Label>
             </Card>
           ) : (
             <>
               <Label size={13} color={colors.muted}>{ar.topup.agentNote}</Label>
-              {agents.length === 0 && <Label size={14} color={colors.textSoft} align="center">ما في وكلاء متاحين هسه.</Label>}
+              {agents.length === 0 && <Label size={14} color={colors.textSoft} align="center">لا يوجد وكلاء متاحون حالياً.</Label>}
               {agents.map((a) => (
                 <Pressable key={a.id} accessibilityRole="button" onPress={() => setPicked(picked?.id === a.id ? null : a)}>
                   <Card active={picked?.id === a.id} style={styles.agent}>
@@ -384,7 +384,7 @@ function Topup() {
               <Label size={14} weight="bold">{m.name}</Label>
               <Label size={12} color={colors.muted}>
                 {m.active && m.topup
-                  ? `${m.topupFeePercent > 0 ? `عمولة ${m.topupFeePercent}%` : 'عمولة نص دولار تحت $10، ودولار على كل $100'} • أقل شحن $${m.topupMin}${m.eta ? ` • ${m.eta}` : ''}`
+                  ? `${m.topupFeePercent > 0 ? `عمولة ${m.topupFeePercent}%` : 'عمولة نصف دولار لما دون $10، ودولار عن كل $100'} • الحد الأدنى للشحن $${m.topupMin}${m.eta ? ` • ${m.eta}` : ''}`
                   : m.note ?? 'قريباً'}
               </Label>
             </View>

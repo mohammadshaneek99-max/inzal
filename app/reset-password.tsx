@@ -50,13 +50,13 @@ export default function ResetPassword() {
   return (
     <Screen>
       <View style={{ alignItems: 'center', marginTop: space(14), gap: space(3) }}>
-        <Label size={22} weight="heavy" align="center">كلمة سر جديدة</Label>
-        {state === 'loading' && <Label size={14} color={colors.muted} align="center">لحظة، عم نتأكد من الرابط…</Label>}
+        <Label size={22} weight="heavy" align="center">كلمة مرور جديدة</Label>
+        {state === 'loading' && <Label size={14} color={colors.muted} align="center">لحظة، نتحقق من الرابط…</Label>}
         {state === 'failed' && (
           <>
-            <Label size={14} color={colors.danger} align="center">الرابط انتهت صلاحيته أو انستعمل قبل.</Label>
+            <Label size={14} color={colors.danger} align="center">انتهت صلاحية الرابط أو استُخدم من قبل.</Label>
             <Pressable accessibilityRole="button" onPress={() => router.replace('/forgot-password')}>
-              <Label size={14} weight="bold" color={colors.primaryBright} align="center">اطلب رمز جديد</Label>
+              <Label size={14} weight="bold" color={colors.primaryBright} align="center">طلب رمز جديد</Label>
             </Pressable>
           </>
         )}

@@ -56,7 +56,7 @@ function Bubble({ m, seen, onReply, onRetry }: { m: ChatMessage; seen: boolean; 
   }
   return (
     <Pressable onLongPress={m.pending || m.failed ? undefined : () => { tick(); onReply(); }} delayLongPress={280}
-      onPress={m.failed ? onRetry : undefined} accessibilityHint={m.failed ? 'اضغط لإعادة الإرسال' : 'اضغط مطوّل للرد'}
+      onPress={m.failed ? onRetry : undefined} accessibilityHint={m.failed ? 'اضغط لإعادة الإرسال' : 'اضغط مطوّلاً للرد'}
       style={[styles.bubble, m.mine ? styles.mine : styles.theirs, m.pending && { opacity: 0.6 }, m.failed && { borderWidth: 1, borderColor: colors.danger }]}>
       {m.replyTo && (
         <View style={styles.quote}>
@@ -67,10 +67,10 @@ function Bubble({ m, seen, onReply, onRetry }: { m: ChatMessage; seen: boolean; 
       {m.attachments && m.attachments.length > 0 && <Attachments paths={m.attachments} />}
       <Label size={15}>{m.body}</Label>
       <View style={[styles.meta, m.mine ? { alignSelf: 'flex-end' } : { alignSelf: 'flex-start' }]}>
-        <Label size={11} color={m.failed ? colors.danger : colors.muted}>{m.failed ? 'ما انبعتت • اضغط لإعادة الإرسال' : m.pending ? 'عم تنبعت...' : m.at}</Label>
+        <Label size={11} color={m.failed ? colors.danger : colors.muted}>{m.failed ? 'لم تُرسَل • اضغط لإعادة الإرسال' : m.pending ? 'جارٍ الإرسال...' : m.at}</Label>
         {m.mine && !m.pending && !m.failed && (
           <Ionicons name={seen ? 'checkmark-done' : 'checkmark'} size={15} color={seen ? colors.primary : colors.muted}
-            accessibilityLabel={seen ? 'انقرأت' : 'انبعتت'} />
+            accessibilityLabel={seen ? 'قُرئت' : 'أُرسلت'} />
         )}
       </View>
     </Pressable>
@@ -79,11 +79,11 @@ function Bubble({ m, seen, onReply, onRetry }: { m: ChatMessage; seen: boolean; 
 
 // One tap fills the box for the store side; the seller can still edit before sending.
 const QUICK_REPLIES = [
-  'أهلاً، المنتج متوفر. اطلبه من التطبيق وبسلّمك فوراً.',
-  'استلمت طلبك، شغّال عليه هسه.',
-  'سلّمت الطلب، افحصه وأكّد الاستلام من صفحة الطلب.',
-  'ابعتلي الـ Player ID من صفحة الطلب لو سمحت.',
-  'السعر نهائي، والدفع بيضل محجوز عند الوسيط لحد ما تأكد.',
+  'أهلاً، المنتج متوفر. اطلبه من التطبيق وسأسلّمه لك فوراً.',
+  'استلمت طلبك وأعمل عليه الآن.',
+  'سلّمت الطلب. افحصه وأكّد الاستلام من صفحة الطلب.',
+  'أرسل إليّ معرّف اللاعب (Player ID) من صفحة الطلب من فضلك.',
+  'السعر نهائي، ويبقى المبلغ محجوزاً لدى الوسيط إلى أن تؤكد.',
 ];
 
 function ChatScreen() {
@@ -209,10 +209,10 @@ function ChatScreen() {
       </View>
       {menu && convo && (
         <View style={styles.menu}>
-          {convo.iAmBuyer && <ReportButton storeId={convo.storeId} listingId={convo.listingId} label="بلّغ عن هالمتجر" />}
+          {convo.iAmBuyer && <ReportButton storeId={convo.storeId} listingId={convo.listingId} label="الإبلاغ عن هذا المتجر" />}
           <Pressable accessibilityRole="button" onPress={() => (block.iBlocked ? toggleBlock() : setConfirmBlock(true))} style={styles.menuRow}>
             <Ionicons name={block.iBlocked ? 'lock-open-outline' : 'ban-outline'} size={16} color={colors.danger} />
-            <Label size={13} color={colors.danger}>{block.iBlocked ? 'فك الحظر' : 'احظر هالشخص'}</Label>
+            <Label size={13} color={colors.danger}>{block.iBlocked ? 'فك الحظر' : 'حظر هذا الشخص'}</Label>
           </Pressable>
         </View>
       )}
@@ -228,7 +228,7 @@ function ChatScreen() {
         <Pressable accessibilityRole="button" onPress={() => router.push(`/listing/${convo.listingId}`)} style={styles.orderBar}>
           <Ionicons name="pricetag-outline" size={18} color={colors.icon} />
           <Label size={13} color={colors.textSoft} numberOfLines={1} style={{ flex: 1 }}>{convo.listingTitle ?? 'المنتج'}</Label>
-          <Label size={13} weight="bold" color={colors.primaryBright}>اعرض المنتج</Label>
+          <Label size={13} weight="bold" color={colors.primaryBright}>عرض المنتج</Label>
         </Pressable>
       ) : null}
       <View style={{ flex: 1 }}>
@@ -258,12 +258,12 @@ function ChatScreen() {
         {adminView ? (
           <View style={[styles.composer, { justifyContent: 'center' }]}>
             <Ionicons name="eye-outline" size={16} color={colors.warn} />
-            <Label size={12} color={colors.warn}>عرض إدارة • هالفتحة انسجّلت بسجل الإدارة</Label>
+            <Label size={12} color={colors.warn}>عرض إداري • سُجّل هذا الفتح في سجل الإدارة</Label>
           </View>
         ) : blocked ? (
           <View style={[styles.composer, { justifyContent: 'center' }]}>
             <Label size={13} color={colors.muted} align="center">
-              {block.iBlocked ? 'حظرت هالشخص، فما بتقدروا تتراسلوا. بتقدر تفك الحظر من ⋮ فوق.' : 'ما بتقدر تراسل هالشخص هسه.'}
+              {block.iBlocked ? 'حظرت هذا الشخص، فلا يمكنكما التراسل. يمكنك رفع الحظر من ⋮ في الأعلى.' : 'لا يمكنك مراسلة هذا الشخص حالياً.'}
             </Label>
           </View>
         ) : (
@@ -302,7 +302,7 @@ function ChatScreen() {
           </View>
         )}
       </View>
-      <ConfirmDialog visible={confirmBlock} danger title="تحظر هالشخص؟" message="ما رح يقدر يبعتلك رسائل، ولا إنت إله، لحد ما تفك الحظر."
+      <ConfirmDialog visible={confirmBlock} danger title="حظر هذا الشخص؟" message="لن يتمكن من مراسلتك ولن تتمكن من مراسلته إلى أن ترفع الحظر."
         confirmLabel="احظر" onCancel={() => setConfirmBlock(false)} onConfirm={toggleBlock} />
     </Screen>
   );

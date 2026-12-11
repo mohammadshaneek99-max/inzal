@@ -51,8 +51,8 @@ function ApplyScreen() {
         <ScreenHeader title="افتح متجرك" />
         <Card style={{ alignItems: 'center', gap: space(3), marginTop: space(6) }}>
           <Ionicons name="storefront" size={48} color={colors.success} />
-          <Label size={17} weight="heavy" align="center">عندك متجر مفعّل</Label>
-          <Button label="روح للوحة متجري" icon="speedometer" onPress={() => router.replace('/seller')} style={{ alignSelf: 'stretch' }} />
+          <Label size={17} weight="heavy" align="center">لديك متجر مفعّل</Label>
+          <Button label="الانتقال إلى لوحة متجري" icon="speedometer" onPress={() => router.replace('/seller')} style={{ alignSelf: 'stretch' }} />
         </Card>
       </Screen>
     );
@@ -64,7 +64,7 @@ function ApplyScreen() {
         <Card style={{ alignItems: 'center', gap: space(3), marginTop: space(6) }}>
           <Ionicons name="time-outline" size={48} color={colors.gold} />
           <Label size={17} weight="heavy" align="center">طلبك قيد المراجعة</Label>
-          <Label size={13} color={colors.textSoft} align="center">{`بعثته ${app.when}. بيوصلك إشعار أول ما الإدارة ترد.`}</Label>
+          <Label size={13} color={colors.textSoft} align="center">{`أُرسل ${app.when}. سيصلك إشعار فور رد الإدارة.`}</Label>
         </Card>
       </Screen>
     );
@@ -78,7 +78,7 @@ function ApplyScreen() {
         <Card style={{ alignItems: 'center', gap: space(3), marginTop: space(6) }}>
           <Ionicons name="checkmark-circle" size={52} color={colors.success} />
           <Label size={18} weight="heavy" align="center">وصل طلبك</Label>
-          <Label size={14} color={colors.textSoft} align="center">الإدارة بتراجع الطلب وبنبلغك أول ما يتفعّل متجرك.</Label>
+          <Label size={14} color={colors.textSoft} align="center">تراجع الإدارة الطلب، وسنبلغك فور تفعيل متجرك.</Label>
         </Card>
       </Screen>
     );
@@ -87,12 +87,12 @@ function ApplyScreen() {
   return (
     <Screen>
       <ScreenHeader title="افتح متجرك" />
-      <Label size={14} color={colors.textSoft}>فتح المتجر مجاني. بتدفع عمولة بس على كل بيعة.</Label>
+      <Label size={14} color={colors.textSoft}>فتح المتجر مجاني. تدفع عمولة على كل عملية بيع فقط.</Label>
       {app?.status === 'rejected' && (
         <Card style={{ gap: space(1), marginTop: space(3), borderColor: colors.danger }}>
-          <Label size={14} weight="heavy" color={colors.danger}>انرفض طلبك السابق</Label>
+          <Label size={14} weight="heavy" color={colors.danger}>رُفض طلبك السابق</Label>
           {app.reason && <Label size={13} color={colors.textSoft}>{app.reason}</Label>}
-          <Label size={12} color={colors.muted}>عدّل اللي لازم وقدّم من جديد.</Label>
+          <Label size={12} color={colors.muted}>عدّل المطلوب ثم قدّم الطلب من جديد.</Label>
         </Card>
       )}
       <View style={{ gap: space(4), marginTop: space(4) }}>
@@ -107,18 +107,18 @@ function ApplyScreen() {
           <Card style={{ flexDirection: 'row', gap: space(3), alignItems: 'flex-start', borderColor: colors.warn }}>
             <Ionicons name="earth" size={22} color={colors.warn} />
             <Label size={13} color={colors.textSoft} style={{ flex: 1 }}>
-              {`متجرك رح يكون «تاجر دولي». لحد ما توثّق بهوية أردنية: سعر المنتج الواحد بحد أعلى $${INTERNATIONAL_PRICE_CAP}، وأرباحك بتضل محجوزة ضعف مدة الضمان قبل ما تقدر تسحبها.`}
+              {`سيكون متجرك «تاجراً دولياً». إلى أن توثّقه بهوية أردنية: الحد الأعلى لسعر المنتج الواحد $${INTERNATIONAL_PRICE_CAP}، وتبقى أرباحك محجوزة ضعف مدة الضمان قبل أن تتمكن من سحبها.`}
             </Label>
           </Card>
         )}
-        <Label size={14} weight="bold" color={colors.textSoft}>شو بتبيع؟</Label>
+        <Label size={14} weight="bold" color={colors.textSoft}>ماذا تبيع؟</Label>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
           {storeKinds.map((k) => <Chip key={k.key} label={k.label} active={picked.includes(k.key)} onPress={() => toggle(k.key)} />)}
         </View>
         <Field label="ملاحظات (اختياري)" multiline value={note} onChangeText={setNote} />
       </View>
       {error && <Label size={14} color={colors.danger} align="center" style={{ marginTop: space(3) }}>{error}</Label>}
-      <Button label={busy ? '...' : 'أرسل الطلب'} icon="send" variant="gold" style={{ marginTop: space(5) }} onPress={busy ? undefined : submit} />
+      <Button label={busy ? '...' : 'إرسال الطلب'} icon="send" variant="gold" style={{ marginTop: space(5) }} onPress={busy ? undefined : submit} />
     </Screen>
   );
 }

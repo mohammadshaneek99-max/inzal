@@ -64,8 +64,8 @@ export default function CartScreen() {
   const pay = async () => {
     if (!session) { router.push({ pathname: '/login', params: { returnTo: '/cart' } }); return; }
     if (!payable.length) return;
-    if (!idOk) { setError('اكتب الـ ID تبعك بببجي (أرقام بس، من 5 لـ 15 رقم).'); return; }
-    if (hasPopularity && !popOpen) { setError('أكّد إنه الشعبية مفتوحة عندك قبل الدفع.'); return; }
+    if (!idOk) { setError('أدخل معرّفك (ID) في ببجي (أرقام فقط، من 5 إلى 15 رقماً).'); return; }
+    if (hasPopularity && !popOpen) { setError('أكّد أن الشعبية مفتوحة لديك قبل الدفع.'); return; }
     if (shortBy > 0) return;
     setBusy(true); setError(null);
     try {
@@ -91,7 +91,7 @@ export default function CartScreen() {
     return (
       <Screen>
         <ScreenHeader title="السلة" />
-        <EmptyState text="سلتك فاضية. أضف منتجات من أي متجر وادفع مرة وحدة." icon="cart-outline" />
+        <EmptyState text="سلتك فارغة. أضف منتجات من أي متجر وادفع مرة واحدة." icon="cart-outline" />
         <Button label="تصفّح الأقسام" icon="grid-outline" variant="outline" onPress={() => router.replace('/')} style={{ marginTop: space(6) }} />
       </Screen>
     );
@@ -105,7 +105,7 @@ export default function CartScreen() {
             <Label size={15} weight="bold" style={{ flex: 1 }}>{`الإجمالي (${payable.length} منتج)`}</Label>
             <Num size={22} color={colors.gold}>{money(total)}</Num>
           </View>
-          {code !== 'USD' && <Label size={12} color={colors.muted}>{`بينخصم بالدولار: ${usd(total)}`}</Label>}
+          {code !== 'USD' && <Label size={12} color={colors.muted}>{`يُخصم بالدولار: ${usd(total)}`}</Label>}
           {session && shortBy > 0 && (
             <Card style={styles.short}>
               <Ionicons name="wallet-outline" size={22} color={colors.warn} />
@@ -116,10 +116,10 @@ export default function CartScreen() {
             </Card>
           )}
           {error && <Label size={13} color={colors.danger} align="center">{error}</Label>}
-          <Button label={busy ? '...' : session ? `ادفع مرة وحدة عبر الوسيط • ${money(total)}` : 'سجّل دخولك للدفع'}
+          <Button label={busy ? '...' : session ? `ادفع مرة واحدة عبر الوسيط • ${money(total)}` : 'سجّل الدخول للدفع'}
             icon="shield-checkmark" variant="gold"
             onPress={busy || (session && (shortBy > 0 || !payable.length)) ? undefined : pay} />
-          <Label size={12} color={colors.textSoft} align="center">كل منتج بيصير طلب مستقل بالوسيط، إله فحص ونزاع خاص فيه.</Label>
+          <Label size={12} color={colors.textSoft} align="center">يصبح كل منتج طلباً مستقلاً لدى الوسيط، له فحصه ونزاعه الخاص.</Label>
         </View>
       }>
       <ScreenHeader title={`السلة (${cart.count})`} />
@@ -141,8 +141,8 @@ export default function CartScreen() {
                 <View style={{ flex: 1, gap: 4 }}>
                   <Label size={14} weight="bold" numberOfLines={2}>{l.title}</Label>
                   <Num size={16} color={colors.gold}>{money(p.price)}</Num>
-                  {changed && <Label size={11} color={colors.warn}>{`السعر تغيّر من ${money(l.price)}`}</Label>}
-                  {!p.available && <Label size={12} color={colors.danger}>{p.own ? 'هاد منتج من متجرك' : 'المنتج انباع أو صار مش متاح'}</Label>}
+                  {changed && <Label size={11} color={colors.warn}>{`تغيّر السعر من ${money(l.price)}`}</Label>}
+                  {!p.available && <Label size={12} color={colors.danger}>{p.own ? 'هذا منتج من متجرك' : 'المنتج مُباع أو لم يعد متاحاً'}</Label>}
                 </View>
                 <Pressable accessibilityRole="button" accessibilityLabel={`شيل ${l.title} من السلة`} hitSlop={10} onPress={() => cart.remove(l.listingId)}>
                   <Ionicons name="trash-outline" size={20} color={colors.danger} />
@@ -154,19 +154,19 @@ export default function CartScreen() {
       ))}
 
       {unavailable.length > 0 && (
-        <Button label={`شيل المنتجات غير المتاحة (${unavailable.length})`} icon="trash-outline" variant="outline"
+        <Button label={`إزالة المنتجات غير المتاحة (${unavailable.length})`} icon="trash-outline" variant="outline"
           onPress={() => cart.removeMany(unavailable.map((u) => u.line.listingId))} />
       )}
 
       {needsId && (
         <View style={{ marginTop: space(4), gap: space(2) }}>
-          <Field label="الـ ID تبعك بببجي" icon="person-outline" keyboardType="number-pad" value={playerUid} onChangeText={setPlayerUid}
+          <Field label="معرّفك (ID) في ببجي" icon="person-outline" keyboardType="number-pad" value={playerUid} onChangeText={setPlayerUid}
             placeholder="5123456789" maxLength={15} />
-          <Label size={12} color={colors.muted}>بيوصل للتجار اللي منتجاتهم بتنشحن على الـ ID (شدات، شعبية، خدمات).</Label>
+          <Label size={12} color={colors.muted}>يصل إلى التجار الذين تُشحن منتجاتهم على المعرّف (شدات، شعبية، خدمات).</Label>
           {idLines.length > 1 && idLines.map((p) => (
             <Field key={p.line.listingId} label={`ID مختلف لـ «${p.line.title}» (اختياري)`} keyboardType="number-pad" maxLength={15}
               value={lineIds[p.line.listingId] ?? ''} onChangeText={(v) => setLineIds((x) => ({ ...x, [p.line.listingId]: v }))}
-              placeholder="فاضي = نفس الـ ID فوق" />
+              placeholder="فارغ = المعرّف نفسه أعلاه" />
           ))}
         </View>
       )}
@@ -174,7 +174,7 @@ export default function CartScreen() {
         <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: popOpen }} onPress={() => setPopOpen((v) => !v)}
           style={{ flexDirection: 'row', alignItems: 'center', gap: space(2), marginTop: space(3) }}>
           <Ionicons name={popOpen ? 'checkbox' : 'square-outline'} size={22} color={popOpen ? colors.success : colors.warn} />
-          <Label size={13} color={colors.textSoft} style={{ flex: 1 }}>الشعبية مفتوحة عندي (من الإعدادات ← الخصوصية)، عشان التاجر يقدر يرسلها.</Label>
+          <Label size={13} color={colors.textSoft} style={{ flex: 1 }}>الشعبية مفتوحة لديّ (من الإعدادات ← الخصوصية) ليتمكن التاجر من إرسالها.</Label>
         </Pressable>
       )}
     </Screen>

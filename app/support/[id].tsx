@@ -42,7 +42,7 @@ function TicketScreen() {
         <View style={styles.badge}><Ionicons name="headset" size={18} color={colors.primary} /></View>
         <View style={{ flex: 1 }}>
           <Label size={14} weight="heavy">دعم إنزال</Label>
-          <Label size={11} color={colors.muted}>{open ? 'منرد عليك بأسرع وقت، والرد بيوصلك هون مباشرة' : 'المحادثة مسكّرة'}</Label>
+          <Label size={11} color={colors.muted}>{open ? 'نرد عليك في أسرع وقت، ويصلك الرد هنا مباشرة' : 'المحادثة مغلقة'}</Label>
         </View>
         <Num size={12} color={colors.muted}>{t.number}</Num>
       </View>
@@ -59,25 +59,25 @@ function TicketScreen() {
         {sending && (
           <View style={[styles.bubble, styles.mine, { opacity: 0.6 }]}>
             <Label size={15}>{sending}</Label>
-            <Label size={11} color={colors.muted} align="end">عم تنبعت...</Label>
+            <Label size={11} color={colors.muted} align="end">جارٍ الإرسال...</Label>
           </View>
         )}
         {error && <Label size={13} color={colors.danger} align="center">{error}</Label>}
         {open && (
           <Pressable accessibilityRole="button" onPress={() => closeTicket(t.id).then(reload).catch((e) => setError(errorText(e)))} style={{ alignSelf: 'center', padding: space(2) }}>
-            <Label size={12} color={colors.muted} style={{ textDecorationLine: 'underline' }}>انحلّت مشكلتي، سكّر المحادثة</Label>
+            <Label size={12} color={colors.muted} style={{ textDecorationLine: 'underline' }}>حُلّت مشكلتي، أغلق المحادثة</Label>
           </Pressable>
         )}
       </ScrollView>
       {open ? (
         <View style={styles.composer}>
-          <TextInput value={text} onChangeText={setText} placeholder="اكتب رسالتك للدعم" placeholderTextColor={colors.muted}
-            style={[styles.input, { maxHeight: 120 }]} multiline accessibilityLabel="رسالة للدعم" />
+          <TextInput value={text} onChangeText={setText} placeholder="اكتب رسالتك إلى الدعم" placeholderTextColor={colors.muted}
+            style={[styles.input, { maxHeight: 120 }]} multiline accessibilityLabel="رسالة إلى الدعم" />
           <Pressable accessibilityRole="button" accessibilityLabel="أرسل" onPress={send} style={[styles.sendBtn, !text.trim() && { opacity: 0.5 }]}>
             <Ionicons name="send" size={18} color={colors.onPrimary} style={{ transform: [{ scaleX: -1 }] }} />
           </Pressable>
         </View>
-      ) : <Label size={13} color={colors.muted} align="center" style={{ padding: space(4) }}>المحادثة مسكّرة. افتح وحدة جديدة إذا احتجت.</Label>}
+      ) : <Label size={13} color={colors.muted} align="center" style={{ padding: space(4) }}>المحادثة مغلقة. افتح محادثة جديدة عند الحاجة.</Label>}
     </Screen>
   );
 }

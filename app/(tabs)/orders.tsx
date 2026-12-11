@@ -29,7 +29,7 @@ export default function OrdersScreen() {
     <Screen onRefresh={needsSignIn ? undefined : reload}>
       <ScreenHeader title={ar.orders.title} back={false} />
       {!needsSignIn && <ErrorRetry error={error} onRetry={reload} />}
-      {needsSignIn ? <SignInPrompt text="سجّل دخولك عشان تشوف طلباتك" /> : <>
+      {needsSignIn ? <SignInPrompt text="سجّل الدخول لعرض طلباتك" /> : <>
       <Segmented<Side> value={side} onChange={setSide}
         options={[{ key: 'buy', label: ar.orders.buying }, { key: 'sell', label: ar.orders.selling, badge: waiting }]} />
       <View style={{ gap: space(3), marginTop: space(4) }}>

@@ -64,11 +64,11 @@ function TransactionsScreen() {
         options={[{ key: 'requests', label: 'الشحن والسحب', badge: pending }, { key: 'ledger', label: 'حركات المحفظة' }]} />
       <View style={{ gap: space(2), marginTop: space(4) }}>
         {tab === 'requests' && (txs.length === 0 && !loading
-          ? <EmptyState text="ما في طلبات شحن أو سحب لسا" icon="swap-vertical-outline" />
+          ? <EmptyState text="لا توجد طلبات شحن أو سحب بعد" icon="swap-vertical-outline" />
           : txs.map((t) => <TxRow key={t.id} t={t} methods={methods} />))}
         {tab === 'requests' && <LoadMore hasMore={hasMore} loading={loading && txs.length > 0} onPress={loadMore} />}
         {tab === 'ledger' && (wallet.ledger.length === 0
-          ? <EmptyState text="ما في حركات لسا" />
+          ? <EmptyState text="لا توجد حركات بعد" />
           : wallet.ledger.map((l) => (
             <Card key={l.id} style={styles.row}>
               <Label size={14} weight="bold" style={{ flex: 1 }}>{l.title}</Label>

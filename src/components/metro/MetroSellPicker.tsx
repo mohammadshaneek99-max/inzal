@@ -50,7 +50,7 @@ export function MetroSellPicker({ items, value, onChange }: {
   return (
     <View style={{ gap: space(4) }}>
       <View style={{ gap: space(2) }}>
-        <Label size={15} weight="heavy">شو بتبيع؟</Label>
+        <Label size={15} weight="heavy">ماذا تبيع؟</Label>
         <View style={styles.wrap}>
           {groups.map((g) => <Chip key={g.key} label={g.label} active={group === g.key} onPress={() => pickGroup(g.key)} />)}
         </View>
@@ -79,7 +79,7 @@ export function MetroSellPicker({ items, value, onChange }: {
             })}
           </View>
         )}
-        {current?.rare && <Label size={12} color={colors.gold}>النوادر بيبيعها بس متجر موثّق بالهوية.</Label>}
+        {current?.rare && <Label size={12} color={colors.gold}>النوادر لا يبيعها إلا متجر موثّق بالهوية.</Label>}
       </View>
 
       {current && hasSkins(current.kind) && (
@@ -101,7 +101,7 @@ export function MetroSellPicker({ items, value, onChange }: {
       {current && traits.length > 0 && (
         <View style={{ gap: space(2) }}>
           <Label size={15} weight="heavy">{`الميزات (${value.traits.length} من ${MAX_TRAITS})`}</Label>
-          <Label size={12} color={colors.muted}>علّم الميزات اللي على الغرض باللعبة. كل ميزة بتطلع نجمة على الكرت.</Label>
+          <Label size={12} color={colors.muted}>حدّد الميزات الموجودة على الغرض في اللعبة. تظهر كل ميزة نجمةً على البطاقة.</Label>
           <View style={styles.wrap}>
             {traits.map((t) => {
               const on = value.traits.includes(t.key);
@@ -137,8 +137,8 @@ export function MetroStashForm({ value, onChange }: { value: MetroStash; onChang
       <View style={styles.stashHead}>
         <StashArt size={64} />
         <View style={{ flex: 1, gap: 2 }}>
-          <Label size={15} weight="heavy">شو بالمخزون؟</Label>
-          <Label size={12} color={colors.muted}>اكتب العدد، والمشتري بيشوف ملخّص على الكرت. ارفع صور المخزون من اللعبة تحت.</Label>
+          <Label size={15} weight="heavy">ماذا في المخزون؟</Label>
+          <Label size={12} color={colors.muted}>أدخل العدد، ويرى المشتري ملخصاً على البطاقة. ارفع صور المخزون من اللعبة في الأسفل.</Label>
         </View>
       </View>
       <View style={styles.wrap}>

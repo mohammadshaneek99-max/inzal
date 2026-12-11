@@ -47,6 +47,6 @@ export function parseVideoUrl(input: string | null | undefined): VideoLink | nul
 export function videoUrlProblem(input: string): string | null {
   if (!input.trim()) return null;
   if (parseVideoUrl(input)) return null;
-  if (/vm\.tiktok\.com|vt\.tiktok\.com/.test(input)) return 'افتح رابط تيك توك المختصر بالمتصفح وانسخ الرابط الكامل (فيه /video/).';
-  return 'الرابط لازم يكون فيديو من YouTube أو TikTok.';
+  if (/vm\.tiktok\.com|vt\.tiktok\.com/.test(input)) return 'افتح رابط تيك توك المختصر في المتصفح وانسخ الرابط الكامل (يتضمن /video/).';
+  return 'الرابط يجب أن يكون فيديو من YouTube أو TikTok.';
 }

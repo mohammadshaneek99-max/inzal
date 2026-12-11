@@ -23,7 +23,7 @@ function NotificationsScreen() {
     <Screen>
       <ScreenHeader title="الإشعارات" />
       <View style={{ gap: space(2) }}>
-        {items.length === 0 && <EmptyState text="ما في إشعارات لسا" icon="notifications-off-outline" />}
+        {items.length === 0 && <EmptyState text="لا توجد إشعارات بعد" icon="notifications-off-outline" />}
         {items.map((n) => (
           <Pressable key={n.id} accessibilityRole="button" disabled={!n.href} onPress={() => n.href && router.push(n.href as never)}>
             <Card style={[styles.row, !n.read && styles.unread]}>

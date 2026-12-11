@@ -29,12 +29,12 @@ export function AccountCard() {
   const dirty = cleanUser !== (acc.username ?? '') || phone.trim() !== (acc.phone ?? '');
 
   const save = async () => {
-    if (!isLive) { setMsg({ ok: true, text: 'انحفظ.' }); return; }
+    if (!isLive) { setMsg({ ok: true, text: 'حُفظ.' }); return; }
     setBusy(true); setMsg(null);
     try {
       if (cleanUser && cleanUser !== (acc.username ?? '')) await setUsername(cleanUser);
       if (phone.trim() !== (acc.phone ?? '')) await setMyPhone(phone.trim());
-      setMsg({ ok: true, text: 'انحفظ.' });
+      setMsg({ ok: true, text: 'حُفظ.' });
       reload();
     } catch (e) {
       setMsg({ ok: false, text: errorText(e) });
@@ -52,11 +52,11 @@ export function AccountCard() {
       <Field label="اسم المستخدم" icon="at" value={cleanUser} onChangeText={setUser} autoCapitalize="none" autoCorrect={false}
         editable={!locked || !acc.username} placeholder="مثلاً shaneek_99" />
       <Label size={12} color={colors.muted} style={{ marginTop: -space(2) }}>
-        {locked && acc.username ? `بتقدر تغيّره بعد ${days} يوم.` : 'فريد إلك، أحرف إنجليزي صغيرة وأرقام و _ و . (من 3 لـ 20).'}
+        {locked && acc.username ? `يمكنك تغييره بعد ${days} يوم.` : 'خاص بك وحدك: أحرف إنجليزية صغيرة وأرقام و _ و . (من 3 إلى 20).'}
       </Label>
-      <Field label="رقم التليفون" icon="call-outline" value={phone} onChangeText={(t) => setPhone(t.replace(/[^0-9+]/g, '').slice(0, 16))}
+      <Field label="رقم الهاتف" icon="call-outline" value={phone} onChangeText={(t) => setPhone(t.replace(/[^0-9+]/g, '').slice(0, 16))}
         keyboardType="phone-pad" placeholder="0791234567" />
-      <Label size={12} color={colors.muted} style={{ marginTop: -space(2) }}>خاص فيك، ما بيظهر لحدا. التفعيل برسالة بيجي قريباً.</Label>
+      <Label size={12} color={colors.muted} style={{ marginTop: -space(2) }}>خاص بك ولا يظهر لأحد. التفعيل برسالة نصية قريباً.</Label>
 
       <Tap label="توثيق الهوية" onPress={() => router.push('/verify')} style={styles.verify} scaleTo={0.98}>
         <Ionicons name={verif?.status === 'approved' ? 'shield-checkmark' : 'finger-print'} size={20}

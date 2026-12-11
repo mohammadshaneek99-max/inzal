@@ -14,19 +14,19 @@ import { storeStatusName } from './StoreClosing';
 type Run = (fn: () => Promise<void>) => Promise<void>;
 
 const statusNames: Record<string, string> = {
-  open: 'جديد', under_review: 'قيد المراجعة', resolved_banned: 'انحظر المتجر', resolved_no_action: 'بدون إجراء', rejected_false: 'بلاغ كاذب',
+  open: 'جديد', under_review: 'قيد المراجعة', resolved_banned: 'حُظر المتجر', resolved_no_action: 'بدون إجراء', rejected_false: 'بلاغ كاذب',
 };
 
 /** Evidence photos attached to a report, opened on demand from the private bucket. */
 function Evidence({ paths }: { paths: string[] }) {
   const [urls, setUrls] = useState<string[] | null>(null);
   if (paths.length === 0) return <Label size={12} color={colors.muted}>بدون صور إثبات.</Label>;
-  if (!urls) return <Act label={`شوف الإثباتات (${paths.length})`} tone="plain" onPress={async () => setUrls(await signedUrls('evidence', paths))} />;
+  if (!urls) return <Act label={`عرض الإثباتات (${paths.length})`} tone="plain" onPress={async () => setUrls(await signedUrls('evidence', paths))} />;
   return (
     <View style={styles.shots}>
       {urls.map((u, i) => (u
         ? <Pressable key={i} accessibilityRole="imagebutton" accessibilityLabel={`إثبات ${i + 1}`} onPress={() => Linking.openURL(u)}><Image source={{ uri: u }} style={styles.shot} contentFit="cover" /></Pressable>
-        : <Label key={i} size={12} color={colors.danger}>ما انفتحت</Label>))}
+        : <Label key={i} size={12} color={colors.danger}>تعذّر فتحها</Label>))}
     </View>
   );
 }
@@ -46,13 +46,13 @@ function ReportCard({ r, run }: { r: AdminReport; run: (fn: () => Promise<void>)
         <Label size={14} weight="bold" color={colors.primaryBright}>{`المتجر: ${r.store} (${storeStatusName(r.storeStatus)})`}</Label>
       </Pressable>
       <Label size={12} color={r.storeBans > 0 || r.storeReports - r.storeFalse > 2 ? colors.warn : colors.muted}>
-        {`بلاغات على هالمتجر: ${r.storeReports} • كاذبة: ${r.storeFalse} • انتهت بحظر: ${r.storeBans}`}
+        {`بلاغات على هذا المتجر: ${r.storeReports} • كاذبة: ${r.storeFalse} • انتهت بالحظر: ${r.storeBans}`}
       </Label>
       <Label size={13} color={colors.textSoft}>{`المبلّغ: ${r.reporter || 'بدون اسم'}`}</Label>
       <Label size={12} color={r.reporterFalse > 0 ? colors.warn : colors.muted}>{`بلاغاته كلها: ${r.reporterReports} • منها كاذبة: ${r.reporterFalse}`}</Label>
       {r.listingId && (
         <Pressable accessibilityRole="link" onPress={() => router.push(`/listing/${r.listingId}`)}>
-          <Label size={13} color={colors.primaryBright}>{`المنتج: ${r.listingTitle ?? 'افتح المنتج'}`}</Label>
+          <Label size={13} color={colors.primaryBright}>{`المنتج: ${r.listingTitle ?? 'فتح المنتج'}`}</Label>
         </Pressable>
       )}
       {r.details ? <Label size={13} color={colors.textSoft}>{r.details}</Label> : null}
@@ -60,10 +60,10 @@ function ReportCard({ r, run }: { r: AdminReport; run: (fn: () => Promise<void>)
 
       {waiting ? (
         <>
-          <Field placeholder="سبب الحظر (بيظهر للعامة، 5 أحرف أو أكثر)" value={reason} onChangeText={setReason} />
+          <Field placeholder="سبب الحظر (يظهر للعموم، 5 أحرف أو أكثر)" value={reason} onChangeText={setReason} />
           <View style={styles.acts}>
             {r.status === 'open' && <Act label="قيد المراجعة" tone="plain" onPress={() => run(() => decideReport(r.id, 'under_review', ''))} />}
-            <Act label="احظر المتجر" tone="no" onPress={reason.trim().length < 5 ? undefined : () => run(() => decideReport(r.id, 'resolved_banned', reason.trim(), reason.trim()))} />
+            <Act label="حظر المتجر" tone="no" onPress={reason.trim().length < 5 ? undefined : () => run(() => decideReport(r.id, 'resolved_banned', reason.trim(), reason.trim()))} />
             <Act label="بدون إجراء" tone="plain" onPress={() => run(() => decideReport(r.id, 'resolved_no_action', ''))} />
             <Act label="بلاغ كاذب" tone="plain" onPress={() => run(() => decideReport(r.id, 'rejected_false', 'بلاغ كاذب'))} />
           </View>
@@ -95,13 +95,13 @@ export function ReportsAdmin({ act }: { act: Run }) {
           <Label size={12} color={colors.muted}>{`سبب الحظر: ${a.reason} • ${a.when}`}</Label>
           {a.note ? <Label size={13} color={colors.textSoft}>{a.note}</Label> : null}
           <View style={styles.acts}>
-            <Act label="ارفع الحظر" tone="ok" onPress={() => run(() => resolveAppeal(a.storeId, true))} />
-            <Act label="ثبّت الحظر" tone="no" onPress={() => run(() => resolveAppeal(a.storeId, false))} />
+            <Act label="رفع الحظر" tone="ok" onPress={() => run(() => resolveAppeal(a.storeId, true))} />
+            <Act label="تثبيت الحظر" tone="no" onPress={() => run(() => resolveAppeal(a.storeId, false))} />
           </View>
         </Card>
       ))}
       {reports.length === 0 && (view === 'done' || data.appeals.length === 0) && (
-        <EmptyState text={view === 'open' ? 'ما في بلاغات ولا اعتراضات' : 'ما في بلاغات منتهية'} icon="flag-outline" />
+        <EmptyState text={view === 'open' ? 'لا توجد بلاغات ولا اعتراضات' : 'لا توجد بلاغات منتهية'} icon="flag-outline" />
       )}
       {reports.map((r) => <ReportCard key={r.id} r={r} run={run} />)}
     </View>

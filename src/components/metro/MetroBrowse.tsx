@@ -50,7 +50,7 @@ function MetroHome({ items, onOpen, onItem }: { items: MetroItem[]; onOpen: (s: 
     { key: 'weapons', label: 'الأسلحة', art: sectionArt.weapons, hint: 'كل الأسلحة الذهبية' },
     { key: 'armor', label: 'الدروع', art: sectionArt.armor, hint: 'جبهة حديدية، كوبرا، مرقّعة' },
     { key: 'helmet', label: 'الخوذ', art: sectionArt.helmets, hint: 'جبهة حديدية، كوبرا، مرقّعة' },
-    { key: 'backpack', label: 'الحقائب', art: sectionArt.backpacks, hint: 'حسب الميزات' },
+    { key: 'backpack', label: 'الحقائب', art: sectionArt.backpacks, hint: 'بحسب الميزات' },
   ];
   return (
     <Screen>
@@ -72,7 +72,7 @@ function MetroHome({ items, onOpen, onItem }: { items: MetroItem[]; onOpen: (s: 
         <StashArt size={84} />
         <View style={{ flex: 1, gap: 4 }}>
           <Label size={17} weight="heavy">مخزون كامل</Label>
-          <Label size={12} color={colors.textSoft}>اشتري مخزون لاعب كامل بصفقة وحدة: أسلحة ودروع وخوذ وحقائب.</Label>
+          <Label size={12} color={colors.textSoft}>اشترِ مخزون لاعب كاملاً في صفقة واحدة: أسلحة ودروع وخوذ وحقائب.</Label>
         </View>
         <Ionicons name="chevron-back" size={20} color={colors.muted} />
       </Pressable>
@@ -87,7 +87,7 @@ function MetroHome({ items, onOpen, onItem }: { items: MetroItem[]; onOpen: (s: 
       </Tap>
 
       <SectionTitle title="المتوفر الآن" />
-      {onOffer.length === 0 ? <Label size={13} color={colors.muted}>لما ينعرض أي غرض، بيطلع هون باسمه.</Label> : (
+      {onOffer.length === 0 ? <Label size={13} color={colors.muted}>عند عرض أي غرض يظهر هنا باسمه.</Label> : (
         <View style={styles.named}>
           {onOffer.map((i, idx) => {
             const pic = metroImage(i.key, 'cobra');
@@ -136,14 +136,14 @@ function WeaponGrid({ items, cls, onPick }: { items: MetroItem[]; cls: WeaponCla
                 </View>
                 <Label size={14} weight="heavy" align="center" numberOfLines={1}>{w.name}</Label>
                 <Label size={11} color={c ? colors.textSoft : colors.muted} align="center">
-                  {c ? `${c.n} عرض • من ${money(c.min)}` : 'ما في عروض'}
+                  {c ? `${c.n} عرض • من ${money(c.min)}` : 'لا توجد عروض'}
                 </Label>
               </View>
             </Pressable>
           );
         })}
       </View>
-      {list.length === 0 && <EmptyState text="ما في أسلحة بهالنوع لسا" icon="cube-outline" />}
+      {list.length === 0 && <EmptyState text="لا توجد أسلحة من هذا النوع بعد" icon="cube-outline" />}
     </Screen>
   );
 }
@@ -196,7 +196,7 @@ function MetroItemListings({ item, itemKey }: { item: MetroItem | null; itemKey:
       </View>
       {loading && rows.length === 0 && <SkeletonGrid />}
       <LoadMore hasMore={hasMore} loading={loading && rows.length > 0} onPress={loadMore} />
-      {!loading && rows.length === 0 && <EmptyState text="ما في عروض بهالمواصفات. جرّب تشيل فلتر." icon="search-outline" />}
+      {!loading && rows.length === 0 && <EmptyState text="لا توجد عروض بهذه المواصفات. أزل أحد المرشّحات." icon="search-outline" />}
     </Screen>
   );
 }
@@ -220,7 +220,7 @@ function SubcategoryListings({ section }: { section: 'stash' }) {
       </View>
       {loading && rows.length === 0 && <SkeletonGrid />}
       <LoadMore hasMore={hasMore} loading={loading && rows.length > 0} onPress={loadMore} />
-      {!loading && rows.length === 0 && <EmptyState text="ما في عروض هسه" icon="cube-outline" />}
+      {!loading && rows.length === 0 && <EmptyState text="لا توجد عروض حالياً" icon="cube-outline" />}
     </Screen>
   );
 }

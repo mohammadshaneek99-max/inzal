@@ -56,7 +56,7 @@ function Checklist({ items, ticked, onToggle }: { items: ChecklistItem[]; ticked
     <Card style={{ gap: space(3), marginTop: space(4) }}>
       <View style={styles.rowCenter}>
         <Ionicons name="clipboard-outline" size={20} color={colors.gold} />
-        <Label size={15} weight="heavy" style={{ flex: 1 }}>قبل ما تأكد الاستلام</Label>
+        <Label size={15} weight="heavy" style={{ flex: 1 }}>قبل تأكيد الاستلام</Label>
         <Num size={13} color={colors.muted}>{`${ticked.length}/${items.length}`}</Num>
       </View>
       {items.map((it) => {
@@ -77,8 +77,8 @@ function Checklist({ items, ticked, onToggle }: { items: ChecklistItem[]; ticked
 }
 
 const DELIVERY_LABEL: Record<string, string> = {
-  by_player_id: 'شحن على الـ Player ID', gift_friendship: 'هدية بعد صداقة', in_match: 'داخل الماتش', account_handover: 'تسليم حساب',
-  redeem_code: 'كود استرداد', clan_transfer: 'نقل كلان', service_session: 'جلسة خدمة', file: 'ملف',
+  by_player_id: 'شحن على معرّف اللاعب', gift_friendship: 'هدية بعد صداقة', in_match: 'داخل المباراة', account_handover: 'تسليم حساب',
+  redeem_code: 'رمز استرداد', clan_transfer: 'نقل كلان', service_session: 'جلسة خدمة', file: 'ملف',
 };
 
 /** What to deliver and to whom: the buyer's Player ID and the quantity, with a copy button. */
@@ -87,9 +87,9 @@ function DeliveryInfo({ o, accountId }: { o: OrderDetail; accountId: string | nu
   if (accountId) {
     return (
       <Card style={[styles.info, { borderColor: colors.gold + '88' }]}>
-        <Label size={14} weight="heavy">الـ Player ID تبع الحساب اللي اشتريته</Label>
+        <Label size={14} weight="heavy">معرّف اللاعب (Player ID) للحساب الذي اشتريته</Label>
         <Num size={20} color={colors.gold}>{accountId}</Num>
-        <Label size={12} color={colors.textSoft}>افتح الحساب وتأكد إنه نفس الرقم بالضبط. إذا مختلف لا تأكد الاستلام وافتح نزاع.</Label>
+        <Label size={12} color={colors.textSoft}>افتح الحساب وتأكد أنه الرقم نفسه تماماً. إن اختلف فلا تؤكد الاستلام وافتح نزاعاً.</Label>
       </Card>
     );
   }
@@ -102,14 +102,14 @@ function DeliveryInfo({ o, accountId }: { o: OrderDetail; accountId: string | nu
   }
   return (
     <Card style={[styles.info, !o.isBuyer && { borderColor: colors.gold + '88' }]}>
-      <Label size={14} weight="heavy">{o.isBuyer ? 'المعلومات اللي بعثتها للبائع' : 'سلّم على هالمعلومات'}</Label>
+      <Label size={14} weight="heavy">{o.isBuyer ? 'المعلومات التي أرسلتها إلى البائع' : 'سلّم وفق هذه المعلومات'}</Label>
       <Label size={13} color={colors.muted}>{`طريقة التسليم: ${DELIVERY_LABEL[o.deliveryMethod] ?? o.deliveryMethod}`}</Label>
       {o.quantity > 1 && <Label size={14} weight="bold">{`الكمية: ${o.quantity}`}</Label>}
       {o.playerUid && (
         <View style={styles.rowCenter}>
           <Label size={14} weight="bold">Player ID:</Label>
           <Num size={18} color={colors.gold} style={{ flex: 1 }}>{o.playerUid}</Num>
-          <Pressable accessibilityRole="button" accessibilityLabel="انسخ الـ Player ID" style={styles.copyBtn}
+          <Pressable accessibilityRole="button" accessibilityLabel="نسخ معرّف اللاعب" style={styles.copyBtn}
             onPress={async () => { await Clipboard.setStringAsync(o.playerUid ?? ''); setCopied(true); setTimeout(() => setCopied(false), 1800); }}>
             <Ionicons name={copied ? 'checkmark' : 'copy-outline'} size={20} color={colors.icon} />
           </Pressable>
@@ -119,7 +119,7 @@ function DeliveryInfo({ o, accountId }: { o: OrderDetail; accountId: string | nu
   );
 }
 
-const REVIEW_TAGS = ['سريع بالتسليم', 'مطابق للوصف', 'تعامل محترم', 'بنصح فيه'];
+const REVIEW_TAGS = ['سريع التسليم', 'مطابق للوصف', 'تعامل محترم', 'موصى به'];
 
 /** Shown to the buyer once the order is completed: stars, quick tags and an optional comment. */
 /** The other side's locked PUBG identity: match it in the game before delivering or confirming. */
@@ -132,7 +132,7 @@ function CounterpartyCard({ orderId }: { orderId: string }) {
     <Card style={{ gap: space(2), marginTop: space(4), borderColor: c.onHold ? colors.danger : colors.line }}>
       <View style={styles.rowCenter}>
         <Ionicons name="game-controller" size={18} color={colors.primary} />
-        <Label size={15} weight="heavy">{seller ? 'هوية البائع باللعبة' : 'هوية المشتري باللعبة'}</Label>
+        <Label size={15} weight="heavy">{seller ? 'هوية البائع في اللعبة' : 'هوية المشتري في اللعبة'}</Label>
         <View style={{ flex: 1 }} />
         {c.verified && <View style={styles.rowCenter}><Ionicons name="shield-checkmark" size={14} color={colors.success} /><Label size={11} color={colors.success}>موثّق بالهوية</Label></View>}
       </View>
@@ -141,25 +141,25 @@ function CounterpartyCard({ orderId }: { orderId: string }) {
         <View style={{ flex: 1 }} />
         <Num size={16}>{c.playerId}</Num>
         <Ionicons name="lock-closed" size={13} color={colors.gold} />
-        <Pressable accessibilityRole="button" accessibilityLabel="انسخ الـ ID" hitSlop={8}
+        <Pressable accessibilityRole="button" accessibilityLabel="نسخ المعرّف" hitSlop={8}
           onPress={() => { Clipboard.setStringAsync(c.playerId).catch(() => {}); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>
           <Ionicons name={copied ? 'checkmark' : 'copy-outline'} size={16} color={copied ? colors.success : colors.icon} />
         </Pressable>
       </View>
       <View style={styles.rowCenter}>
-        <Label size={13} color={colors.muted}>الاسم باللعبة</Label>
+        <Label size={13} color={colors.muted}>الاسم في اللعبة</Label>
         <View style={{ flex: 1 }} />
         <Label size={15} weight="bold">{c.gameName}</Label>
       </View>
       <View style={styles.rowCenter}>
-        <Label size={13} color={colors.muted}>الليفل</Label>
+        <Label size={13} color={colors.muted}>المستوى</Label>
         <View style={{ flex: 1 }} />
         <Num size={15} color={colors.gold}>{String(c.level)}</Num>
       </View>
       {c.names.length > 0 && <Label size={12} color={colors.warn}>{`أسماء قديمة: ${c.names.map((n) => n.name).join('، ')}`}</Label>}
-      {c.onHold && <Label size={12} weight="bold" color={colors.danger}>عليه بلاغ نصب مفتوح، الدعم بيراجعه.</Label>}
+      {c.onHold && <Label size={12} weight="bold" color={colors.danger}>عليه بلاغ احتيال مفتوح يراجعه الدعم.</Label>}
       <Label size={12} color={colors.textSoft}>
-        {seller ? 'قبل ما تأكد الاستلام، تأكد باللعبة إنه نفس الـ ID والاسم.' : 'سلّم بس لهاد الـ ID باللعبة، وصوّر شاشة التسليم.'}
+        {seller ? 'قبل تأكيد الاستلام، تأكد في اللعبة أنه المعرّف (ID) والاسم نفسيهما.' : 'سلّم إلى هذا المعرّف (ID) في اللعبة فقط، وصوّر شاشة التسليم.'}
       </Label>
     </Card>
   );
@@ -169,13 +169,13 @@ function CounterpartyCard({ orderId }: { orderId: string }) {
 function FraudReport({ onSend, busy }: { onSend: (details: string) => void; busy: boolean }) {
   const [open, setOpen] = useState(false);
   const [details, setDetails] = useState('');
-  if (!open) return <Button label="بلّغ عن نصب" icon="warning" variant="outline" onPress={() => setOpen(true)} />;
+  if (!open) return <Button label="الإبلاغ عن احتيال" icon="warning" variant="outline" onPress={() => setOpen(true)} />;
   return (
     <View style={{ gap: space(2) }}>
-      <Field label="شو صار؟" multiline value={details} onChangeText={setDetails} placeholder="مثلاً: دفعت وما سلّمني، وصار يحظرني باللعبة" />
-      <Label size={12} color={colors.muted}>الطرف الثاني بيتوقف مؤقتاً (ما بيسحب وما بيبيع) لحد قرار الدعم. البلاغ الكاذب بيأثر على حسابك.</Label>
+      <Field label="ماذا حدث؟" multiline value={details} onChangeText={setDetails} placeholder="مثلاً: دفعت ولم يسلّمني، ثم حظرني في اللعبة" />
+      <Label size={12} color={colors.muted}>يُوقف الطرف الآخر مؤقتاً (عن السحب والبيع) إلى أن يصدر قرار الدعم. البلاغ الكاذب يؤثر في حسابك.</Label>
       <View style={{ flexDirection: 'row', gap: space(2) }}>
-        <Button label={busy ? '...' : 'أرسل البلاغ'} icon="send" style={{ flex: 2 }} onPress={busy || details.trim().length < 10 ? undefined : () => onSend(details.trim())} />
+        <Button label={busy ? '...' : 'إرسال البلاغ'} icon="send" style={{ flex: 2 }} onPress={busy || details.trim().length < 10 ? undefined : () => onSend(details.trim())} />
         <Button label="تراجع" variant="outline" style={{ flex: 1 }} onPress={() => setOpen(false)} />
       </View>
     </View>
@@ -196,7 +196,7 @@ function ReviewCard({ orderId, onDone }: { orderId: string; onDone: () => void }
   };
   return (
     <Card style={{ gap: space(3), marginTop: space(4), borderColor: colors.gold + '66' }}>
-      <Label size={15} weight="heavy">قيّم البائع</Label>
+      <Label size={15} weight="heavy">تقييم البائع</Label>
       <View style={[styles.rowCenter, { justifyContent: 'center', gap: space(2) }]}>
         {[1, 2, 3, 4, 5].map((n) => (
           <Pressable key={n} accessibilityRole="button" accessibilityLabel={`${n} نجوم`} onPress={() => setRating(n)} hitSlop={4}>
@@ -214,9 +214,9 @@ function ReviewCard({ orderId, onDone }: { orderId: string; onDone: () => void }
           );
         })}
       </View>
-      <Field placeholder="كلمتين عن تجربتك (اختياري)" multiline value={comment} onChangeText={setComment} />
+      <Field placeholder="كلمة عن تجربتك (اختياري)" multiline value={comment} onChangeText={setComment} />
       {error && <Label size={13} color={colors.danger}>{error}</Label>}
-      <Button label={busy ? '...' : 'أرسل التقييم'} icon="star" variant="gold" onPress={busy || rating === 0 ? undefined : send} />
+      <Button label={busy ? '...' : 'إرسال التقييم'} icon="star" variant="gold" onPress={busy || rating === 0 ? undefined : send} />
     </Card>
   );
 }
@@ -270,9 +270,9 @@ function OrderScreen() {
           : loadError != null ? (
             <View style={{ gap: space(3) }}>
               <EmptyState text={errorText(loadError)} icon="cloud-offline-outline" />
-              <Button label="جرّب مرة ثانية" icon="refresh" variant="outline" onPress={() => reload()} />
+              <Button label="أعد المحاولة" icon="refresh" variant="outline" onPress={() => reload()} />
             </View>
-          ) : <EmptyState text="ما لقينا هالطلب، أو مش إلك." icon="receipt-outline" />}
+          ) : <EmptyState text="لم نعثر على هذا الطلب، أو أنه ليس لك." icon="receipt-outline" />}
       </Screen>
     );
   }
@@ -309,36 +309,36 @@ function OrderScreen() {
           </View>
           <Label size={13} color={colors.textSoft}>
             {o.isBuyer
-              ? 'المبلغ مجمّد عند إنزال وما رح يوصل للبائع لحد ما «دعم إنزال» يراجع ويحكم.'
-              : 'المبلغ مجمّد بانتظار مراجعة «دعم إنزال». رد على النزاع ووضّح موقفك بالأدلة.'}
+              ? 'المبلغ مجمّد لدى إنزال ولن يصل إلى البائع إلى أن يراجع «دعم إنزال» النزاع ويصدر قراره.'
+              : 'المبلغ مجمّد بانتظار مراجعة «دعم إنزال». ردّ على النزاع ووضّح موقفك بالأدلة.'}
           </Label>
           {o.disputeReason && <Label size={13} color={colors.textSoft}>{`سبب النزاع: ${o.disputeReason}`}</Label>}
           {o.sellerResponse && <Label size={13} color={colors.textSoft}>{`رد البائع: ${o.sellerResponse}`}</Label>}
-          <Label size={12} color={colors.muted}>«دعم إنزال» انضم لمحادثة الطلب وبيراجع الأدلة من الطرفين.</Label>
+          <Label size={12} color={colors.muted}>انضم «دعم إنزال» إلى محادثة الطلب وهو يراجع أدلة الطرفين.</Label>
           {readOnly && (
-            <Button label="افتح ملف النزاع (إدارة)" icon="shield-checkmark" onPress={() => router.push(`/admin-dispute/${o.number}`)} />
+            <Button label="فتح ملف النزاع (إدارة)" icon="shield-checkmark" onPress={() => router.push(`/admin-dispute/${o.number}`)} />
           )}
-          {o.isSeller && o.sellerResponse && <Label size={12} color={colors.success}>وصل ردّك. «دعم إنزال» رح يتواصل معك بالمحادثة إذا احتاج إشي.</Label>}
+          {o.isSeller && o.sellerResponse && <Label size={12} color={colors.success}>وصل ردّك. سيتواصل معك «دعم إنزال» في المحادثة إن احتاج إلى شيء.</Label>}
           {o.conversationId && (
-            <Button label="افتح محادثة النزاع" icon="chatbubbles" variant="outline" onPress={() => router.push(`/chat/${o.conversationId}`)} />
+            <Button label="فتح محادثة النزاع" icon="chatbubbles" variant="outline" onPress={() => router.push(`/chat/${o.conversationId}`)} />
           )}
           {(o.isBuyer || o.isSeller) && (o.fraudReported
-            ? <Label size={12} color={colors.warn}>في بلاغ نصب على هالطلب، والطرف الثاني موقوف مؤقتاً لحد قرار الدعم.</Label>
+            ? <Label size={12} color={colors.warn}>يوجد بلاغ احتيال على هذا الطلب، والطرف الآخر موقوف مؤقتاً إلى أن يصدر قرار الدعم.</Label>
             : <FraudReport onSend={(d) => act(() => reportFraud(o.id, d))} busy={busy} />)}
           {o.isSeller && !o.sellerResponse && (
             <View style={{ gap: space(2) }}>
-              <Field label="ردّك على النزاع" multiline value={response} onChangeText={setResponse} placeholder="اشرح شو صار ومتى سلّمت" />
+              <Field label="ردّك على النزاع" multiline value={response} onChangeText={setResponse} placeholder="اشرح ما حدث ومتى سلّمت" />
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
                 {evidence.map((p) => <Image key={p.uri} source={{ uri: p.uri }} style={styles.proof} contentFit="cover" />)}
                 {evidence.length < 6 && (
-                  <Pressable accessibilityRole="button" accessibilityLabel="أرفق صور دليل" style={styles.addProof}
+                  <Pressable accessibilityRole="button" accessibilityLabel="أرفق صور الإثبات" style={styles.addProof}
                     onPress={async () => { const picked = await pickMedia({ max: 6 - evidence.length }); setEvidence((p) => [...p, ...picked].slice(0, 6)); }}>
                     <Ionicons name="images-outline" size={22} color={colors.icon} />
                     <Label size={11} color={colors.textSoft} align="center">صور دليل</Label>
                   </Pressable>
                 )}
               </View>
-              <Button label={busy ? '...' : 'أرسل الرد'} icon="send" variant="outline"
+              <Button label={busy ? '...' : 'إرسال الرد'} icon="send" variant="outline"
                 onPress={busy || response.trim().length < 5 ? undefined : () => act(async () => { await respondDispute(o.id, response.trim(), evidence); setEvidence([]); })} />
             </View>
           )}
@@ -362,11 +362,11 @@ function OrderScreen() {
 
       {o.status === 'accepted' && o.deliverDeadline && (
         <Card style={[styles.timer, deliverLeft <= 0 && { borderColor: colors.danger + '88' }]}>
-          <Label size={13} color={colors.muted}>{deliverLeft > 0 ? (o.isBuyer ? 'لازم البائع يسلّم خلال' : 'لازم تسلّم خلال') : 'خلصت مهلة التسليم'}</Label>
+          <Label size={13} color={colors.muted}>{deliverLeft > 0 ? (o.isBuyer ? 'على البائع التسليم خلال' : 'عليك التسليم خلال') : 'انتهت مهلة التسليم'}</Label>
           {deliverLeft > 0 && <Num size={24} style={{ fontVariant: ['tabular-nums'] }}>{formatCountdown(deliverLeft)}</Num>}
           {deliverLeft <= 0 && (
             <Label size={12} color={colors.textSoft} align="center">
-              {o.isBuyer ? 'البائع تأخر. بتقدر تلغي الطلب وترجعلك فلوسك كاملة، أو تستنى إذا اتفقتوا بالمحادثة.' : 'المشتري صار بقدر يلغي الطلب. سلّم بأسرع وقت أو احكي معه.'}
+              {o.isBuyer ? 'تأخر البائع. يمكنك إلغاء الطلب واسترداد مبلغك كاملاً، أو الانتظار إن اتفقتما في المحادثة.' : 'أصبح بإمكان المشتري إلغاء الطلب. سلّم في أسرع وقت أو تواصل معه.'}
             </Label>
           )}
         </Card>
@@ -376,15 +376,15 @@ function OrderScreen() {
         <Card style={[styles.timer, o.status === 'delivered' && { borderColor: colors.warn + '66' }]}>
           <View style={styles.rowCenter}>
             <Ionicons name="time-outline" size={15} color={colors.muted} />
-            <Label size={13} color={colors.muted}>{o.status === 'paid' ? 'لازم البائع يقبل خلال' : 'باقي من فترة الفحص'}</Label>
+            <Label size={13} color={colors.muted}>{o.status === 'paid' ? 'على البائع القبول خلال' : 'المتبقي من فترة الفحص'}</Label>
           </View>
           <Num size={28} style={{ fontVariant: ['tabular-nums'] }}>{formatCountdown(left)}</Num>
           {o.status === 'delivered' && (
             <Label size={12} color={colors.textSoft} align="center">
-              {o.isBuyer ? 'إذا خلص الوقت بدون تأكيد أو نزاع، الطلب بيتأكد تلقائياً والمبلغ بيروح للبائع.' : 'إذا ما فتح المشتري نزاع، المبلغ بيوصلك بعد ما يخلص الوقت.'}
+              {o.isBuyer ? 'إذا انتهى الوقت دون تأكيد أو نزاع، يُؤكَّد الطلب تلقائياً ويُحوَّل المبلغ إلى البائع.' : 'إذا لم يفتح المشتري نزاعاً، يصلك المبلغ بعد انتهاء الوقت.'}
             </Label>
           )}
-          {o.status === 'paid' && o.isBuyer && <Label size={12} color={colors.textSoft} align="center">إذا ما قبل البائع بالوقت، الطلب بينلغى وفلوسك بترجع.</Label>}
+          {o.status === 'paid' && o.isBuyer && <Label size={12} color={colors.textSoft} align="center">إذا لم يقبل البائع في الوقت المحدد، يُلغى الطلب ويعود مبلغك.</Label>}
         </Card>
       )}
 
@@ -392,7 +392,7 @@ function OrderScreen() {
         <Card style={styles.delivery}>
           <View style={styles.rowCenter}>
             <Ionicons name="cube-outline" size={18} color={colors.success} />
-            <Label size={14} weight="heavy" style={{ flex: 1 }}>{o.isBuyer ? 'ملاحظة التسليم من البائع' : 'ملاحظة التسليم اللي بعثتها'}</Label>
+            <Label size={14} weight="heavy" style={{ flex: 1 }}>{o.isBuyer ? 'ملاحظة التسليم من البائع' : 'ملاحظة التسليم التي أرسلتها'}</Label>
             {o.deliveredAt && <Label size={11} color={colors.muted}>{new Date(o.deliveredAt).toLocaleString('ar-JO', { hour: 'numeric', minute: '2-digit', day: 'numeric', month: 'short' })}</Label>}
           </View>
           {o.deliveryNote && <Label size={14} color={colors.textSoft}>{o.deliveryNote}</Label>}
@@ -410,7 +410,7 @@ function OrderScreen() {
         <ReviewCard orderId={o.id} onDone={() => { setJustReviewed(true); reload(); }} />
       )}
       {o.isBuyer && (o.reviewed || justReviewed) && o.status === 'completed' && (
-        <Label size={13} color={colors.success} align="center" style={{ marginTop: space(3) }}>شكراً، وصل تقييمك ✓</Label>
+        <Label size={13} color={colors.success} align="center" style={{ marginTop: space(3) }}>شكراً، وصل تقييمك</Label>
       )}
 
       {(o.status === 'refunded' || (o.status === 'completed' && o.resolutionNote)) && o.resolutionNote && (
@@ -437,7 +437,7 @@ function OrderScreen() {
 
         {(o.isBuyer && o.status === 'paid') || lateForBuyer ? (
           <Pressable accessibilityRole="button" onPress={() => setConfirmCancel(true)} hitSlop={6} style={{ paddingVertical: space(1) }}>
-            <Label size={13} color={lateForBuyer ? colors.danger : colors.muted} align="center" style={{ textDecorationLine: 'underline' }}>ألغِ الطلب واسترجع فلوسك</Label>
+            <Label size={13} color={lateForBuyer ? colors.danger : colors.muted} align="center" style={{ textDecorationLine: 'underline' }}>إلغاء الطلب واسترداد المبلغ</Label>
           </Pressable>
         ) : null}
 
@@ -447,27 +447,27 @@ function OrderScreen() {
             <Button label={ar.seller.decline} variant="outline" style={{ flex: 1 }} onPress={busy ? undefined : () => setConfirmDecline(true)} />
           </View>
         )}
-        {readOnly && <Label size={12} color={colors.muted} align="center">عرض للإدارة: ما في أزرار بيع أو شراء هون.</Label>}
+        {readOnly && <Label size={12} color={colors.muted} align="center">عرض إداري: لا توجد أزرار بيع أو شراء هنا.</Label>}
         {o.isSeller && o.status === 'accepted' && !deliverOpen && (
-          <Button label="سلّمت الطلب" icon="send" variant="gold" onPress={() => setDeliverOpen(true)} />
+          <Button label="تم تسليم الطلب" icon="send" variant="gold" onPress={() => setDeliverOpen(true)} />
         )}
         {o.isSeller && o.status === 'accepted' && deliverOpen && (
           <Card style={{ gap: space(3) }}>
             <Field label="ملاحظة التسليم للمشتري" multiline value={deliveryNote} onChangeText={setDeliveryNote}
-              placeholder="شو سلّمت وكيف؟ مثال: بعتلك بيانات الحساب بالمحادثة، الإيميل الأساسي انفك." />
-            <Label size={12} color={colors.muted}>صوّر شاشة التسليم من الكاميرا (مثلاً شاشة الإرسال باللعبة). الصورة إلزامية وبتنحسب إثبات إذا صار نزاع.</Label>
+              placeholder="ماذا سلّمت وكيف؟ مثال: أرسلت بيانات الحساب في المحادثة، وفُكّ البريد الأساسي." />
+            <Label size={12} color={colors.muted}>صوّر شاشة التسليم بالكاميرا (مثلاً شاشة الإرسال في اللعبة). الصورة إلزامية وتُعدّ إثباتاً عند النزاع.</Label>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
               {proofs.map((p) => <Image key={p.uri} source={{ uri: p.uri }} style={styles.proof} contentFit="cover" />)}
               {proofs.length < 4 && (
-                <Pressable accessibilityRole="button" accessibilityLabel="صوّر التسليم" style={[styles.addProof, proofs.length === 0 && { borderColor: colors.primary }]}
+                <Pressable accessibilityRole="button" accessibilityLabel="تصوير التسليم" style={[styles.addProof, proofs.length === 0 && { borderColor: colors.primary }]}
                   onPress={async () => { const picked = await pickMedia({ camera: true }); setProofs((p) => [...p, ...picked].slice(0, 4)); }}>
                   <Ionicons name="camera" size={22} color={proofs.length === 0 ? colors.primary : colors.icon} />
-                  <Label size={11} color={colors.textSoft} align="center">صوّر التسليم</Label>
+                  <Label size={11} color={colors.textSoft} align="center">تصوير التسليم</Label>
                 </Pressable>
               )}
             </View>
             <View style={{ flexDirection: 'row', gap: space(3) }}>
-              <Button label={busy ? '...' : 'أكّد التسليم'} icon="checkmark" variant="gold" style={{ flex: 2 }}
+              <Button label={busy ? '...' : 'تأكيد التسليم'} icon="checkmark" variant="gold" style={{ flex: 2 }}
                 onPress={busy || proofs.length === 0 ? undefined : () => act(async () => {
                   const paths: string[] = [];
                   for (const p of proofs) paths.push(await uploadFile('chat-media', o.conversationId ?? o.id, p));
@@ -483,16 +483,16 @@ function OrderScreen() {
           <Button label="فتح نزاع (Dispute)" icon="flag" variant="outline" onPress={() => router.push(`/dispute/${o.number}`)} />
         )}
         {canDisputeAfter && (
-          <Label size={12} color={colors.muted} align="center">{`بتقدر تفتح نزاع لحد ${new Date(o.disputeUntil!).toLocaleDateString('ar-JO')}`}</Label>
+          <Label size={12} color={colors.muted} align="center">{`يمكنك فتح نزاع حتى ${new Date(o.disputeUntil!).toLocaleDateString('ar-JO')}`}</Label>
         )}
       </View>
 
-      <ConfirmDialog visible={confirmCancel} danger title="متأكد بدك تلغي الطلب؟"
-        message={`رح يرجع ${money(o.total)} لمحفظتك فوراً، والطلب ما بيرجع.`} confirmLabel="ألغِ الطلب"
+      <ConfirmDialog visible={confirmCancel} danger title="هل تريد إلغاء الطلب؟"
+        message={`سيعود ${money(o.total)} إلى محفظتك فوراً، ولا يمكن استعادة الطلب.`} confirmLabel="إلغاء الطلب"
         onCancel={() => setConfirmCancel(false)}
         onConfirm={() => { setConfirmCancel(false); act(() => cancelOrder(o.id)); }} />
-      <ConfirmDialog visible={confirmDecline} danger title="ترفض الطلب؟"
-        message="المبلغ بيرجع للمشتري، وكثرة الرفض بتأثر على تقييم متجرك." confirmLabel="ارفض"
+      <ConfirmDialog visible={confirmDecline} danger title="رفض الطلب؟"
+        message="يعود المبلغ إلى المشتري، وكثرة الرفض تؤثر في تقييم متجرك." confirmLabel="ارفض"
         onCancel={() => setConfirmDecline(false)}
         onConfirm={() => { setConfirmDecline(false); act(() => declineOrder(o.id)); }} />
     </Screen>

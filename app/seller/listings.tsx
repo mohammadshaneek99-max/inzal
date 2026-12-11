@@ -15,7 +15,7 @@ import { SkeletonRows } from '../../src/components/Skeleton';
 
 const statusLabel: Record<string, { text: string; tone: 'success' | 'gold' | 'primary' }> = {
   active: { text: 'منشور', tone: 'success' }, paused: { text: 'موقوف مؤقتاً', tone: 'gold' },
-  draft: { text: 'مسودة', tone: 'primary' }, sold: { text: 'انباع', tone: 'primary' },
+  draft: { text: 'مسودة', tone: 'primary' }, sold: { text: 'مُباع', tone: 'primary' },
 };
 
 function MyListingsScreen() {
@@ -38,7 +38,7 @@ function MyListingsScreen() {
       {error && <Label size={13} color={colors.danger} align="center" style={{ marginTop: space(3) }}>{error}</Label>}
       <View style={{ gap: space(3), marginTop: space(4) }}>
         {loading && rows.length === 0 && <SkeletonRows />}
-        {!loading && rows.length === 0 && <EmptyState text="ما نشرت ولا منتج لسا" icon="cube-outline" />}
+        {!loading && rows.length === 0 && <EmptyState text="لم تنشر أي منتج بعد" icon="cube-outline" />}
         {rows.map((l) => {
           const st = statusLabel[l.status] ?? { text: l.status, tone: 'primary' as const };
           return (
@@ -71,7 +71,7 @@ function MyListingsScreen() {
                     <Button size="sm" variant="success" icon="play-circle-outline" label="نشر" onPress={() => act(() => setListingStatus(l.id, 'active'))} />
                   )}
                   {l.isAccount && (
-                    <Button size="sm" variant="secondary" icon={l.ownershipVerified ? 'shield-checkmark' : 'shield-outline'} label={l.ownershipVerified ? 'ملكية موثّقة' : 'وثّق الملكية'} onPress={() => router.push(`/seller/ownership/${l.id}`)} />
+                    <Button size="sm" variant="secondary" icon={l.ownershipVerified ? 'shield-checkmark' : 'shield-outline'} label={l.ownershipVerified ? 'ملكية موثّقة' : 'توثيق الملكية'} onPress={() => router.push(`/seller/ownership/${l.id}`)} />
                   )}
                   <Button size="sm" variant="danger" icon="trash-outline" label="حذف" onPress={() => setRemoving(l)} />
                 </View>
@@ -80,7 +80,7 @@ function MyListingsScreen() {
           );
         })}
       </View>
-      <ConfirmDialog visible={!!removing} danger title="تحذف المنتج؟" message={removing?.title}
+      <ConfirmDialog visible={!!removing} danger title="حذف المنتج؟" message={removing?.title}
         confirmLabel="احذف" onCancel={() => setRemoving(null)}
         onConfirm={() => { const l = removing; setRemoving(null); if (l) act(() => setListingStatus(l.id, 'removed')); }} />
     </Screen>

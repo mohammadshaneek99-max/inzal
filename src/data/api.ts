@@ -258,7 +258,7 @@ export async function fetchListing(id: string): Promise<ListingDetail | null> {
       .find((r) => r.id === id) ?? demoMetroListings(emptyFiltersForDemo)[0];
     const pic = metroImage(row.metro?.key, row.metro?.variant);
     return {
-      id: row.id, title: row.title, price: row.price, description: 'سلاح نظيف، الميزات كلها مثبتة باللعبة. التسليم داخل المباراة.',
+      id: row.id, title: row.title, price: row.price, description: 'سلاح نظيف، وجميع الميزات مثبتة في اللعبة. التسليم داخل المباراة.',
       categorySlug: 'metro', subcategory: 'gear', media: [{ kind: 'image', source: pic ?? categoryArt.metro }], video: null, tgVideo: null,
       deliveryMethod: 'in_match', instant: true, etaMinutes: 15, warrantyDays: 0, storeId: 'nakhba', storeName: 'متجر النخبة',
       storeRating: 4.9, storeReviews: 88, storeDeals: 312, storeDisputed: 1, storeVerified: true, storeResponseMinutes: 4,
@@ -410,8 +410,8 @@ export async function checkoutCart(items: CheckoutItem[], key: string): Promise<
 // ---------------------------------------------------------------------------
 const ledgerTitles: Record<string, string> = {
   topup: 'شحن رصيد', agent_transfer: 'شحن رصيد', order_hold: 'شراء', order_refund: 'استرجاع مبلغ',
-  order_release: 'إيراد بيع', adjustment: 'تسوية', pending_release: 'أرباح انفكت', withdrawal_hold: 'طلب سحب',
-  withdrawal_return: 'سحب مرفوض (رجع الرصيد)', withdrawal_fee: 'رسوم سحب', bond_claim: 'تعويض نزاع', fund_payout: 'تعويض من صندوق الحماية',
+  order_release: 'إيراد بيع', adjustment: 'تسوية', pending_release: 'أرباح صُرفت', withdrawal_hold: 'طلب سحب',
+  withdrawal_return: 'سحب مرفوض (أُعيد الرصيد)', withdrawal_fee: 'رسوم سحب', bond_claim: 'تعويض نزاع', fund_payout: 'تعويض من صندوق الحماية',
 };
 
 export type WalletView = { available: number; escrow: number; pending: number; withdrawing: number; ledger: LedgerItem[] };
@@ -626,7 +626,7 @@ export async function fetchOrder(number: string, userId: string | undefined): Pr
       image: require('../../assets/x/chest-sm.png'), conversationId: 'c1', listingId: null, deliveryMethod: 'account_handover',
       deadline: new Date(Date.now() + o.autoConfirmSeconds * 1000).toISOString(), inspectionHours: 24, accepted: true,
       disputeUntil: null, disputeReason: null, sellerResponse: null, resolutionNote: null, refunded: 0, inspectedAt: null,
-      deliveryNote: 'بيانات الحساب بالمحادثة', proofCount: 0, proofPaths: [], deliveredAt: null,
+      deliveryNote: 'بيانات الحساب في المحادثة', proofCount: 0, proofPaths: [], deliveredAt: null,
       timeline: [...o.timeline], isSeller: false, playerUid: null, quantity: 1, deliverDeadline: null, reviewed: false,
     };
   }
@@ -715,8 +715,8 @@ export async function fetchOrderAccountPlayerId(orderId: string): Promise<string
 // Reports and blocking
 export type ReportReason = 'account_reclaimed' | 'not_delivered' | 'not_as_described' | 'fake_listing' | 'abuse' | 'other';
 export const reportReasonNames: Record<ReportReason, string> = {
-  fake_listing: 'إعلان وهمي أو نصب', not_as_described: 'مختلف عن الوصف', account_reclaimed: 'استرجع الحساب بعد البيع',
-  not_delivered: 'ما سلّم', abuse: 'إساءة أو تهديد', other: 'إشي ثاني',
+  fake_listing: 'إعلان وهمي أو احتيال', not_as_described: 'مختلف عن الوصف', account_reclaimed: 'استرجاع الحساب بعد البيع',
+  not_delivered: 'عدم التسليم', abuse: 'إساءة أو تهديد', other: 'سبب آخر',
 };
 export const createReport = (p: { storeId: string; reason: ReportReason; details: string; listingId?: string | null }) =>
   rpc('create_report', { p_store_id: p.storeId, p_reason: p.reason, p_details: p.details, p_listing_id: p.listingId ?? null, p_deal_id: null, p_evidence_paths: [] });
@@ -773,7 +773,7 @@ export async function fetchConversations(userId: string | undefined): Promise<Co
   return (data ?? []).map((c: Record<string, any>) => {
     const iAmBuyer = c.buyer_id === userId;
     return {
-      id: c.id, name: iAmBuyer ? c.store?.name : c.buyer?.display_name ?? 'مشتري', last: lastByConv[c.id] ?? '',
+      id: c.id, name: iAmBuyer ? c.store?.name : c.buyer?.display_name ?? 'مشترٍ', last: lastByConv[c.id] ?? '',
       when: ago(c.last_message_at ?? c.created_at), unread: unreadByConv[c.id] ?? 0, online: false,
       image: (iAmBuyer ? storeImage(c.store ?? {}) : storeImage({ avatar_url: c.buyer?.avatar_url })) as never, order: orderByConv[c.id],
     };
@@ -797,7 +797,7 @@ export async function fetchConversation(id: string, userId: string | undefined):
   const { data: ord } = await db().from('orders').select('number').eq('conversation_id', id).order('created_at', { ascending: false }).limit(1);
   const iAmBuyer = c.buyer_id === userId;
   return {
-    id: c.id, name: iAmBuyer ? c.store?.name ?? '' : c.buyer?.display_name ?? 'مشتري', storeId: c.store_id, iAmBuyer,
+    id: c.id, name: iAmBuyer ? c.store?.name ?? '' : c.buyer?.display_name ?? 'مشترٍ', storeId: c.store_id, iAmBuyer,
     order: ord?.[0]?.number ?? null, listingId: c.listing_id ?? null, listingTitle: c.listing?.title ?? null,
   };
 }
@@ -904,8 +904,8 @@ type ListingSpecsInput = {
 };
 export type FirstLink = 'email' | 'facebook' | 'twitter' | 'google' | 'game_center' | 'apple' | 'phone' | 'vk' | 'guest' | 'other';
 export const firstLinkNames: Record<FirstLink, string> = {
-  email: 'إيميل', facebook: 'فيسبوك', twitter: 'تويتر', google: 'Google Play', game_center: 'Game Center', apple: 'Apple',
-  phone: 'رقم جوال', vk: 'VK', guest: 'ضيف (Guest)', other: 'غير ذلك',
+  email: 'بريد إلكتروني', facebook: 'فيسبوك', twitter: 'تويتر', google: 'Google Play', game_center: 'Game Center', apple: 'Apple',
+  phone: 'رقم هاتف', vk: 'VK', guest: 'ضيف (Guest)', other: 'غير ذلك',
 };
 export type ListingInput = {
   storeId: string; categorySlug: string; title: string; price: number; description?: string;
@@ -1040,14 +1040,14 @@ export async function fetchListingForEdit(id: string) {
 export function usdtReviewNote(note: string): string {
   const key = note.replace(/^review:/, '').split(':')[0];
   return ({
-    wrong_recipient: 'التحويل مش لعنوان المنصة',
-    amount_mismatch: 'المبلغ المحوّل مختلف عن المكتوب',
+    wrong_recipient: 'التحويل ليس إلى عنوان المنصة',
+    amount_mismatch: 'المبلغ المحوّل يختلف عن المبلغ المكتوب',
     tx_failed: 'التحويل فاشل على الشبكة',
-    not_usdt_transfer: 'التحويل مش USDT',
+    not_usdt_transfer: 'التحويل ليس بعملة USDT',
     tx_too_old: 'التحويل قديم',
     tx_after_claim: 'تاريخ التحويل بعد الطلب',
-    sender_tied_to_another_user: 'المحفظة المرسلة مربوطة بحساب ثاني',
-    not_found_on_chain: 'ما انلقى على الشبكة بعد ساعتين',
+    sender_tied_to_another_user: 'المحفظة المرسِلة مربوطة بحساب آخر',
+    not_found_on_chain: 'لم يُعثر عليه على الشبكة بعد ساعتين',
   } as Record<string, string>)[key] ?? note;
 }
 
@@ -1059,43 +1059,43 @@ function describeNotification(kind: string, p: Record<string, any>): { title: st
     case 'order_update': {
       const n = p.number ?? '';
       const byStatus: Record<string, [string, string]> = {
-        accepted: ['البائع قبل طلبك', `الطلب ${n} قيد التنفيذ.`],
-        delivered: ['البائع سلّم طلبك', `افحص الطلب ${n} وأكّد الاستلام.`],
+        accepted: ['قبل البائع طلبك', `الطلب ${n} قيد التنفيذ.`],
+        delivered: ['سلّم البائع طلبك', `افحص الطلب ${n} وأكّد الاستلام.`],
         completed: ['اكتمل الطلب', `الطلب ${n}`],
-        cancelled: ['انلغى الطلب', `الطلب ${n} انلغى ورجعت فلوسك لمحفظتك.`],
-        declined: ['البائع رفض الطلب', `الطلب ${n} انلغى ورجعت فلوسك لمحفظتك.`],
-        accept_soon: ['طلب بستنى قبولك', `باقي أقل من 10 دقائق لتقبل الطلب ${n}، بعدها بينلغى.`],
-        inspect_soon: ['باقي ساعة على نهاية الفحص', `افحص الطلب ${n}؛ إذا ما أكّدت أو فتحت نزاع بيتأكد تلقائياً.`],
-        auto_confirmed: ['انتأكد طلبك تلقائياً', `خلصت مدة الفحص للطلب ${n}. إذا في مشكلة بتقدر تفتح نزاع خلال فترة الضمان.`],
-        late: ['البائع تأخر بالتسليم', `خلصت مهلة التسليم للطلب ${n}. بتقدر تلغيه وترجعلك فلوسك.`],
-        late_seller: ['تأخرت بالتسليم', `خلصت مهلة التسليم للطلب ${n}، والمشتري صار بقدر يلغي. سلّم بأسرع وقت.`],
-        cancelled_late: ['المشتري لغى الطلب', `الطلب ${n} انلغى لأنه خلصت مهلة التسليم.`],
-        released: ['انفكت أرباحك', `أرباح الطلب ${n} صارت متاحة للسحب.`],
+        cancelled: ['أُلغي الطلب', `الطلب ${n} أُلغي وعاد مبلغك إلى محفظتك.`],
+        declined: ['رفض البائع الطلب', `الطلب ${n} أُلغي وعاد مبلغك إلى محفظتك.`],
+        accept_soon: ['طلب بانتظار قبولك', `بقي أقل من 10 دقائق لقبول الطلب ${n}، ثم يُلغى.`],
+        inspect_soon: ['بقيت ساعة على نهاية الفحص', `افحص الطلب ${n}؛ إن لم تؤكد أو تفتح نزاعاً فسيُؤكَّد تلقائياً.`],
+        auto_confirmed: ['أُكّد طلبك تلقائياً', `انتهت مدة الفحص للطلب ${n}. إن وُجدت مشكلة يمكنك فتح نزاع خلال فترة الضمان.`],
+        late: ['تأخر البائع في التسليم', `انتهت مهلة التسليم للطلب ${n}. يمكنك إلغاؤه واسترداد مبلغك.`],
+        late_seller: ['تأخرت في التسليم', `انتهت مهلة التسليم للطلب ${n}، وأصبح بإمكان المشتري الإلغاء. سلّم في أسرع وقت.`],
+        cancelled_late: ['ألغى المشتري الطلب', `الطلب ${n} أُلغي لانتهاء مهلة التسليم.`],
+        released: ['صُرفت أرباحك', `أرباح الطلب ${n} أصبحت متاحة للسحب.`],
       };
       const [title, body] = byStatus[p.status] ?? ['تحديث على طلبك', `الطلب ${n}`];
       return { title, body, href: order };
     }
     case 'application_update': return {
-      title: p.status === 'approved' ? 'انقبل طلب فتح متجرك 🎉' : p.status === 'rejected' ? 'انرفض طلب فتح المتجر' : 'تحديث على طلب فتح المتجر',
+      title: p.status === 'approved' ? 'قُبل طلب فتح متجرك' : p.status === 'rejected' ? 'رُفض طلب فتح المتجر' : 'تحديث على طلب فتح المتجر',
       body: p.reason ?? '', href: p.status === 'approved' ? '/seller' : '/apply' };
     case 'store_status':
-      if (p.closed) return { title: 'انغلق متجرك', body: p.reason ?? 'رصيدك بيضل إلك وبتقدر تسحبه.', href: '/seller' };
-      if (p.close_rejected) return { title: 'انرفض طلب إغلاق المتجر', body: p.reason ?? '', href: '/seller' };
-      if (p.reopened) return { title: 'رجع متجرك يشتغل', body: 'منتجاتك موقوفة، فعّلها من «منتجاتي».', href: '/seller' };
-      return { title: p.banned ? 'متجرك انحظر' : 'تحديث على متجرك', body: p.banned ? 'بتقدر تعترض خلال 3 أيام.' : '', href: '/seller' };
+      if (p.closed) return { title: 'أُغلق متجرك', body: p.reason ?? 'رصيدك باقٍ لك ويمكنك سحبه.', href: '/seller' };
+      if (p.close_rejected) return { title: 'رُفض طلب إغلاق المتجر', body: p.reason ?? '', href: '/seller' };
+      if (p.reopened) return { title: 'عاد متجرك إلى العمل', body: 'منتجاتك موقوفة. فعّلها من «منتجاتي».', href: '/seller' };
+      return { title: p.banned ? 'حُظر متجرك' : 'تحديث على متجرك', body: p.banned ? 'يمكنك الاعتراض خلال 3 أيام.' : '', href: '/seller' };
     case 'new_review': return { title: 'تقييم جديد على متجرك', body: p.rating ? `${p.rating} من 5` : '', href: '/seller' };
     case 'report_update': return { title: 'تحديث على بلاغك', body: p.reference_code ?? '', href: null };
     case 'dispute_update': if (p.false_fraud) {
       return p.blocked
-        ? { title: 'انوقف عنك بلاغ النصب 30 يوم', body: `الدعم قرر إنه بلاغك على الطلب ${p.order_number ?? ''} مش صحيح، وهاي ثاني مرة. البلاغ الكاذب بيضر ناس بريئين.`, href: p.order_number ? `/order/${p.order_number}` : order }
-        : { title: 'تنبيه: بلاغ نصب مش صحيح', body: `الدعم قرر إنه بلاغك على الطلب ${p.order_number ?? ''} مش صحيح. إذا تكررت، بيتوقف عنك بلاغ النصب 30 يوم.`, href: p.order_number ? `/order/${p.order_number}` : order };
+        ? { title: 'أُوقف بلاغ الاحتيال لديك 30 يوماً', body: `قرر الدعم أن بلاغك على الطلب ${p.order_number ?? ''} غير صحيح، وهذه المرة الثانية. البلاغ الكاذب يضرّ بأشخاص أبرياء.`, href: p.order_number ? `/order/${p.order_number}` : order }
+        : { title: 'تنبيه: بلاغ احتيال غير صحيح', body: `قرر الدعم أن بلاغك على الطلب ${p.order_number ?? ''} غير صحيح. إن تكرر ذلك فسيُوقف بلاغ الاحتيال لديك 30 يوماً.`, href: p.order_number ? `/order/${p.order_number}` : order };
     }
     return p.fraud_hold
-      ? { title: 'انفتح بلاغ نصب على طلب', body: `حسابك موقوف مؤقتاً (سحب وبيع جديد) لحد قرار الدعم بالطلب ${p.order_number ?? ''}. رد بالأدلة.`, href: p.order_number ? `/order/${p.order_number}` : order }
-      : { title: p.status === 'opened' ? 'انفتح نزاع' : 'تحديث على النزاع', body: `الطلب ${p.number ?? ''}`, href: order };
-    case 'new_message': return { title: 'رسالة جديدة', body: 'عندك رسالة جديدة بالمحادثات.', href: p?.conversation_id ? `/chat/${p.conversation_id}` : null };
-    case 'topup_update': return { title: p.status === 'confirmed' ? 'انضاف الرصيد' : p.status === 'rejected' ? 'انرفض طلب الشحن' : 'طلب شحن', body: p.reference ?? '', href: '/transactions' };
-    case 'withdrawal_update': return { title: p.status === 'paid' ? 'انحوّل السحب' : 'تحديث على السحب', body: p.reference ?? '', href: '/transactions' };
+      ? { title: 'فُتح بلاغ احتيال على طلب', body: `حسابك موقوف مؤقتاً (السحب والبيع الجديد) إلى أن يصدر قرار الدعم في الطلب ${p.order_number ?? ''}. ردّ بالأدلة.`, href: p.order_number ? `/order/${p.order_number}` : order }
+      : { title: p.status === 'opened' ? 'فُتح نزاع' : 'تحديث على النزاع', body: `الطلب ${p.number ?? ''}`, href: order };
+    case 'new_message': return { title: 'رسالة جديدة', body: 'لديك رسالة جديدة في المحادثات.', href: p?.conversation_id ? `/chat/${p.conversation_id}` : null };
+    case 'topup_update': return { title: p.status === 'confirmed' ? 'أُضيف الرصيد' : p.status === 'rejected' ? 'رُفض طلب الشحن' : 'طلب شحن', body: p.reference ?? '', href: '/transactions' };
+    case 'withdrawal_update': return { title: p.status === 'paid' ? 'حُوّل السحب' : 'تحديث على السحب', body: p.reference ?? '', href: '/transactions' };
     case 'ticket_reply': return { title: 'ردّ الدعم على تذكرتك', body: p.number ?? '', href: p?.ticket_id ? `/support/${p.ticket_id}` : '/support' };
     case 'ticket_new': return { title: 'تذكرة دعم جديدة', body: p.number ?? '', href: p?.ticket_id ? `/support/${p.ticket_id}` : null };
     case 'topup_review': return p.method === 'cliq'
@@ -1103,13 +1103,13 @@ function describeNotification(kind: string, p: Record<string, any>): { title: st
       : { title: 'طلب شحن USDT للمراجعة', body: `${p.reference ?? ''} • $${p.amount ?? ''}${p.note ? ` • ${usdtReviewNote(p.note)}` : ''}`, href: '/admin' };
     case 'ownership_review': return { title: 'إثبات ملكية للمراجعة', body: p.title ?? '', href: '/admin' };
     case 'verification_update': return p.approved
-      ? { title: 'انوثّقت هويتك ✓', body: 'صار فيك تشتري الحسابات وتسحب وتبيع بدون حدود.', href: '/verify' }
-      : { title: 'انرفض طلب التوثيق', body: p.reason ? `السبب: ${p.reason}` : 'بتقدر تبعت طلب جديد.', href: '/verify' };
-    case 'player_id_conflict': return { title: 'Player ID مكرر بين متجرين', body: 'نفس الحساب معروض عند بائعين. راجعه بتبويب «الملكية».', href: '/admin' };
+      ? { title: 'وُثّقت هويتك', body: 'أصبح بإمكانك شراء الحسابات والسحب والبيع دون حدود.', href: '/verify' }
+      : { title: 'رُفض طلب التوثيق', body: p.reason ? `السبب: ${p.reason}` : 'يمكنك إرسال طلب جديد.', href: '/verify' };
+    case 'player_id_conflict': return { title: 'Player ID مكرر بين متجرين', body: 'الحساب نفسه معروض لدى بائعين. راجعه في تبويب «الملكية».', href: '/admin' };
     case 'ownership_update': return {
-      title: p.status === 'verified' ? 'انوثّقت ملكية حسابك' : 'انرفض إثبات الملكية',
+      title: p.status === 'verified' ? 'وُثّقت ملكية حسابك' : 'رُفض إثبات الملكية',
       body: `${p.title ?? ''}${p.reason ? ` — ${p.reason}` : ''}`, href: p?.listing_id ? `/seller/ownership/${p.listing_id}` : null };
-    case 'listing_moderated': return { title: 'الإدارة عدّلت منتجك', body: `${p.title ?? ''}${p.reason ? ` — ${p.reason}` : ''}`, href: p?.listing_id ? `/listing/${p.listing_id}` : null };
+    case 'listing_moderated': return { title: 'عدّلت الإدارة منتجك', body: `${p.title ?? ''}${p.reason ? ` — ${p.reason}` : ''}`, href: p?.listing_id ? `/listing/${p.listing_id}` : null };
     case 'large_order': return { title: 'طلب كبير', body: `${p.number} • $${p.total}`, href: order };
     default: return { title: 'إشعار', body: '', href: null };
   }
@@ -1383,7 +1383,7 @@ export async function fetchAdminQueues() {
     topups: (t.data ?? []).map((x: Record<string, any>) => ({ id: x.id,
       user: x.method === 'cliq' ? `${x.owner?.display_name ?? ''}${x.sender_name ? ` (المحوّل: ${x.sender_name})` : ''}` : x.sender_name ?? (x.method === 'usdt_trc20' ? 'USDT TRC20' : ''),
       method: x.method === 'usdt_trc20'
-        ? `TXID ${x.chain_tx_hash ?? ''}${String(x.auto_note ?? '').startsWith('review:') ? ` • ⚠️ ${usdtReviewNote(x.auto_note)}` : ' • الفحص التلقائي شغال'}`
+        ? `TXID ${x.chain_tx_hash ?? ''}${String(x.auto_note ?? '').startsWith('review:') ? ` • ⚠️ ${usdtReviewNote(x.auto_note)}` : ' • الفحص التلقائي يعمل'}`
         : x.method === 'cliq' ? `كليك • ${Number(x.local_amount ?? 0).toFixed(2)} دينار` : x.local_method ?? '',
       amount: Number(x.amount), ref: x.transfer_ref ?? x.reference, when: ago(x.created_at), proofPath: (x.proof_path ?? null) as string | null })),
     withdrawals: (w.data ?? []).map((x: Record<string, any>) => ({ id: x.id, user: x.user?.display_name ?? '', amount: Number(x.amount), fee: Number(x.fee ?? 0), method: String(x.provider ?? x.method), address: x.holder_name ? `${x.destination} • باسم ${x.holder_name}` : String(x.destination), when: ago(x.created_at) })),
@@ -1397,7 +1397,7 @@ export const decideWithdrawal = (id: string, paid: boolean, txRef?: string) =>
 export const resolveDispute = (id: string, refund: number, note: string) =>
   rpc('admin_resolve_dispute', { p_order_id: id, p_refund: refund, p_note: note });
 export const reviewTopup = (id: string, approve: boolean) =>
-  rpc('admin_review_topup', { p_topup_id: id, p_approve: approve, p_reason: approve ? null : 'ما وصل التحويل' });
+  rpc('admin_review_topup', { p_topup_id: id, p_approve: approve, p_reason: approve ? null : 'لم يصل التحويل' });
 
 // ---------------------------------------------------------------------------
 // Stores
@@ -1484,7 +1484,7 @@ export type Application = {
 export async function fetchApplications(): Promise<Application[]> {
   if (!isLive) return [{
     id: 'a1', name: 'متجر الصقر', slug: 'saqr', kinds: ['account', 'uc'], when: 'قبل ساعة', links: ['https://instagram.com/saqr'],
-    proofs: [], note: 'ببيع حسابات من 3 سنين', country: 'JO', applicant: 'صقر', applicantEmail: 'saqr@example.com',
+    proofs: [], note: 'أبيع الحسابات منذ 3 سنوات', country: 'JO', applicant: 'صقر', applicantEmail: 'saqr@example.com',
     applicantJoined: 'قبل شهر', previousRejections: 0,
   }];
   const { data, error } = await db().rpc('admin_pending_applications');
@@ -1723,9 +1723,9 @@ export async function fetchAdminReports(view: 'open' | 'done' = 'open'): Promise
   if (!isLive) {
     const demo: AdminReport = {
       id: 'r1', code: 'RPT-48213', store: 'متجر الصقر', storeId: 'saqr', storeStatus: 'active', reason: 'account_reclaimed',
-      details: 'اشتريت الحساب وبعد يومين البائع رجّعه عن طريق الإيميل الأساسي.', status: view === 'open' ? 'open' : 'resolved_no_action', when: 'قبل ساعتين',
+      details: 'اشتريت الحساب، وبعد يومين استرجعه البائع عن طريق البريد الأساسي.', status: view === 'open' ? 'open' : 'resolved_no_action', when: 'قبل ساعتين',
       reporter: 'أحمد', reporterId: 'u1', listingId: 'acc-7743', listingTitle: 'حساب أسلحة مطورة', evidence: [],
-      decisionNote: view === 'open' ? null : 'ما في دليل كافي', decidedWhen: view === 'open' ? null : 'قبل ساعة',
+      decisionNote: view === 'open' ? null : 'لا يوجد دليل كافٍ', decidedWhen: view === 'open' ? null : 'قبل ساعة',
       storeReports: 3, storeFalse: 1, storeBans: 0, reporterReports: 2, reporterFalse: 0,
     };
     return { reports: [demo], appeals: [] };
@@ -1940,7 +1940,7 @@ export type AdminAgent = {
   fee: number; instructions: string; active: boolean;
 };
 export async function fetchAdminAgents(): Promise<AdminAgent[]> {
-  if (!isLive) return [{ id: 'g1', userId: 'u1', email: 'agent@example.com', name: 'أبو أحمد للشحن', country: 'JO', methods: ['cliq'], fee: 2, instructions: 'حوّل على CliQ باسم ABUAHMAD', active: true }];
+  if (!isLive) return [{ id: 'g1', userId: 'u1', email: 'agent@example.com', name: 'أبو أحمد للشحن', country: 'JO', methods: ['cliq'], fee: 2, instructions: 'حوّل عبر CliQ إلى ABUAHMAD', active: true }];
   const { data, error } = await db().rpc('admin_list_agents');
   if (error) throw error;
   return ((data ?? []) as Record<string, any>[]).map((a) => ({
@@ -1954,7 +1954,7 @@ export const adminSetAgentActive = (id: string, active: boolean) => rpc('admin_s
 
 export type SuspiciousReason = 'high_value' | 'new_buyer' | 'new_store' | 'repeat_pair' | 'same_device';
 export const suspiciousReasonNames: Record<SuspiciousReason, string> = {
-  high_value: 'مبلغ عالي', new_buyer: 'مشتري جديد', new_store: 'متجر جديد', repeat_pair: 'طلبات متكررة بين نفس الطرفين', same_device: 'نفس الجهاز أو الشبكة',
+  high_value: 'مبلغ مرتفع', new_buyer: 'مشترٍ جديد', new_store: 'متجر جديد', repeat_pair: 'طلبات متكررة بين الطرفين نفسيهما', same_device: 'الجهاز نفسه أو الشبكة نفسها',
 };
 export type SuspiciousOrder = {
   id: string; number: string; total: number; status: string; when: string;
@@ -2013,7 +2013,7 @@ export type BanIncident = {
 };
 export async function fetchBanIncidents(): Promise<BanIncident[]> {
   if (!isLive) return [{
-    id: 'b1', userId: 'u9', user: 'Scammer99', email: 'x@example.com', reason: 'أخذ سلاح المترو وما دفع', orderNumber: 'INZ-726480',
+    id: 'b1', userId: 'u9', user: 'Scammer99', email: 'x@example.com', reason: 'أخذ سلاح المترو ولم يدفع', orderNumber: 'INZ-726480',
     when: 'قبل ساعة', lifted: false, counts: { accounts: 2, devices: 3, networks: 1, playerIds: 2, nationalIds: 0 },
   }];
   const { data, error } = await db().rpc('admin_list_ban_incidents');
@@ -2106,9 +2106,9 @@ export async function adminSetupTelegram(): Promise<string> {
   if (error) {
     const ctx = (error as { context?: Response }).context;
     const body = ctx ? await ctx.json().catch(() => null) : null;
-    throw new Error(body?.error === 'telegram_not_configured' ? 'توكن البوت مش محطوط بـ Supabase Secrets (TELEGRAM_BOT_TOKEN).'
-      : body?.error === 'bad_token' ? 'التوكن غلط. انسخه من BotFather مرة ثانية.'
-      : body?.error === 'admin_only' ? 'لازم تكون أدمن ومفعّل التحقق الثنائي.' : 'ما زبط التفعيل. جرّب بعد شوي.');
+    throw new Error(body?.error === 'telegram_not_configured' ? 'رمز البوت غير مضاف في Supabase Secrets (TELEGRAM_BOT_TOKEN).'
+      : body?.error === 'bad_token' ? 'الرمز غير صحيح. انسخه من BotFather مرة أخرى.'
+      : body?.error === 'admin_only' ? 'يجب أن تكون مديراً وأن يكون التحقق بخطوتين مفعّلاً.' : 'تعذّر التفعيل. حاول بعد قليل.');
   }
   return data.username as string;
 }
@@ -2332,7 +2332,7 @@ export const cancelStoreClose = () => rpc('cancel_store_close', {});
 
 export type AdminCloseRequest = { id: string; storeId: string; storeName: string; storeSlug: string; reason: string; createdAt: string; openOrders: number };
 export async function adminStoreCloseRequests(): Promise<AdminCloseRequest[]> {
-  if (!isLive) return [{ id: 'demo', storeId: 'demo', storeName: 'متجر الصقر', storeSlug: 'saqr', reason: 'مسافر وما رح أقدر أتابع الطلبات الفترة الجاية.', createdAt: new Date().toISOString(), openOrders: 0 }];
+  if (!isLive) return [{ id: 'demo', storeId: 'demo', storeName: 'متجر الصقر', storeSlug: 'saqr', reason: 'سأسافر ولن أتمكن من متابعة الطلبات في الفترة القادمة.', createdAt: new Date().toISOString(), openOrders: 0 }];
   const { data, error } = await db().rpc('admin_store_close_requests');
   if (error) throw error;
   return (data ?? []).map((r: Record<string, any>) => ({

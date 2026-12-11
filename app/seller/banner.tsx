@@ -30,13 +30,13 @@ function BannerScreen() {
   const busyNow = mine.some((b) => b.status === 'pending' || (b.status === 'approved' && b.endsAt && new Date(b.endsAt) > new Date()));
 
   const submit = async () => {
-    if (!image) return setMsg({ ok: false, text: 'اختار صورة للإعلان.' });
-    if (title.trim().length < 3) return setMsg({ ok: false, text: 'اكتب عنوان للإعلان.' });
+    if (!image) return setMsg({ ok: false, text: 'اختر صورة للإعلان.' });
+    if (title.trim().length < 3) return setMsg({ ok: false, text: 'أدخل عنواناً للإعلان.' });
     if (!isLive) return setMsg({ ok: true, text: 'وصل طلب الإعلان.' });
     setBusy(true); setMsg(null);
     try {
       await requestBanner({ title: title.trim(), subtitle: subtitle.trim(), image, listingId: listing, days });
-      setMsg({ ok: true, text: 'وصل طلب الإعلان. الإدارة بتراجعه، وأول ما يتوافق بيطلع بالرئيسية.' });
+      setMsg({ ok: true, text: 'وصل طلب الإعلان. تراجعه الإدارة، ويظهر في الصفحة الرئيسية فور الموافقة عليه.' });
       setImage(null); setTitle(''); setSubtitle(''); setListing(null);
       reload();
     } catch (e) { setMsg({ ok: false, text: errorText(e) }); } finally { setBusy(false); }
@@ -44,9 +44,9 @@ function BannerScreen() {
 
   return (
     <Screen>
-      <ScreenHeader title="أعلن بالرئيسية" />
+      <ScreenHeader title="إعلان في الرئيسية" />
       <Label size={13} color={colors.textSoft}>
-        إعلانك بيطلع بأعلى الصفحة الرئيسية لكل المستخدمين. مثلاً موسم جديد، أو منتج متوفر، أو عرض خاص.
+        يظهر إعلانك في أعلى الصفحة الرئيسية لجميع المستخدمين. مثلاً: موسم جديد، أو منتج متوفر، أو عرض خاص.
       </Label>
 
       {mine.length > 0 && (
@@ -59,7 +59,7 @@ function BannerScreen() {
                 {b.rejectReason && <Label size={12} color={colors.danger}>{`السبب: ${b.rejectReason}`}</Label>}
               </View>
               <Pill tone={b.status === 'approved' ? 'success' : b.status === 'pending' ? 'gold' : 'primary'}>
-                {b.status === 'approved' ? (b.endsAt && new Date(b.endsAt) > new Date() ? 'شغّال' : 'خلص') : b.status === 'pending' ? 'قيد المراجعة' : 'مرفوض'}
+                {b.status === 'approved' ? (b.endsAt && new Date(b.endsAt) > new Date() ? 'يعمل' : 'انتهى') : b.status === 'pending' ? 'قيد المراجعة' : 'مرفوض'}
               </Pill>
             </Card>
           ))}
@@ -67,10 +67,10 @@ function BannerScreen() {
       )}
 
       {busyNow ? (
-        <Label size={13} color={colors.muted} align="center" style={{ marginTop: space(5) }}>عندك إعلان قيد المراجعة أو شغّال. بتقدر تطلب جديد لما يخلص.</Label>
+        <Label size={13} color={colors.muted} align="center" style={{ marginTop: space(5) }}>لديك إعلان قيد المراجعة أو معروض حالياً. يمكنك طلب إعلان جديد بعد انتهائه.</Label>
       ) : (
         <View style={{ gap: space(4), marginTop: space(5) }}>
-          <Tap label="اختار صورة الإعلان" onPress={async () => { const [p] = await pickMedia({ max: 1 }); if (p) setImage(p); }}
+          <Tap label="اختر صورة الإعلان" onPress={async () => { const [p] = await pickMedia({ max: 1 }); if (p) setImage(p); }}
             style={styles.pick} scaleTo={0.98}>
             {image ? <Image source={{ uri: image.uri }} style={StyleSheet.absoluteFill} contentFit="cover" /> : (
               <View style={{ alignItems: 'center', gap: space(2) }}>
@@ -80,10 +80,10 @@ function BannerScreen() {
             )}
           </Tap>
           <Field label="العنوان" value={title} onChangeText={(t) => setTitle(t.slice(0, 60))} placeholder="مثلاً: بدلات الموسم الجديد متوفرة" />
-          <Field label="سطر تحت العنوان (اختياري)" value={subtitle} onChangeText={(t) => setSubtitle(t.slice(0, 100))} placeholder="تسليم فوري وضمان 7 أيام" />
+          <Field label="سطر أسفل العنوان (اختياري)" value={subtitle} onChangeText={(t) => setSubtitle(t.slice(0, 100))} placeholder="تسليم فوري وضمان 7 أيام" />
           {listings.length > 0 && (
             <View style={{ gap: space(2) }}>
-              <Label size={14} weight="bold" color={colors.textSoft}>لما حدا يكبس عليه يفتح (اختياري)</Label>
+              <Label size={14} weight="bold" color={colors.textSoft}>ما يُفتح عند الضغط عليه (اختياري)</Label>
               <View style={styles.wrap}>
                 <Chip label="متجري" active={!listing} onPress={() => setListing(null)} />
                 {listings.slice(0, 12).map((l) => <Chip key={l.id} label={l.title.length > 22 ? `${l.title.slice(0, 22)}…` : l.title} active={listing === l.id} onPress={() => setListing(l.id)} />)}
@@ -95,7 +95,7 @@ function BannerScreen() {
             <View style={styles.wrap}>{dayOptions.map((d) => <Chip key={d} label={`${d} يوم`} active={days === d} onPress={() => setDays(d)} />)}</View>
           </View>
           {msg && <Label size={14} color={msg.ok ? colors.success : colors.danger} align="center">{msg.text}</Label>}
-          <Button label={busy ? 'عم يرفع...' : 'أرسل طلب الإعلان'} icon="megaphone" onPress={busy ? undefined : submit} />
+          <Button label={busy ? 'جارٍ الرفع...' : 'إرسال طلب الإعلان'} icon="megaphone" onPress={busy ? undefined : submit} />
         </View>
       )}
     </Screen>
@@ -109,4 +109,4 @@ const styles = StyleSheet.create({
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space(2) },
 });
 
-export default requireAuth(BannerScreen, 'أعلن بالرئيسية');
+export default requireAuth(BannerScreen, 'إعلان في الرئيسية');
