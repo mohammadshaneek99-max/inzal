@@ -1,12 +1,16 @@
-// Telegram bot for Inzal sellers: webhook, store linking, ads → drafts. Videos are relayed by Cloudflare, not here.
+// Telegram bot for Inzal sellers: webhook, store linking, ads → drafts, and (until a dedicated
+// relay exists) the video relay.
 //
 //   POST (from Telegram)   webhook: linking with a one-time code, ads → private drafts.
 //                          Checked with the secret_token Telegram sends back on every call.
 //   POST {action:'setup'}  admin only (MFA): registers the webhook, commands and description.
 //   POST {action:'draft_video_link', draft}   seller only: a signed 30-minute link to the draft's video
 //                                             on the Cloudflare relay (cloudflare/tg-relay/worker.js).
+//   GET  /telegram-bot/v/<listing>                         a listing's video (byte ranges)
+//   GET  /telegram-bot/d/<draft>?f=&exp=&sig=              a draft's video (signed link)
 //
-// Videos never pass through Supabase: the Cloudflare Worker streams them (free bandwidth).
+// Same paths as cloudflare/tg-relay/worker.js: the app reads the relay base from
+// tg_relay_url(), so moving videos to Cloudflare or a VPS is one database update.
 // The phone app never talks to Telegram (it is blocked in Jordan and Iraq).
 // Secret: TELEGRAM_BOT_TOKEN (set by the owner in Supabase Secrets). Every other secret is derived from it.
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -23,7 +27,8 @@ const IMAGE_TYPES: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
+  'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info, range',
+  'Access-Control-Expose-Headers': 'content-range, content-length, accept-ranges',
 };
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
@@ -192,12 +197,63 @@ async function draftVideoLink(req: Request, draft: string) {
   return json(200, { url: `${String(relayUrl).replace(/\/$/, '')}/d/${draft}?${q}` });
 }
 
+// ---------------------------------------------------------------------------- video relay
+function parseRange(h: string | null, size: number): [number, number] | null {
+  const m = h?.match(/^bytes=(\d*)-(\d*)$/);
+  if (!m || (!m[1] && !m[2])) return null;
+  const start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));
+  const end = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
+  return start <= end && start < size ? [start, end] : null;
+}
+
+async function relay(req: Request, fileId: string, cache: string) {
+  const f = await fileUrl(fileId);
+  if (!f) return new Response('video unavailable', { status: 404, headers: CORS });
+  if (f.size > MAX_RELAY) return new Response('video too large', { status: 413, headers: CORS });
+  const range = req.headers.get('Range');
+  const up = await fetch(f.url, { headers: range ? { Range: range } : {} });
+  if (!up.ok || !up.body) return new Response('upstream error', { status: 502, headers: CORS });
+  const base = { ...CORS, 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes', 'Cache-Control': cache };
+  if (up.status === 206 || !range) {
+    const h: Record<string, string> = { ...base };
+    for (const k of ['content-length', 'content-range']) { const v = up.headers.get(k); if (v) h[k] = v; }
+    return new Response(up.body, { status: up.status, headers: h });
+  }
+  // Telegram ignored Range: cut the slice here (files are at most 20 MB).
+  const all = new Uint8Array(await up.arrayBuffer());
+  const r = parseRange(range, all.length);
+  if (!r) return new Response(null, { status: 416, headers: { ...base, 'Content-Range': `bytes */${all.length}` } });
+  return new Response(all.subarray(r[0], r[1] + 1), {
+    status: 206, headers: { ...base, 'Content-Range': `bytes ${r[0]}-${r[1]}/${all.length}`, 'Content-Length': String(r[1] - r[0] + 1) },
+  });
+}
+
+async function serveVideo(req: Request): Promise<Response> {
+  const url = new URL(req.url);
+  const parts = url.pathname.split('/').filter(Boolean);
+  const i = parts.indexOf('telegram-bot');
+  const [kind, id] = [parts[i + 1], parts[i + 2] ?? ''];
+  if (kind === 'v' && UUID.test(id)) {
+    const { data: fileId } = await admin.rpc('listing_tg_file', { p_listing: id });
+    // Phones keep the bytes for a day, so a replay costs nothing.
+    return fileId ? relay(req, fileId as string, 'public, max-age=86400') : json(404, { error: 'not_found' });
+  }
+  if (kind === 'd' && UUID.test(id)) {
+    const f = url.searchParams.get('f') ?? '';
+    const exp = Number(url.searchParams.get('exp') ?? 0);
+    const sig = url.searchParams.get('sig') ?? '';
+    if (!f || exp < Date.now() / 1000 || !sameText(sig, await hmacHex(`draft:${id}:${f}:${exp}`))) return json(403, { error: 'forbidden' });
+    return relay(req, f, 'private, max-age=600');
+  }
+  return json(404, { error: 'not_found' });
+}
+
 // ---------------------------------------------------------------------------- entry
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
   if (!TOKEN) return json(503, { error: 'telegram_not_configured' });
 
-  if (req.method === 'GET' || req.method === 'HEAD') return json(410, { error: 'videos_moved_to_relay' });
+  if (req.method === 'GET' || req.method === 'HEAD') return serveVideo(req);
 
   if (req.method !== 'POST') return json(405, { error: 'method' });
 

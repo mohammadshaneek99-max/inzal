@@ -388,3 +388,10 @@ returns text language sql stable security definer set search_path = '' as $$
 $$;
 revoke all on function public.bot_relay_url() from public, anon, authenticated;
 grant execute on function public.bot_relay_url() to service_role;
+
+-- Until a dedicated relay exists, the telegram-bot edge function serves /v/<listing> and /d/<draft>
+-- itself (same paths as the Worker). The project is on Supabase's free plan, so this cannot be billed.
+-- Moving videos later: update this one row to the Worker or VPS address.
+insert into private.telegram_settings (key, value)
+values ('relay_url', 'https://dliyimzbwjzokspgaxcv.supabase.co/functions/v1/telegram-bot')
+on conflict (key) do update set value = excluded.value, updated_at = now();
