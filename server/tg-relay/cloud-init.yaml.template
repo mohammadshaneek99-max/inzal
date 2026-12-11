@@ -14,7 +14,7 @@ write_files:
       SUPABASE_ANON_KEY=__ANON_KEY__
       RELAY_KEY=__RELAY_KEY__
       CACHE_DIR=/var/cache/inzal
-      CACHE_MAX_GB=60
+      CACHE_MAX_GB=30
   - path: /etc/systemd/system/inzal-relay.service
     content: |
       [Unit]

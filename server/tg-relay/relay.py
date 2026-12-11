@@ -167,7 +167,8 @@ async def trim_cache():
         try:
             files = sorted((p for p in CACHE.iterdir() if p.is_file() and not p.suffix), key=lambda p: p.stat().st_mtime)
             total = sum(p.stat().st_size for p in files)
-            while files and total > CACHE_MAX:
+            # Also keep 4 GB of the disk free whatever CACHE_MAX says (the micro VM has a ~45 GB disk).
+            while files and (total > CACHE_MAX or shutil.disk_usage(CACHE).free < 4 * 1024**3):
                 p = files.pop(0)
                 total -= p.stat().st_size
                 p.unlink(missing_ok=True)
@@ -176,7 +177,7 @@ async def trim_cache():
                     p.unlink(missing_ok=True)
         except Exception as e:
             log.warning("trim failed: %s", e)
-        await asyncio.sleep(3600)
+        await asyncio.sleep(600)
 
 
 async def main():
