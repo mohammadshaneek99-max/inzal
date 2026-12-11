@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { SellerPlayerCard } from '../../src/components/PlayerCard';
 import { Image } from 'expo-image';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
@@ -505,6 +506,7 @@ function ListingScreen() {
           </View>
         </Card>
       </Pressable>
+      <View style={{ marginTop: space(3) }}><SellerPlayerCard storeId={l.storeId} /></View>
       {!isOwn && (
         <Button label={asking ? '...' : 'اسأل البائع قبل ما تشتري'} icon="chatbubble-ellipses-outline" variant="outline" style={{ marginTop: space(3) }}
           onPress={asking ? undefined : askSeller} />

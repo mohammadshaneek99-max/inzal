@@ -1981,3 +1981,55 @@ export async function fetchUsdtUnmatched(): Promise<UsdtUnmatched[]> {
 export async function adminAssignUsdtUnmatched(txid: string, userId: string): Promise<void> {
   await rpc('admin_assign_usdt_unmatched', { p_txid: txid, p_user: userId });
 }
+
+// ---------------------------------------------------------------------------
+// Player identity (PUBG ID, in-game name, level): set once at sign-up
+// ---------------------------------------------------------------------------
+export type PlayerIdentity = {
+  playerId: string; gameName: string; level: number; since?: string; nextNameChange?: string;
+  names: { name: string; until: string }[];
+};
+
+const toIdentity = (d: Record<string, any> | null): PlayerIdentity | null => d ? {
+  playerId: d.player_id, gameName: d.game_name, level: Number(d.level), since: d.since, nextNameChange: d.next_name_change,
+  names: (d.names ?? []) as { name: string; until: string }[],
+} : null;
+
+const demoIdentity: PlayerIdentity = {
+  playerId: '5123456789', gameName: 'INZ・Shaneek', level: 72, since: new Date().toISOString(),
+  nextNameChange: new Date(Date.now() + 12 * 864e5).toISOString(),
+  names: [{ name: 'Shaneek', until: new Date(Date.now() - 18 * 864e5).toISOString() }],
+};
+
+/** The signed-in player's identity, or null until it's set. */
+export async function fetchMyPlayerIdentity(): Promise<PlayerIdentity | null> {
+  if (!isLive) return demoIdentity;
+  const { data, error } = await db().rpc('my_player_identity');
+  if (error) throw error;
+  return toIdentity(data as Record<string, any> | null);
+}
+
+/** Sets the identity once: the screenshot goes to the private verification bucket first. */
+export async function setPlayerIdentity(p: { playerId: string; confirm: string; gameName: string; level: number; screenshot: Picked }) {
+  const path = await uploadFile('verification', 'player', p.screenshot);
+  await rpc('set_player_identity', {
+    p_player_id: p.playerId, p_player_id_confirm: p.confirm, p_game_name: p.gameName, p_level: p.level, p_screenshot_path: path,
+  });
+}
+
+export const updateGameName = (name: string) => rpc('update_game_name', { p_game_name: name });
+
+/** 'ok', or 'flagged' when the new level is lower (not saved, sent to support). */
+export async function updatePlayerLevel(level: number): Promise<'ok' | 'flagged'> {
+  const { data, error } = await db().rpc('update_player_level', { p_level: level });
+  if (error) throw error;
+  return data === 'flagged' ? 'flagged' : 'ok';
+}
+
+/** What buyers see about a store owner: ID, in-game name, level and every past name. */
+export async function fetchStorePlayerIdentity(storeId: string): Promise<PlayerIdentity | null> {
+  if (!isLive) return demoIdentity;
+  const { data, error } = await db().rpc('store_player_identity', { p_store: storeId });
+  if (error) return null;
+  return toIdentity(data as Record<string, any> | null);
+}

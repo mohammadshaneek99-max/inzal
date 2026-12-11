@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Avatar, LevelChip, storeLevel } from '../../src/components/Avatar';
+import { SellerPlayerCard } from '../../src/components/PlayerCard';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -70,6 +71,8 @@ export default function StoreScreen() {
         <Stat icon="bag-check" value={store.deals.toLocaleString('en-US')} label={ar.store.deals} />
         <Stat icon="pricetags" value={hasMore ? `${items.length}+` : String(items.length)} label={ar.store.listings} />
       </Card>
+
+      <View style={{ marginTop: space(3) }}><SellerPlayerCard storeId={id} /></View>
 
       <View style={styles.actions}>
         <Button label={ar.store.chat} icon="chatbubble-ellipses" variant="outline" style={{ flex: 1 }} onPress={chat} />
