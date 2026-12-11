@@ -6,7 +6,7 @@ import { AppOnlyNotice, Chip, Field, requireAuth } from '../../src/components/ki
 import { Button, Card, Label, Screen, ScreenHeader } from '../../src/components/ui';
 import { categoryIcons, categoryOrder, rankNames, type CategoryKey, type Rank } from '../../src/data/mock';
 import {
-  createListing, fetchListingForEdit, firstLinkNames, type FirstLink, fetchMyOwnership, fetchMyStoreIdentity, fetchRareItems, MAX_LISTING_PHOTOS, updateListing,
+  createListing, fetchListingForEdit, firstLinkNames, type FirstLink, fetchMyOwnership, fetchMyStoreIdentity, fetchRareItems, fetchMetroItems, MAX_LISTING_PHOTOS, metroKindNames, updateListing, type MetroItem, type MetroKind,
   type RareItem,
 } from '../../src/data/api';
 import { parseVideoUrl, videoUrlProblem } from '../../src/lib/videoLinks';
@@ -70,6 +70,8 @@ function NewListing() {
   const [pasted, setPasted] = useState('');
   const [pasteResult, setPasteResult] = useState<string | null>(null);
   const { data: rareList } = useQuery(fetchRareItems, [] as RareItem[]);
+  const { data: metroList } = useQuery(() => fetchMetroItems(), [] as MetroItem[]);
+  const [metroItem, setMetroItem] = useState<string | null>(null);
   const { rates } = useCurrency();
   const [mythic, setMythic] = useState('');
   const [gunList, setGunList] = useState<string[]>([]);
@@ -101,6 +103,7 @@ function NewListing() {
       setWarranty(d.warranty_days != null ? String(d.warranty_days) : ''); setEta(d.delivery_eta_minutes != null ? String(d.delivery_eta_minutes) : '');
       if (editId) { setExisting({ photos: (d.media ?? []).length, cover: !!d.cover_path }); setVideoUrl(d.video_url ?? ''); }
       setSubcategory((d.subcategory ?? null) as PopularityType | null);
+      setMetroItem(d.metro_item_key ?? null);
       const sp = Array.isArray(d.specs) ? d.specs[0] : d.specs;
       if (sp) {
         setRank(sp.highest_rank ?? 'conqueror'); setLevel(String(sp.account_level ?? '')); setCollection(String(sp.collection_level ?? ''));
@@ -161,6 +164,8 @@ function NewListing() {
     if (cat === 'accounts' && !/^\d{5,15}$/.test(pid)) { setError('اكتب الـ Player ID تبع الحساب (أرقام بس، من 5 لـ 15 رقم). ما بيظهر للمشترين.'); return; }
     const subs = subTypes[cat];
     if (subs && (!subcategory || !subs.some((t) => t.key === subcategory))) { setError(`اختار النوع داخل القسم: ${subs.map((t) => t.label).join('، ')}.`); return; }
+    const metroGear = cat === 'metro' && subcategory === 'gear';
+    if (metroGear && !metroItem) { setError('اختار الغرض اللي بتبيعه من قائمة المترو.'); return; }
     setBusy(true); setError(null);
     try {
       const fields = {
@@ -176,6 +181,7 @@ function NewListing() {
         subcategory: subTypes[cat] && subcategory ? subcategory : undefined,
         deliveryMethod: delivery, listingType, stock: listingType === 'package' && stock.trim() ? Math.floor(Number(stock)) : null,
         playerId: cat === 'accounts' ? pid : undefined,
+        metroItemKey: cat === 'metro' ? (metroGear ? metroItem : null) : undefined,
       };
       const target = editId ?? createdId;
       if (target) await updateListing(target, { ...fields, hasCover: target === editId ? existing.cover : false });
@@ -218,6 +224,10 @@ function NewListing() {
             </View>
             {subTypes[cat]!.find((t) => t.key === subcategory)?.hint && <Label size={12} color={colors.gold}>{subTypes[cat]!.find((t) => t.key === subcategory)!.hint}</Label>}
           </View>
+        )}
+        {cat === 'metro' && subcategory === 'gear' && (
+          <MetroPicker items={metroList} value={metroItem}
+            onChange={(m) => { setMetroItem(m.key); if (!title.trim()) setTitle(m.name); }} />
         )}
         {cat === 'accounts' && (
           <Card style={{ gap: space(3), borderColor: colors.primaryBright }}>
@@ -352,6 +362,33 @@ function NewListing() {
       {error && <Label size={14} color={colors.danger} align="center" style={{ marginTop: space(3) }}>{error}</Label>}
       <Button label={busy ? '...' : editId ? 'احفظ التعديلات' : ar.newListing.publish} icon="cloud-upload" variant="gold" style={{ marginTop: space(5) }} onPress={busy ? undefined : publish} />
     </Screen>
+  );
+}
+
+/** Metro Royale catalog grouped by kind; rare items first, marked with a star. */
+function MetroPicker({ items, value, onChange }: { items: MetroItem[]; value: string | null; onChange: (m: MetroItem) => void }) {
+  const order: MetroKind[] = ['melee', 'weapon', 'armor', 'helmet', 'backpack', 'other'];
+  return (
+    <View style={{ gap: space(3) }}>
+      <Label size={15} weight="heavy">شو بتبيع؟</Label>
+      {order.map((k) => {
+        const group = items.filter((m) => m.kind === k);
+        if (group.length === 0) return null;
+        return (
+          <View key={k} style={{ gap: space(2) }}>
+            <Label size={13} color={colors.textSoft}>{metroKindNames[k]}</Label>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
+              {group.map((m) => (
+                <Chip key={m.key} label={m.name} icon={m.rare ? 'star' : undefined} active={value === m.key} onPress={() => onChange(m)} />
+              ))}
+            </View>
+          </View>
+        );
+      })}
+      {items.find((m) => m.key === value)?.rare && (
+        <Label size={12} color={colors.gold}>النوادر بيبيعها بس متجر موثّق بالهوية.</Label>
+      )}
+    </View>
   );
 }
 

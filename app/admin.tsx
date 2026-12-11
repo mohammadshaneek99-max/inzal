@@ -19,6 +19,7 @@ import { isLive } from '../src/lib/supabase';
 import { AdminMfaGate } from '../src/components/AdminMfaGate';
 import { AgentsAdmin } from '../src/components/admin/AgentsAdmin';
 import { BansAdmin } from '../src/components/admin/BansAdmin';
+import { MetroAdmin } from '../src/components/admin/MetroAdmin';
 import { ApplicationCard } from '../src/components/admin/ApplicationCard';
 import { Act, Row } from '../src/components/admin/parts';
 import { SeasonsAdmin } from '../src/components/admin/SeasonsAdmin';
@@ -31,7 +32,7 @@ import { countries, countryName, INTERNATIONAL_PRICE_CAP } from '../src/data/cou
 
 const emptyQueues: typeof demoQueues = { topups: [], withdrawals: [], disputes: [], largeOrders: [] };
 
-type Tab = 'bans' | 'seasons' | 'agents' | 'suspicious' | 'cats' | 'audit' | 'stats' | 'users' | 'support' | 'reports' | 'ownership' | 'topups' | 'withdrawals' | 'disputes' | 'verify' | 'stores' | 'shops' | 'listings' | 'rares' | 'methods' | 'fx' | 'large';
+type Tab = 'metro' | 'bans' | 'seasons' | 'agents' | 'suspicious' | 'cats' | 'audit' | 'stats' | 'users' | 'support' | 'reports' | 'ownership' | 'topups' | 'withdrawals' | 'disputes' | 'verify' | 'stores' | 'shops' | 'listings' | 'rares' | 'methods' | 'fx' | 'large';
 
 function WithdrawalRow({ w, methodName, onPay, onReject }: {
   w: { id: string; user: string; address: string; when: string; amount: number; fee: number; method: string };
@@ -320,7 +321,7 @@ const auditLabels: Record<string, string> = {
   'topups.approved': 'قبول شحن', 'topups.rejected': 'رفض شحن', 'store_applications.approved': 'قبول متجر', 'store_applications.rejected': 'رفض متجر',
   'listing_ownership.approved': 'قبول ملكية', 'listing_ownership.rejected': 'رفض ملكية', 'listing.moderate': 'تعديل منتج', 'report.decide': 'قرار بلاغ',
   'verification.review': 'مراجعة توثيق', 'payment_method.set': 'طريقة دفع', 'payment_method.cliq_alias': 'اسم كليك', 'fx.set': 'سعر صرف',
-  'promotion.activate': 'ترويج', 'subscription.activate': 'اشتراك', 'rare_item.save': 'نادرة', 'season.save': 'موسم', 'agent.register': 'وكيل',
+  'promotion.activate': 'ترويج', 'subscription.activate': 'اشتراك', 'rare_item.save': 'نادرة', 'metro_item.save': 'غرض مترو', 'season.save': 'موسم', 'agent.register': 'وكيل',
   'timer.error': 'خطأ بالمؤقتات',
 };
 function AuditAdmin() {
@@ -646,6 +647,7 @@ function AdminScreen() {
     { key: 'shops', label: 'المتاجر' },
     { key: 'listings', label: 'المنتجات' },
     { key: 'rares', label: 'النوادر' },
+    { key: 'metro', label: 'أغراض المترو' },
     { key: 'methods', label: 'طرق الدفع' },
     { key: 'fx', label: 'الصرف' },
     { key: 'large', label: 'طلبات كبيرة', badge: q.largeOrders.length },
@@ -718,6 +720,7 @@ function AdminScreen() {
         {tab === 'shops' && <StoresAdmin act={act} />}
         {tab === 'listings' && <ListingsAdmin act={act} />}
         {tab === 'rares' && <RaresAdmin act={act} />}
+        {tab === 'metro' && <MetroAdmin act={act} />}
         {tab === 'methods' && <CliqAliasEditor onSave={(a) => act(() => adminSetCliqAlias(a))} />}
         {tab === 'methods' && methods.map((m) => <MethodEditor key={m.key} m={m} onSave={(x) => act(() => adminSetPaymentMethod(x))} />)}
         {tab === 'fx' && <FxRates onSave={(c, r) => act(() => setFxRate(c, r))} />}

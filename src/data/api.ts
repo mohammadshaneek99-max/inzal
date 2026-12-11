@@ -793,6 +793,8 @@ export type ListingInput = {
   stock?: number | null;
   /** Account listings: saved privately before the listing goes live. */
   playerId?: string;
+  /** Metro Royale gear: the catalog item being sold (null clears it). */
+  metroItemKey?: string | null;
 };
 
 const specsRow = (s: ListingSpecsInput) => ({
@@ -833,6 +835,7 @@ export async function createListing(p: ListingInput, onCreated?: (id: string) =>
     ...(p.subcategory ? { subcategory: p.subcategory } : {}),
     ...(p.warrantyDays != null ? { warranty_days: p.warrantyDays } : {}),
     ...(p.etaMinutes != null ? { delivery_eta_minutes: p.etaMinutes } : {}),
+    ...(p.metroItemKey !== undefined ? { metro_item_key: p.metroItemKey } : {}),
   }).select('id').single();
   if (error) throw error;
   // From here on a retry must edit this draft, not create another one.
@@ -855,6 +858,7 @@ export async function updateListing(id: string, p: Omit<ListingInput, 'storeId' 
     ...(p.subcategory ? { subcategory: p.subcategory } : {}),
     ...(p.deliveryMethod ? { delivery_method: p.deliveryMethod } : {}),
     ...(p.listingType ? { listing_type: p.listingType, stock: p.listingType === 'package' ? p.stock ?? null : null } : {}),
+    ...(p.metroItemKey !== undefined ? { metro_item_key: p.metroItemKey } : {}),
   }).eq('id', id);
   if (error) throw error;
   if (p.specs) {
@@ -887,7 +891,7 @@ export async function setListingStatus(id: string, status: 'active' | 'paused' |
 /** Raw listing fields for the edit form. */
 export async function fetchListingForEdit(id: string) {
   const { data, error } = await db().from('listings')
-    .select('id, title, price_usdt, description, warranty_days, delivery_eta_minutes, cover_path, video_url, subcategory, delivery_method, listing_type, stock, category:categories(slug), specs:account_specs(*), media:listing_media(id)')
+    .select('id, title, price_usdt, description, warranty_days, delivery_eta_minutes, cover_path, video_url, subcategory, delivery_method, listing_type, stock, metro_item_key, category:categories(slug), specs:account_specs(*), media:listing_media(id)')
     .eq('id', id).maybeSingle();
   if (error) throw error;
   return data as Record<string, any> | null;
@@ -1357,6 +1361,38 @@ export async function fetchRareItems(): Promise<RareItem[]> {
 }
 export const saveRareItem = (r: { key: string; name: string; image: string | null; sort: number; active: boolean }) =>
   rpc('admin_save_rare_item', { p_key: r.key, p_name: r.name, p_image_url: r.image, p_sort: r.sort, p_active: r.active });
+
+// ---------------------------------------------------------------------------
+// Metro Royale catalog (weapons, armour and seasonal rare items, managed by admins)
+// ---------------------------------------------------------------------------
+export type MetroKind = 'weapon' | 'armor' | 'helmet' | 'backpack' | 'melee' | 'other';
+export type MetroItem = { key: string; name: string; kind: MetroKind; rare: boolean; image: string | null; active: boolean; sort: number };
+const demoMetro: MetroItem[] = [
+  { key: 'thunder_sword', name: 'سيف حاكم الرعد', kind: 'melee', rare: true, image: null, active: true, sort: 1 },
+  { key: 'claw', name: 'المخلب', kind: 'melee', rare: true, image: null, active: true, sort: 2 },
+  ...['M416', 'AKM', 'SCAR-L', 'M762', 'Groza', 'AUG', 'AWM', 'Kar98K', 'UMP45', 'Vector'].map((n, i) => (
+    { key: n.toLowerCase().replace(/[^a-z0-9]/g, '_'), name: n, kind: 'weapon' as const, rare: false, image: null, active: true, sort: 10 + i })),
+  { key: 'armor', name: 'درع', kind: 'armor', rare: false, image: null, active: true, sort: 80 },
+  { key: 'helmet', name: 'خوذة', kind: 'helmet', rare: false, image: null, active: true, sort: 81 },
+];
+export const metroKindNames: Record<MetroKind, string> = {
+  melee: 'نوادر وسلاح أبيض', weapon: 'أسلحة', armor: 'دروع', helmet: 'خوذ', backpack: 'حقائب', other: 'غير ذلك',
+};
+/** Active items for sellers; with all = true (admin) the hidden ones too. */
+export async function fetchMetroItems(all = false): Promise<MetroItem[]> {
+  if (!isLive) return demoMetro;
+  let q = db().from('metro_items').select('key, name_ar, kind, is_rare, image_url, is_active, sort').order('sort');
+  if (!all) q = q.eq('is_active', true);
+  const { data, error } = await q;
+  if (error) throw error;
+  return (data ?? []).map((r: Record<string, any>) => ({
+    key: r.key, name: r.name_ar, kind: r.kind, rare: !!r.is_rare, image: r.image_url, active: !!r.is_active, sort: r.sort,
+  }));
+}
+export const saveMetroItem = (m: Omit<MetroItem, 'kind'> & { kind: MetroKind }) =>
+  rpc('admin_save_metro_item', {
+    p_key: m.key, p_name: m.name, p_kind: m.kind, p_rare: m.rare, p_image_url: m.image, p_sort: m.sort, p_active: m.active,
+  });
 
 // ---------------------------------------------------------------------------
 // Admin panel: numbers, users, support tickets, reports and appeals, tiers, promotions

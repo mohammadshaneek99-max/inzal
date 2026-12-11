@@ -14,6 +14,8 @@ export type CatalogFilters = {
   warrantyMin?: number;
   // Popularity only
   subcategory?: PopularityType;
+  /** Metro Royale: one catalog item (e.g. a rare melee weapon). */
+  metroItem?: string;
   // Accounts only
   ranks: Rank[];
   levelMin?: number;
@@ -135,7 +137,7 @@ export const gunLabel = (key: string) => gunCatalog.find((g) => g.key === key)?.
 
 /** How many filters (beyond search and sort) are on, for the badge on the filter button. */
 export function activeFilterCount(f: CatalogFilters) {
-  return [f.priceMin != null || f.priceMax != null, f.instant, f.subcategory != null, f.warrantyMin != null, f.ranks.length > 0,
+  return [f.priceMin != null || f.priceMax != null, f.instant, f.subcategory != null, f.metroItem != null, f.warrantyMin != null, f.ranks.length > 0,
     f.levelMin != null || f.levelMax != null, f.collectionMin != null || f.collectionMax != null, f.mythicMin != null,
     f.xSuitsMin != null, f.maxedMin != null, f.upgradedMin != null, f.vehiclesMin != null, f.rares.length > 0,
     f.guns.length > 0, f.links.length > 0].filter(Boolean).length;
@@ -150,6 +152,7 @@ export function toDbFilters(f: CatalogFilters, withAccountFilters: boolean): Rec
   if (f.instant) out.instant = true;
   if (f.warrantyMin != null) out.warranty_min = f.warrantyMin;
   if (f.subcategory) out.subcategory = f.subcategory;
+  if (f.metroItem) out.metro_item = f.metroItem;
   if (withAccountFilters) {
     if (f.ranks.length) out.ranks = f.ranks;
     if (f.levelMin != null) out.account_level_min = f.levelMin;
