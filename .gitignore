@@ -5,3 +5,4 @@ dist/
 # App Store Connect key for EAS submit (never commit)
 keys/
 *.p8
+__pycache__/
