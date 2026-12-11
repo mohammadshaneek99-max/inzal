@@ -448,3 +448,122 @@ language sql stable security definer set search_path = '' as $$
 $$;
 revoke all on function public.bot_draft_video_info(uuid, uuid) from public, anon, authenticated;
 grant execute on function public.bot_draft_video_info(uuid, uuid) to service_role;
+
+-- ---------------------------------------------------------------------------- who may use the bot
+-- Applied live as telegram_bot_identity and telegram_bot_identity_rpcs. Only the owner of an active
+-- store, not banned (account or scammer ban), not flagged, on a trusted phone. Every Telegram account
+-- ever linked is remembered, so a banned seller cannot come back with a new Inzal account.
+create table if not exists private.telegram_link_history (
+  chat_id bigint not null,
+  owner_id uuid not null,
+  store_id uuid not null,
+  tg_username text,
+  first_linked_at timestamptz not null default now(),
+  last_linked_at timestamptz not null default now(),
+  primary key (chat_id, owner_id)
+);
+
+create or replace function private.telegram_block_reason(p_owner uuid, p_store uuid, p_chat bigint)
+returns text language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not exists (select 1 from public.stores s where s.id = p_store and s.owner_id = p_owner and s.status = 'active') then
+    return 'store';
+  end if;
+  if exists (select 1 from public.profiles p where p.id = p_owner and coalesce(p.is_banned, false))
+     or private.is_banned_value('user', p_owner::text) then
+    return 'banned';
+  end if;
+  if p_chat is not null and exists (
+       select 1 from private.telegram_link_history h
+       join public.profiles p on p.id = h.owner_id
+       where h.chat_id = p_chat and h.owner_id <> p_owner
+         and (coalesce(p.is_banned, false) or private.is_banned_value('user', h.owner_id::text))) then
+    return 'banned';
+  end if;
+  if private.is_flagged_user(p_owner) then return 'flagged'; end if;
+  if not private.has_trusted_device(p_owner) then return 'app'; end if;
+  return null;
+end;
+$$;
+
+create or replace function public.admin_user_telegram(p_user uuid)
+returns table (chat_id bigint, tg_username text, first_linked_at timestamptz, last_linked_at timestamptz, linked_now boolean)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform private.require_admin();
+  return query select h.chat_id, h.tg_username, h.first_linked_at, h.last_linked_at,
+    exists (select 1 from private.telegram_links l where l.chat_id = h.chat_id and l.owner_id = h.owner_id)
+  from private.telegram_link_history h where h.owner_id = p_user order by h.last_linked_at desc;
+end;
+$$;
+revoke all on function public.admin_user_telegram(uuid) from public, anon;
+grant execute on function public.admin_user_telegram(uuid) to authenticated;
+
+create or replace function public.telegram_link_start()
+returns table (code text, bot_username text, expires_at timestamptz)
+language plpgsql security definer set search_path = '' as $$
+declare
+  uid uuid := private.require_user();
+  s uuid := private.my_store_id();
+  c text := encode(extensions.gen_random_bytes(18), 'hex');
+  bot text := (select t.value from private.telegram_settings t where t.key = 'bot_username');
+  exp timestamptz := now() + interval '15 minutes';
+  why text;
+begin
+  if s is null then
+    raise exception 'store required' using errcode = 'insufficient_privilege', hint = 'store_required';
+  end if;
+  why := private.telegram_block_reason(uid, s, null);
+  if why = 'store' then raise exception 'store required' using errcode = 'insufficient_privilege', hint = 'store_required'; end if;
+  if why = 'banned' then raise exception 'banned' using errcode = 'insufficient_privilege', hint = 'account_banned'; end if;
+  if why = 'flagged' then raise exception 'flagged' using errcode = 'insufficient_privilege', hint = 'account_flagged'; end if;
+  if why = 'app' then raise exception 'app required' using errcode = 'insufficient_privilege', hint = 'app_required'; end if;
+  if bot is null then
+    raise exception 'bot not ready' using errcode = 'object_not_in_prerequisite_state', hint = 'telegram_not_ready';
+  end if;
+  delete from private.telegram_link_codes k where k.store_id = s or k.expires_at < now();
+  insert into private.telegram_link_codes (code_hash, store_id, owner_id, expires_at)
+  values (encode(extensions.digest(c, 'sha256'), 'hex'), s, uid, exp);
+  return query select c, bot, exp;
+end;
+$$;
+
+-- 'ok:<store name>' or 'err:<code|store|banned|flagged|app>'.
+create or replace function public.bot_link(p_code text, p_chat_id bigint, p_username text)
+returns text language plpgsql security definer set search_path = '' as $$
+declare
+  c private.telegram_link_codes;
+  why text;
+  name_ text;
+begin
+  if p_code is null or p_code !~ '^[0-9a-f]{36}$' then return 'err:code'; end if;
+  delete from private.telegram_link_codes
+   where code_hash = encode(extensions.digest(p_code, 'sha256'), 'hex')
+  returning * into c;
+  if c.code_hash is null or c.expires_at < now() then return 'err:code'; end if;
+  why := private.telegram_block_reason(c.owner_id, c.store_id, p_chat_id);
+  if why is not null then return 'err:' || why; end if;
+  select s.name into name_ from public.stores s where s.id = c.store_id;
+  delete from private.telegram_links where chat_id = p_chat_id or store_id = c.store_id;
+  insert into private.telegram_links (store_id, owner_id, chat_id, tg_username)
+  values (c.store_id, c.owner_id, p_chat_id, left(p_username, 64));
+  insert into private.telegram_link_history (chat_id, owner_id, store_id, tg_username)
+  values (p_chat_id, c.owner_id, c.store_id, left(p_username, 64))
+  on conflict (chat_id, owner_id) do update set last_linked_at = now(), store_id = excluded.store_id,
+    tg_username = coalesce(excluded.tg_username, private.telegram_link_history.tg_username);
+  return 'ok:' || name_;
+end;
+$$;
+
+create or replace function public.bot_chat_store(p_chat_id bigint)
+returns table (store_id uuid, owner_id uuid, store_name text)
+language sql stable security definer set search_path = '' as $$
+  select l.store_id, l.owner_id, s.name::text
+  from private.telegram_links l
+  join public.stores s on s.id = l.store_id
+  where l.chat_id = p_chat_id and private.telegram_block_reason(l.owner_id, l.store_id, l.chat_id) is null;
+$$;
+revoke all on function public.bot_link(text, bigint, text) from public, anon, authenticated;
+grant execute on function public.bot_link(text, bigint, text) to service_role;
+revoke all on function public.bot_chat_store(bigint) from public, anon, authenticated;
+grant execute on function public.bot_chat_store(bigint) to service_role;

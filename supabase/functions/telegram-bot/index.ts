@@ -71,7 +71,14 @@ const T = {
   badCode: 'الرابط منتهي أو مستعمل. افتح التطبيق ← لوحة البائع ← «ربط تليجرام» واطلب رابط جديد.',
   linked: (store: string) => `تم ربط متجر «${store}» ✅\n\nهلأ ابعتلي أو حوّللي إعلاناتك (نص، صور، فيديو) وبتوصلك بالتطبيق كمسودات. بتفتحها من: لوحة البائع ← مسودات تليجرام، بتراجعها وبتحط السعر وبتنشر.\n\nالأوامر: /help المساعدة • /unlink فك الربط`,
   help: 'ابعتلي الإعلان زي ما هو: نص وصور وفيديو، أو حوّله من قناتك. كل إعلان بيصير مسودة بالتطبيق.\n\n• الصور: لحد 15 صورة للإعلان.\n• الفيديو: ابعته كفيديو (مش كملف) عشان يشتغل بسرعة على كل الجوالات.\n• الرسائل اللي بتكتبها ورا بعض خلال دقيقتين بتنضم لنفس المسودة.\n\nبعدين افتح التطبيق ← لوحة البائع ← مسودات تليجرام.\n/unlink لفك ربط المتجر.',
-  notLinked: 'هالحساب مش مربوط بمتجر، أو المتجر موقوف. افتح التطبيق ← لوحة البائع ← «ربط تليجرام».',
+  refused: {
+    code: 'الرابط منتهي أو مستعمل. افتح التطبيق ← لوحة البائع ← «ربط تليجرام» واطلب رابط جديد.',
+    store: 'لازم يكون عندك متجر مفعّل على إنزال عشان تستعمل البوت.',
+    banned: 'هالحساب محظور من البيع على إنزال.',
+    flagged: 'حسابك تحت المراجعة حالياً. بتقدر تربط البوت بعد ما تخلص المراجعة.',
+    app: 'لازم تفوت مرة على تطبيق إنزال من جوالك (آيفون) عشان نتأكد من جهازك، وبعدين اطلب رابط الربط من التطبيق.',
+  } as Record<string, string>,
+  notLinked: 'هالحساب مش مربوط بمتجر، أو ما عاد مسموحله ينشر (متجر موقوف، حظر، مراجعة). افتح التطبيق ← لوحة البائع ← «ربط تليجرام».',
   unlinked: 'تم فك الربط. بتقدر تربط من جديد من التطبيق.',
   draft: (photos: number, video: boolean) => `وصلت المسودة ✅${photos ? ` • ${photos} صورة` : ''}${video ? ' • فيديو' : ''}\nكمّلها من التطبيق: لوحة البائع ← مسودات تليجرام.`,
   draftLimit: 'عندك 30 مسودة مش منشورة. انشر أو احذف من التطبيق وبعدين ابعت.',
@@ -104,8 +111,9 @@ async function onMessage(msg: any) {
     const [cmd, arg] = text.trim().split(/\s+/, 2);
     if (cmd === '/start' || cmd.startsWith('/start@')) {
       if (arg) {
-        const { data: store } = await admin.rpc('bot_link', { p_code: arg, p_chat_id: chatId, p_username: msg.from?.username ?? null });
-        await say(chatId, store ? T.linked(store as string) : T.badCode);
+        const { data: res } = await admin.rpc('bot_link', { p_code: arg, p_chat_id: chatId, p_username: msg.from?.username ?? null });
+        const r = String(res ?? 'err:code');
+        await say(chatId, r.startsWith('ok:') ? T.linked(r.slice(3)) : (T.refused[r.slice(4) as keyof typeof T.refused] ?? T.badCode));
         return;
       }
       const { data: linked } = await admin.rpc('bot_chat_store', { p_chat_id: chatId });
@@ -163,12 +171,22 @@ async function onMessage(msg: any) {
 
 // ---------------------------------------------------------------------------- admin setup
 async function setup(req: Request) {
-  const auth = req.headers.get('Authorization') ?? '';
-  const asUser = createClient(URL_BASE, Deno.env.get('SUPABASE_ANON_KEY')!, {
-    auth: { persistSession: false }, global: { headers: { Authorization: auth } },
-  });
-  const { data: ok, error } = await asUser.rpc('admin_telegram_check');
-  if (error || ok !== true) return json(403, { error: 'admin_only' });
+  // Allowed for an admin with MFA (from the app), or from the database itself (vault token, as the
+  // push and metadata triggers use), so the owner never has to handle the token.
+  const internal = req.headers.get('x-cleaner-token');
+  let allowed = false;
+  if (internal) {
+    const { data } = await admin.rpc('metadata_cleaner_token_ok', { p_token: internal });
+    allowed = data === true;
+  }
+  if (!allowed) {
+    const auth = req.headers.get('Authorization') ?? '';
+    const asUser = createClient(URL_BASE, Deno.env.get('SUPABASE_ANON_KEY')!, {
+      auth: { persistSession: false }, global: { headers: { Authorization: auth } },
+    });
+    const { data: ok, error } = await asUser.rpc('admin_telegram_check');
+    if (error || ok !== true) return json(403, { error: 'admin_only' });
+  }
 
   const me = await tg('getMe', {});
   if (!me.ok) return json(400, { error: 'bad_token', detail: me.description });
