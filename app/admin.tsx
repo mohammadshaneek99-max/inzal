@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
@@ -5,7 +6,8 @@ import { Linking, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-
 import { Chip, ConfirmDialog, EmptyState, Field, LoadMore, requireAuth } from '../src/components/kit';
 import { Card, Label, Num, Pill, Screen, ScreenHeader, usd } from '../src/components/ui';
 import {
-  adminSearchListings, adminSearchStores, adminSetCliqAlias, fetchCliqDeposit, fetchOwnershipQueue, fetchPlayerIdConflicts, reviewOwnership, type OwnershipReview, type PlayerIdConflict, setStoreCountry, type AdminStore, adminSetPaymentMethod, adminUpdateListing, decideWithdrawal, fetchAdminQueues, fetchApplications,
+  adminSearchListings, adminSearchStores, adminSetCliqAlias, fetchCliqDeposit, fetchOwnershipQueue, fetchPlayerIdConflicts, fetchAdminStats, adminSearchUsers, adminSetUserBanned, fetchAdminTickets, fetchAdminReports, decideReport, resolveAppeal, setStoreTier, promoteListing,
+  type AdminStats, type AdminUser, type AdminTicket, reviewOwnership, type OwnershipReview, type PlayerIdConflict, setStoreCountry, type AdminStore, adminSetPaymentMethod, adminUpdateListing, decideWithdrawal, fetchAdminQueues, fetchApplications,
   fetchFxRates, fetchPaymentMethods, fetchVerifications, revealNationalId, reviewApplication, reviewTopup, reviewVerification,
   setFxRate, fetchRareItems, saveRareItem, type AdminListing, type Application, type PaymentMethod, type RareItem, type Verification,
 } from '../src/data/api';
@@ -23,7 +25,7 @@ import { countries, countryName, INTERNATIONAL_PRICE_CAP } from '../src/data/cou
 
 const emptyQueues: typeof demoQueues = { topups: [], withdrawals: [], disputes: [], largeOrders: [] };
 
-type Tab = 'ownership' | 'topups' | 'withdrawals' | 'disputes' | 'verify' | 'stores' | 'shops' | 'listings' | 'rares' | 'methods' | 'fx' | 'large';
+type Tab = 'stats' | 'users' | 'support' | 'reports' | 'ownership' | 'topups' | 'withdrawals' | 'disputes' | 'verify' | 'stores' | 'shops' | 'listings' | 'rares' | 'methods' | 'fx' | 'large';
 
 function Act({ label, tone, onPress }: { label: string; tone: 'ok' | 'no' | 'plain'; onPress?: () => void }) {
   const bg = tone === 'ok' ? colors.success : tone === 'no' ? 'transparent' : colors.primary;
@@ -151,6 +153,15 @@ function StoresAdmin({ act }: { act: (fn: () => Promise<void>) => Promise<void> 
             ) : (
               <Act label="تغيير بلد المتجر" tone="plain" onPress={() => { setPicked(s.country); setEditing(s.id); }} />
             )}
+            <View style={{ gap: space(2) }}>
+              <Label size={12} weight="bold" color={colors.textSoft}>مستوى المتجر</Label>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
+                {(['new', 'verified', 'elite'] as const).map((t) => (
+                  <Chip key={t} label={t === 'new' ? 'جديد' : t === 'verified' ? 'موثوق' : 'نخبة'} active={s.tier === t}
+                    onPress={s.tier === t ? undefined : () => act(async () => { await setStoreTier(s.id, t); await reload(); })} />
+                ))}
+              </View>
+            </View>
           </Card>
         );
       })}
@@ -198,12 +209,179 @@ function ListingsAdmin({ act }: { act: (fn: () => Promise<void>) => Promise<void
               <Act label="احذف" tone="no" onPress={() => setRemoving(l)} />
             </View>
           )}
+          {l.status === 'active' && (
+            <View style={styles.acts}>
+              <Act label="ثبّت أول القسم 7 أيام" tone="plain" onPress={() => run(() => promoteListing(l.id, 'list_top', 7).then(() => undefined))} />
+              <Act label="مميز بالرئيسية 7 أيام" tone="plain" onPress={() => run(() => promoteListing(l.id, 'home_featured', 7).then(() => undefined))} />
+            </View>
+          )}
         </Card>
       ))}
       <LoadMore hasMore={hasMore} loading={loading && rows.length > 0} onPress={loadMore} />
       <ConfirmDialog visible={!!removing} danger title="تحذف المنتج؟" message={removing?.title} confirmLabel="احذف"
         onCancel={() => setRemoving(null)}
         onConfirm={() => { const l = removing; setRemoving(null); if (l) run(() => adminUpdateListing(l.id, { status: 'removed', reason: 'حذف من الإدارة' })); }} />
+    </View>
+  );
+}
+
+const money2 = (n: number) => `$${n.toFixed(2)}`;
+
+/** Numbers at a glance: today / 7 days / 30 days, plus what is waiting right now. */
+function StatsAdmin({ onOpen }: { onOpen: (t: Tab) => void }) {
+  const { data: s, loading, error } = useQuery(fetchAdminStats, null as AdminStats | null);
+  const [period, setPeriod] = useState<'day' | 'week' | 'month'>('day');
+  if (error != null) return <Label size={13} color={colors.danger}>{errorText(error)}</Label>;
+  if (!s) return loading ? <Label size={13} color={colors.muted} align="center">…</Label> : <EmptyState text="ما في أرقام" icon="stats-chart-outline" />;
+  const p = s.periods[period];
+  const tile = (label: string, value: string, tone?: string) => (
+    <Card key={label} style={styles.tile}>
+      <Label size={12} color={colors.muted}>{label}</Label>
+      <Num size={18} color={tone ?? colors.text}>{value}</Num>
+    </Card>
+  );
+  const waiting: { label: string; n: number; tab: Tab }[] = [
+    { label: 'نزاعات مفتوحة', n: s.now.open_disputes, tab: 'disputes' },
+    { label: 'شحن بانتظار المراجعة', n: s.now.pending_topups, tab: 'topups' },
+    { label: 'سحب بانتظار الدفع', n: s.now.pending_withdrawals, tab: 'withdrawals' },
+    { label: 'تذاكر دعم مفتوحة', n: s.now.open_tickets, tab: 'support' },
+    { label: 'بلاغات مفتوحة', n: s.now.open_reports, tab: 'reports' },
+  ];
+  return (
+    <View style={{ gap: space(3) }}>
+      <View style={{ flexDirection: 'row', gap: space(2) }}>
+        {(['day', 'week', 'month'] as const).map((k) => <Chip key={k} label={k === 'day' ? 'آخر 24 ساعة' : k === 'week' ? '7 أيام' : '30 يوم'} active={period === k} onPress={() => setPeriod(k)} />)}
+      </View>
+      <View style={styles.tiles}>
+        {tile('المبيعات المكتملة', money2(p.gmv), colors.gold)}
+        {tile('العمولة', money2(p.commission), colors.success)}
+        {tile('طلبات جديدة', String(p.orders))}
+        {tile('طلبات مكتملة', String(p.completed))}
+        {tile('نزاعات', String(p.disputes), p.disputes ? colors.danger : undefined)}
+        {tile('مستخدمين جدد', String(p.signups))}
+        {tile('شحن مؤكد', money2(p.topups))}
+      </View>
+      <Label size={15} weight="heavy">بستناك هسه</Label>
+      {waiting.map((w) => (
+        <Pressable key={w.tab} accessibilityRole="button" onPress={() => onOpen(w.tab)} style={[styles.top, styles.waitRow]}>
+          <Label size={14} style={{ flex: 1 }}>{w.label}</Label>
+          <Num size={15} color={w.n ? colors.warn : colors.muted}>{String(w.n)}</Num>
+          <Ionicons name="chevron-back" size={16} color={colors.muted} />
+        </Pressable>
+      ))}
+      <Label size={15} weight="heavy">الوضع العام</Label>
+      <View style={styles.tiles}>
+        {tile('المستخدمين', String(s.now.users))}
+        {tile('متاجر فعّالة', String(s.now.stores))}
+        {tile('منتجات منشورة', String(s.now.listings))}
+        {tile('طلبات جارية', String(s.now.open_orders))}
+        {tile('محجوز بالوسيط', money2(s.now.escrow_held), colors.gold)}
+        {tile('أرصدة المستخدمين', money2(s.now.user_balances))}
+      </View>
+      {s.top.length > 0 && <Label size={15} weight="heavy">أكثر الأقسام بيع (30 يوم)</Label>}
+      {s.top.map((c) => (
+        <View key={c.name} style={[styles.top, styles.waitRow]}>
+          <Label size={14} style={{ flex: 1 }}>{c.name}</Label>
+          <Label size={12} color={colors.muted}>{`${c.orders} طلب`}</Label>
+          <Num size={14} color={colors.gold}>{money2(c.gmv)}</Num>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** Find any user by email or name: balance, store, last sign-in; ban or unban (never admins). */
+function UsersAdmin({ act }: { act: (fn: () => Promise<void>) => Promise<void> }) {
+  const [q, setQ] = useState('');
+  const [query, setQuery] = useState('');
+  const { data: rows, reload } = useQuery(() => adminSearchUsers(query), [] as AdminUser[], [query]);
+  return (
+    <View style={{ gap: space(3) }}>
+      <Field placeholder="ابحث بالإيميل أو الاسم" icon="search" autoCapitalize="none" value={q} onChangeText={setQ} returnKeyType="search" onSubmitEditing={() => setQuery(q)} />
+      {rows.length === 0 && <EmptyState text="ما في نتائج" icon="people-outline" />}
+      {rows.map((u) => (
+        <Card key={u.id} style={{ gap: space(2), borderColor: u.banned ? colors.danger : undefined }}>
+          <View style={styles.top}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Label size={15} weight="heavy">{u.name || '—'}</Label>
+              <Label size={12} color={colors.muted}>{u.email}</Label>
+            </View>
+            {u.role === 'admin' && <Pill tone="gold" icon="shield">أدمن</Pill>}
+            {u.banned && <Pill tone="gold" icon="ban">محظور</Pill>}
+          </View>
+          <Label size={12} color={colors.textSoft}>{`الرصيد ${money2(u.available)} • بالوسيط ${money2(u.escrow)} • انضم ${u.joined}${u.lastSeen ? ` • آخر دخول ${u.lastSeen}` : ''}`}</Label>
+          {u.storeName && u.storeId && (
+            <Pressable onPress={() => router.push(`/store/${u.storeId}`)}><Label size={13} weight="bold" color={colors.primaryBright}>{`متجر: ${u.storeName}`}</Label></Pressable>
+          )}
+          {u.role !== 'admin' && (
+            <View style={styles.acts}>
+              {u.banned
+                ? <Act label="فك الحظر" tone="ok" onPress={() => act(async () => { await adminSetUserBanned(u.id, false); await reload(); })} />
+                : <Act label="احظر المستخدم" tone="no" onPress={() => act(async () => { await adminSetUserBanned(u.id, true); await reload(); })} />}
+            </View>
+          )}
+        </Card>
+      ))}
+    </View>
+  );
+}
+
+/** Every open support ticket; opening one shows the thread, and replies go out as «الدعم». */
+function SupportAdmin() {
+  const { data: rows } = useQuery(fetchAdminTickets, [] as AdminTicket[]);
+  if (rows.length === 0) return <EmptyState text="ما في تذاكر مفتوحة" icon="chatbubbles-outline" />;
+  return (
+    <View style={{ gap: space(3) }}>
+      {rows.map((t) => (
+        <Pressable key={t.id} accessibilityRole="button" onPress={() => router.push(`/support/${t.id}`)}>
+          <Card style={{ gap: 4 }}>
+            <View style={styles.top}>
+              <Label size={14} weight="heavy" style={{ flex: 1 }} numberOfLines={1}>{t.subject || t.number}</Label>
+              <Pill tone={t.status === 'open' ? 'gold' : 'success'}>{t.status === 'open' ? 'بانتظار رد' : 'انرد عليها'}</Pill>
+            </View>
+            <Label size={12} color={colors.muted}>{`${t.number} • ${t.user} • ${t.when}`}</Label>
+          </Card>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+/** Reports against stores (ban, no action, or false report) and appeals from banned stores. */
+function ReportsAdmin({ act }: { act: (fn: () => Promise<void>) => Promise<void> }) {
+  const { data, reload } = useQuery(fetchAdminReports, { reports: [], appeals: [] } as Awaited<ReturnType<typeof fetchAdminReports>>);
+  const [reason, setReason] = useState<Record<string, string>>({});
+  const run = (fn: () => Promise<void>) => act(async () => { await fn(); await reload(); });
+  if (!data.reports.length && !data.appeals.length) return <EmptyState text="ما في بلاغات ولا اعتراضات" icon="flag-outline" />;
+  return (
+    <View style={{ gap: space(3) }}>
+      {data.appeals.map((a) => (
+        <Card key={a.storeId} style={{ gap: space(2), borderColor: colors.gold }}>
+          <Label size={15} weight="heavy">{`اعتراض على حظر: ${a.store}`}</Label>
+          <Label size={12} color={colors.muted}>{`سبب الحظر: ${a.reason} • ${a.when}`}</Label>
+          {a.note ? <Label size={13} color={colors.textSoft}>{a.note}</Label> : null}
+          <View style={styles.acts}>
+            <Act label="ارفع الحظر" tone="ok" onPress={() => run(() => resolveAppeal(a.storeId, true))} />
+            <Act label="ثبّت الحظر" tone="no" onPress={() => run(() => resolveAppeal(a.storeId, false))} />
+          </View>
+        </Card>
+      ))}
+      {data.reports.map((r) => (
+        <Card key={r.id} style={{ gap: space(2) }}>
+          <Pressable onPress={() => router.push(`/store/${r.storeId}`)}>
+            <Label size={15} weight="heavy">{`${r.store} • ${r.reason}`}</Label>
+          </Pressable>
+          <Label size={12} color={colors.muted}>{`${r.code} • ${r.status === 'open' ? 'جديد' : 'قيد المراجعة'} • ${r.when}`}</Label>
+          {r.details ? <Label size={13} color={colors.textSoft}>{r.details}</Label> : null}
+          <Field placeholder="سبب الحظر (بيظهر للعامة، 5 أحرف أو أكثر)" value={reason[r.id] ?? ''} onChangeText={(v) => setReason((x) => ({ ...x, [r.id]: v }))} />
+          <View style={styles.acts}>
+            {r.status === 'open' && <Act label="قيد المراجعة" tone="plain" onPress={() => run(() => decideReport(r.id, 'under_review', ''))} />}
+            <Act label="احظر المتجر" tone="no" onPress={() => run(() => decideReport(r.id, 'resolved_banned', reason[r.id] ?? '', reason[r.id] ?? ''))} />
+            <Act label="بدون إجراء" tone="plain" onPress={() => run(() => decideReport(r.id, 'resolved_no_action', ''))} />
+            <Act label="بلاغ كاذب" tone="plain" onPress={() => run(() => decideReport(r.id, 'rejected_false', 'بلاغ كاذب'))} />
+          </View>
+        </Card>
+      ))}
     </View>
   );
 }
@@ -346,7 +524,7 @@ function MfaPassed({ onPass }: { onPass: () => void }) {
 function AdminScreen() {
   const { profile } = useAuth();
   const [mfaOk, setMfaOk] = useState(false);
-  const [tab, setTab] = useState<Tab>('disputes');
+  const [tab, setTab] = useState<Tab>('stats');
   const { data: q, reload: reloadQueues } = useQuery(fetchAdminQueues, isLive ? emptyQueues : demoQueues);
   const { data: apps, reload: reloadApps } = useQuery(fetchApplications, [] as Application[]);
   const { data: verifs, reload: reloadVerifs } = useQuery(fetchVerifications, [] as Verification[]);
@@ -373,6 +551,10 @@ function AdminScreen() {
   }
 
   const tabs: { key: Tab; label: string; badge?: number }[] = [
+    { key: 'stats', label: 'الأرقام' },
+    { key: 'users', label: 'المستخدمين' },
+    { key: 'support', label: 'الدعم' },
+    { key: 'reports', label: 'البلاغات' },
     { key: 'disputes', label: 'نزاعات', badge: q.disputes.length },
     { key: 'topups', label: 'شحن', badge: q.topups.length },
     { key: 'withdrawals', label: 'سحب', badge: q.withdrawals.length },
@@ -441,6 +623,10 @@ function AdminScreen() {
             <Act label={ar.admin.reject} tone="no" onPress={() => act(() => reviewApplication(a.id, false))} />
           </Row>
         )))}
+        {tab === 'stats' && <StatsAdmin onOpen={setTab} />}
+        {tab === 'users' && <UsersAdmin act={act} />}
+        {tab === 'support' && <SupportAdmin />}
+        {tab === 'reports' && <ReportsAdmin act={act} />}
         {tab === 'shops' && <StoresAdmin act={act} />}
         {tab === 'listings' && <ListingsAdmin act={act} />}
         {tab === 'rares' && <RaresAdmin act={act} />}
@@ -458,6 +644,9 @@ function AdminScreen() {
 }
 
 const styles = StyleSheet.create({
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: space(2) },
+  tile: { flexBasis: '47%', flexGrow: 1, gap: 4, paddingVertical: space(3) },
+  waitRow: { paddingVertical: space(3), paddingHorizontal: space(3), borderRadius: radius.md, backgroundColor: colors.surface, gap: space(2) },
   proof: { width: '100%', height: 320, borderRadius: radius.sm, backgroundColor: colors.bg },
   top: { flexDirection: 'row', alignItems: 'center', gap: space(3) },
   acts: { flexDirection: 'row', gap: space(2) },

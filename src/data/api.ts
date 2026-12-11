@@ -1202,3 +1202,83 @@ export async function fetchRareItems(): Promise<RareItem[]> {
 }
 export const saveRareItem = (r: { key: string; name: string; image: string | null; sort: number; active: boolean }) =>
   rpc('admin_save_rare_item', { p_key: r.key, p_name: r.name, p_image_url: r.image, p_sort: r.sort, p_active: r.active });
+
+// ---------------------------------------------------------------------------
+// Admin panel: numbers, users, support tickets, reports and appeals, tiers, promotions
+// ---------------------------------------------------------------------------
+export type AdminPeriod = { orders: number; completed: number; gmv: number; commission: number; disputes: number; signups: number; topups: number };
+export type AdminStats = {
+  periods: Record<'day' | 'week' | 'month', AdminPeriod>;
+  now: { users: number; stores: number; listings: number; open_orders: number; open_disputes: number; pending_topups: number;
+    pending_withdrawals: number; open_tickets: number; open_reports: number; escrow_held: number; user_balances: number };
+  top: { name: string; orders: number; gmv: number }[];
+};
+export async function fetchAdminStats(): Promise<AdminStats | null> {
+  if (!isLive) return null;
+  const { data, error } = await db().rpc('admin_stats');
+  if (error) throw error;
+  const d = data as Record<string, any>;
+  const num = (o: Record<string, any>) => Object.fromEntries(Object.entries(o ?? {}).map(([k, v]) => [k, Number(v)]));
+  return {
+    periods: { day: num(d.periods?.day) as AdminPeriod, week: num(d.periods?.week) as AdminPeriod, month: num(d.periods?.month) as AdminPeriod },
+    now: num(d.now) as AdminStats['now'],
+    top: (d.top_categories ?? []).map((x: Record<string, any>) => ({ name: x.name, orders: Number(x.orders), gmv: Number(x.gmv) })),
+  };
+}
+
+export type AdminUser = {
+  id: string; email: string; name: string; role: string; banned: boolean; joined: string; lastSeen: string | null;
+  available: number; escrow: number; storeName: string | null; storeId: string | null;
+};
+export async function adminSearchUsers(q: string): Promise<AdminUser[]> {
+  if (!isLive) return [];
+  const { data, error } = await db().rpc('admin_search_users', { p_query: q.trim() });
+  if (error) throw error;
+  return ((data ?? []) as Record<string, any>[]).map((u) => ({
+    id: u.id, email: u.email ?? '', name: u.display_name ?? '', role: u.role, banned: !!u.is_banned, joined: ago(u.created_at),
+    lastSeen: u.last_sign_in_at ? ago(u.last_sign_in_at) : null, available: Number(u.available), escrow: Number(u.escrow),
+    storeName: u.store_name ?? null, storeId: u.store_id ?? null,
+  }));
+}
+export const adminSetUserBanned = (userId: string, banned: boolean) => rpc('admin_set_user_banned', { p_user: userId, p_banned: banned });
+
+export type AdminTicket = { id: string; number: string; subject: string; status: string; user: string; when: string };
+export async function fetchAdminTickets(): Promise<AdminTicket[]> {
+  if (!isLive) return [];
+  const { data, error } = await db().from('support_tickets')
+    .select('id, number, subject, status, updated_at, owner:profiles!support_tickets_user_id_fkey(display_name)')
+    .neq('status', 'closed').order('updated_at', { ascending: false }).limit(50);
+  if (error) throw error;
+  return (data ?? []).map((t: Record<string, any>) => ({
+    id: t.id, number: t.number, subject: t.subject ?? '', status: t.status, user: t.owner?.display_name ?? '', when: ago(t.updated_at),
+  }));
+}
+
+export type AdminReport = { id: string; code: string; store: string; storeId: string; reason: string; details: string; status: string; when: string };
+export type AdminAppeal = { storeId: string; store: string; reason: string; note: string; when: string };
+export async function fetchAdminReports(): Promise<{ reports: AdminReport[]; appeals: AdminAppeal[] }> {
+  if (!isLive) return { reports: [], appeals: [] };
+  const [r, a] = await Promise.all([
+    db().from('reports').select('id, reference_code, reason, details, status, created_at, store_id, store:stores(name)')
+      .in('status', ['open', 'under_review']).order('created_at').limit(50),
+    db().from('store_bans').select('store_id, public_reason, appeal_note, appealed_at, is_final, store:stores(name)')
+      .not('appealed_at', 'is', null).eq('is_final', false).order('appealed_at'),
+  ]);
+  if (r.error) throw r.error;
+  if (a.error) throw a.error;
+  return {
+    reports: (r.data ?? []).map((x: Record<string, any>) => ({
+      id: x.id, code: x.reference_code, store: x.store?.name ?? '', storeId: x.store_id, reason: x.reason, details: x.details ?? '', status: x.status, when: ago(x.created_at),
+    })),
+    appeals: (a.data ?? []).map((x: Record<string, any>) => ({
+      storeId: x.store_id, store: x.store?.name ?? '', reason: x.public_reason ?? '', note: x.appeal_note ?? '', when: ago(x.appealed_at),
+    })),
+  };
+}
+export const decideReport = (id: string, decision: 'under_review' | 'resolved_banned' | 'resolved_no_action' | 'rejected_false', note: string, publicReason?: string) =>
+  rpc('admin_decide_report', { p_report_id: id, p_decision: decision, p_note: note, p_public_reason: publicReason ?? null });
+export const resolveAppeal = (storeId: string, lift: boolean) => rpc('admin_resolve_appeal', { p_store_id: storeId, p_lift: lift });
+export const setStoreTier = (storeId: string, tier: 'new' | 'verified' | 'elite') =>
+  rpc('admin_set_store_tier', { p_store_id: storeId, p_tier: tier, p_is_founder: null });
+export const promoteListing = (listingId: string, placement: 'list_top' | 'home_featured', days: number) =>
+  rpc('admin_activate_promotion', { p_listing_id: listingId, p_placement: placement, p_days: days, p_payment_reference: 'ADMIN' });
