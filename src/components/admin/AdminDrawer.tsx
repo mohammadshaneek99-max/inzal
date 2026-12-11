@@ -41,9 +41,11 @@ export function AdminDrawer<K extends string>({ groups, value, onChange }: {
           <Ionicons name="menu" size={24} color={colors.text} />
           {waiting > 0 && <View style={styles.dot}><Num size={10} color={colors.onPrimary}>{waiting > 99 ? '99+' : waiting}</Num></View>}
         </View>
-        {current && <Ionicons name={current.icon} size={18} color={colors.icon} />}
-        <Label size={16} weight="heavy" style={{ flex: 1 }}>{current?.label ?? ''}</Label>
-        <Ionicons name="chevron-down" size={18} color={colors.muted} />
+        {current && <View style={styles.currentIcon}><Ionicons name={current.icon} size={18} color={colors.primary} /></View>}
+        <Label size={16} weight="heavy">{current?.label ?? ''}</Label>
+        <View style={{ flex: 1 }} />
+        <Label size={12} color={colors.muted}>الأقسام</Label>
+        <Ionicons name="chevron-down" size={16} color={colors.muted} />
       </Pressable>
 
       <Modal visible={mounted} transparent animationType="none" onRequestClose={() => setOpen(false)}>
@@ -53,7 +55,8 @@ export function AdminDrawer<K extends string>({ groups, value, onChange }: {
         <Animated.View style={[styles.panel, { transform: [{ translateX: x.interpolate({ inputRange: [0, 1], outputRange: [0, 340] }) }] }]}>
           <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
             <View style={styles.panelHead}>
-              <Label size={20} weight="heavy" style={{ flex: 1 }}>لوحة الإدارة</Label>
+              <Label size={20} weight="heavy">لوحة الإدارة</Label>
+              <View style={{ flex: 1 }} />
               <Pressable accessibilityRole="button" accessibilityLabel="سكّر" hitSlop={10} onPress={() => setOpen(false)}>
                 <Ionicons name="close" size={26} color={colors.text} />
               </Pressable>
@@ -61,14 +64,17 @@ export function AdminDrawer<K extends string>({ groups, value, onChange }: {
             <ScrollView contentContainerStyle={{ paddingBottom: space(8) }} showsVerticalScrollIndicator={false}>
               {groups.map((g) => (
                 <View key={g.title} style={{ marginTop: space(4) }}>
-                  <Label size={12} weight="bold" color={colors.muted} style={styles.groupTitle}>{g.title}</Label>
+                  <View style={styles.groupTitle}><Label size={12} weight="bold" color={colors.muted}>{g.title}</Label></View>
                   {g.items.map((i) => {
                     const on = i.key === value;
                     return (
                       <Pressable key={i.key} accessibilityRole="button" accessibilityState={{ selected: on }}
                         onPress={() => pick(i.key)} style={({ pressed }) => [styles.item, on && styles.itemOn, pressed && { opacity: 0.7 }]}>
-                        <Ionicons name={i.icon} size={20} color={on ? colors.primary : colors.icon} />
-                        <Label size={15} weight="bold" color={on ? colors.primary : colors.text} style={{ flex: 1 }}>{i.label}</Label>
+                        <View style={[styles.itemIcon, on && { backgroundColor: colors.primarySoft }]}>
+                          <Ionicons name={i.icon} size={19} color={on ? colors.primary : colors.icon} />
+                        </View>
+                        <Label size={15} weight="bold" color={on ? colors.primary : colors.text}>{i.label}</Label>
+                        <View style={{ flex: 1 }} />
                         {!!i.badge && <View style={styles.badge}><Num size={11} color={colors.onPrimary}>{i.badge}</Num></View>}
                       </Pressable>
                     );
@@ -85,10 +91,12 @@ export function AdminDrawer<K extends string>({ groups, value, onChange }: {
 
 const styles = StyleSheet.create({
   bar: {
-    flexDirection: 'row', alignItems: 'center', gap: space(3), height: 52, paddingHorizontal: space(3),
-    borderRadius: radius.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line,
+    flexDirection: 'row', alignItems: 'center', gap: space(3), height: 56, paddingHorizontal: space(2),
+    borderRadius: radius.pill, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line,
   },
-  burger: { width: 36, height: 36, borderRadius: radius.sm, backgroundColor: colors.surfaceHigh, alignItems: 'center', justifyContent: 'center' },
+  burger: { width: 38, height: 38, borderRadius: 19, backgroundColor: colors.surfaceHigh, alignItems: 'center', justifyContent: 'center' },
+  currentIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
+  itemIcon: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
   dot: {
     position: 'absolute', top: -6, end: -8, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4,
     backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center',
@@ -99,8 +107,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg, borderLeftWidth: 1, borderColor: colors.line, paddingHorizontal: space(4),
   },
   panelHead: { flexDirection: 'row', alignItems: 'center', paddingTop: space(3), paddingBottom: space(2) },
-  groupTitle: { marginBottom: space(1), paddingHorizontal: space(2) },
-  item: { flexDirection: 'row', alignItems: 'center', gap: space(3), height: 48, paddingHorizontal: space(3), borderRadius: radius.md },
+  groupTitle: { flexDirection: 'row', marginBottom: space(1), paddingHorizontal: space(2) },
+  item: { flexDirection: 'row', alignItems: 'center', gap: space(3), height: 52, paddingHorizontal: space(2), borderRadius: radius.pill },
   itemOn: { backgroundColor: colors.primarySoft },
   badge: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
 });

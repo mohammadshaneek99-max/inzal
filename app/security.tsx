@@ -1,9 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { StyleSheet, Switch, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { ConfirmDialog, Field, requireAuth } from '../src/components/kit';
 import { openTicket } from '../src/data/api';
-import { Button, Card, Label, Pill, Screen, ScreenHeader } from '../src/components/ui';
+import { Button, Card, Label, Pill, Screen, ScreenHeader, Toggle } from '../src/components/ui';
 import { useAppLock } from '../src/lib/appLock';
 import { useAuth } from '../src/lib/auth';
 import { errorText } from '../src/lib/errors';
@@ -44,8 +44,7 @@ function SecurityScreen() {
           <Label size={15} weight="bold">قفل التطبيق بالبصمة أو Face ID</Label>
           <Label size={12} color={colors.muted}>{lock.available ? 'بيطلب البصمة لما تفتح التطبيق.' : 'جهازك ما فيه بصمة أو Face ID مفعّلة.'}</Label>
         </View>
-        <Switch value={lock.enabled} disabled={!lock.available} onValueChange={(v) => { lock.setEnabled(v); }}
-          trackColor={{ true: colors.success, false: colors.surfaceHigh }} thumbColor="#fff" />
+        <Toggle label="قفل التطبيق" value={lock.enabled} disabled={!lock.available} onValueChange={(v) => { lock.setEnabled(v); }} />
       </Card>
 
       <Card style={[styles.row, { marginTop: space(3) }]}>

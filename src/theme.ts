@@ -39,7 +39,8 @@ export const gradients = {
   gold: [colors.primary, colors.primary] as const,
 };
 
-export const radius = { sm: 10, md: 12, lg: 16, xl: 24, pill: 999 } as const;
+// Soft, rounded corners everywhere (owner, 12/2026): nothing in the app should look sharp.
+export const radius = { xs: 8, sm: 12, md: 16, lg: 22, xl: 28, pill: 999 } as const;
 export const space = (n: number) => n * 4;
 
 export const fonts = {
@@ -53,4 +54,7 @@ const none = { shadowColor: 'transparent', shadowOpacity: 0, shadowRadius: 0, sh
 export const shadow = { glow: none, gold: none } as const;
 
 /** Motion, in milliseconds: short presses, native-length screen moves. */
-export const motion = { pressScale: 0.97, pressIn: 120, pressOut: 200, fade: 200 } as const;
+export const motion = { pressScale: 0.96, pressIn: 110, pressOut: 220, fade: 200 } as const;
+
+/** Store level frames (sales + rating). Flat rings, no glow. */
+export const levelColors = { new: '#3A3F46', bronze: '#C98A4B', silver: '#C9D1DB', gold: '#F5B31B', legend: '#FF6A3D' } as const;

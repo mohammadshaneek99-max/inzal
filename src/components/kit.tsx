@@ -9,7 +9,7 @@ import { useCurrency } from '../lib/currency';
 import { isLive } from '../lib/supabase';
 import { colors, fonts, radius, space } from '../theme';
 import type { ComponentType } from 'react';
-import { Card, Label, Num, Screen, ScreenHeader, VerifiedBadge, money, type IconName } from './ui';
+import { Card, Label, Num, Screen, ScreenHeader, Tap, VerifiedBadge, money, type IconName } from './ui';
 import { textStart } from '../lib/rtl';
 import { errorText } from '../lib/errors';
 
@@ -140,12 +140,13 @@ export function MenuRow({ icon, label, onPress, tone, trailing }: {
 }) {
   const c = tone === 'danger' ? colors.danger : tone === 'gold' ? colors.gold : colors.icon;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.menuRow}>
+    <Tap label={label} onPress={onPress} style={styles.menuRow} scaleTo={0.97}>
       <View style={[styles.menuIcon, { backgroundColor: c + '22' }]}><Ionicons name={icon} size={20} color={c} /></View>
-      <Label size={15} weight="bold" color={tone === 'danger' ? colors.danger : colors.text} style={{ flex: 1 }}>{label}</Label>
+      <Label size={15} weight="bold" color={tone === 'danger' ? colors.danger : colors.text}>{label}</Label>
+      <View style={{ flex: 1 }} />
       {trailing && <Label size={13} color={colors.muted}>{trailing}</Label>}
       <Ionicons name="chevron-back" size={18} color={colors.muted} />
-    </Pressable>
+    </Tap>
   );
 }
 
@@ -182,7 +183,7 @@ const styles = StyleSheet.create({
   },
   chipOn: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
   menuRow: { flexDirection: 'row', alignItems: 'center', gap: space(3), paddingVertical: space(3) },
-  menuIcon: { width: 38, height: 38, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
+  menuIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
 });
 
 /** Shown instead of a personal screen (wallet, orders, chats) when nobody is signed in. */

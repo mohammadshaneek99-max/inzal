@@ -2,8 +2,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { Card, IconButton, Label, Num, Pill, Rating, Screen, SectionTitle, VerifiedBadge, money, CountingMoney } from '../../src/components/ui';
+import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Card, IconButton, Label, Num, Pill, Rating, Screen, SectionTitle, Tap, VerifiedBadge, money, CountingMoney } from '../../src/components/ui';
+import { Avatar, storeLevel } from '../../src/components/Avatar';
 import { emptyWallet, fetchOffers, fetchTopStores, lastSeenText, fetchWallet, type ListingCardData } from '../../src/data/api';
 import { ListingCard } from '../../src/components/ListingCard';
 import { categoryIcons, categoryOrder, type CategoryKey } from '../../src/data/mock';
@@ -19,15 +20,14 @@ import { useCart } from '../../src/lib/cart';
 
 function CategoryTile({ k }: { k: CategoryKey }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={ar.categories[k]} style={styles.tileWrap}
-      onPress={() => router.push(`/category/${k}`)}>
-      {({ pressed }) => (
-        <Card style={[styles.tile, pressed && { transform: [{ scale: 0.96 }] }]}>
+    <View style={styles.tileWrap}>
+      <Tap label={ar.categories[k]} onPress={() => router.push(`/category/${k}`)} scaleTo={0.93}>
+        <Card style={styles.tile}>
           <Image source={categoryIcons[k]} style={styles.tileIcon} contentFit="contain" accessibilityIgnoresInvertColors />
           <Label size={14} weight="bold" align="center" numberOfLines={1}>{ar.categories[k]}</Label>
         </Card>
-      )}
-    </Pressable>
+      </Tap>
+    </View>
   );
 }
 
@@ -47,13 +47,13 @@ export default function Home() {
       <View style={styles.top}>
         {/* Cart on one side, notifications on the other, logo in the middle. */}
         <View>
-          <IconButton icon="cart-outline" label={cart.count ? `السلة، ${cart.count} منتج` : 'السلة'} onPress={() => router.push('/cart')} />
+          <IconButton filled size={22} icon="cart-outline" label={cart.count ? `السلة، ${cart.count} منتج` : 'السلة'} onPress={() => router.push('/cart')} />
           {cart.count > 0 && <View style={[styles.bellBadge, { backgroundColor: colors.gold }]}><Num size={10} color={colors.onPrimary}>{cart.count}</Num></View>}
         </View>
         <Image source={require('../../assets/x/logo.png')} style={styles.logo} contentFit="contain"
           accessibilityLabel={`${ar.appName} - ${ar.tagline}`} />
         <View>
-          <IconButton icon="notifications-outline" label={unread ? `${ar.home.notifications}، ${unread} جديدة` : ar.home.notifications}
+          <IconButton filled size={22} icon={unread ? 'notifications' : 'notifications-outline'} color={unread ? colors.primary : colors.text} label={unread ? `${ar.home.notifications}، ${unread} جديدة` : ar.home.notifications}
             onPress={() => router.push(session ? '/notifications' : '/login')} />
           {unread > 0 && <View style={styles.bellBadge}><Num size={10}>{unread > 9 ? '9+' : unread}</Num></View>}
         </View>
@@ -67,16 +67,16 @@ export default function Home() {
           style={styles.searchInput} accessibilityLabel={ar.searchPlaceholder} />
       </View>
 
-      {showBalance ? <Pressable accessibilityRole="button" accessibilityLabel={`${ar.home.myBalance} ${money(wallet.available)}`}
+      {showBalance ? <Tap label={`${ar.home.myBalance} ${money(wallet.available)}`}
         onPress={() => router.push('/wallet')} style={styles.balance}>
         <Image source={require('../../assets/x/wallet.png')} style={{ width: 30, height: 30 }} contentFit="contain" />
         <CountingMoney value={wallet.available} size={18} />
         <Ionicons name="chevron-back" size={18} color={colors.muted} />
-      </Pressable> : (
-        <Pressable accessibilityRole="button" onPress={() => router.push('/login')} style={styles.balance}>
+      </Tap> : (
+        <Tap label="سجّل دخولك" onPress={() => router.push('/login')} style={styles.balance}>
           <Ionicons name="log-in-outline" size={22} color={colors.gold} />
           <Label size={15} weight="bold">سجّل دخولك واشحن محفظتك</Label>
-        </Pressable>
+        </Tap>
       )}
 
       <View style={styles.grid}>
@@ -89,9 +89,9 @@ export default function Home() {
         {stores.slice(0, 4).map((store) => {
           const seen = lastSeenText(store.lastActive);
           return (
-            <Pressable key={store.id} accessibilityRole="button" accessibilityLabel={store.name} onPress={() => router.push(`/store/${store.id}`)}>
+            <Tap key={store.id} label={store.name} onPress={() => router.push(`/store/${store.id}`)} scaleTo={0.98}>
               <Card style={styles.store}>
-                <Image source={store.image} style={styles.storeImage} contentFit="contain" />
+                <Avatar source={store.image} size={54} level={storeLevel(store.deals, store.rating)} />
                 <View style={{ flex: 1, gap: 4 }}>
                   <View style={styles.row}>
                     <Label size={16} weight="heavy">{store.name}</Label>
@@ -102,7 +102,7 @@ export default function Home() {
                 {seen && <Pill tone={seen === 'نشط الآن' ? 'success' : undefined}>{seen}</Pill>}
                 <Ionicons name="chevron-back" size={20} color={colors.muted} />
               </Card>
-            </Pressable>
+            </Tap>
           );
         })}
       </View>
@@ -121,10 +121,13 @@ export default function Home() {
 }
 
 const styles = StyleSheet.create({
-  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 72, marginHorizontal: -space(2) },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 72 },
   logo: { width: 170, height: 62 },
   topSpacer: { width: 44 },
-  bellBadge: { position: 'absolute', top: 4, end: 2, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: colors.danger, alignItems: 'center', justifyContent: 'center' },
+  bellBadge: {
+    position: 'absolute', top: -2, end: -4, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: colors.danger,
+    alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.bg,
+  },
   search: {
     flexDirection: 'row', alignItems: 'center', gap: space(2), height: 50, borderRadius: radius.pill, marginTop: space(2),
     backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, paddingHorizontal: space(4),
@@ -132,15 +135,14 @@ const styles = StyleSheet.create({
   searchInput: { flex: 1, color: colors.text, fontFamily: fonts.regular, fontSize: 15, textAlign: textStart, outlineStyle: 'none' } as never,
   balance: {
     flexDirection: 'row', alignItems: 'center', gap: space(3), alignSelf: 'center', marginTop: space(4),
-    paddingHorizontal: space(5), height: 50, borderRadius: radius.md, backgroundColor: colors.surfaceRaised,
+    paddingHorizontal: space(5), height: 50, borderRadius: radius.pill, backgroundColor: colors.surfaceRaised,
     borderWidth: 1, borderColor: colors.line,
   },
   grid: { flexDirection: 'row', flexWrap: 'wrap', marginTop: space(4), marginHorizontal: -space(1) },
   tileWrap: { width: '25%', padding: space(1) },
-  tile: { alignItems: 'center', gap: space(1), paddingVertical: space(3), paddingHorizontal: 2, borderRadius: radius.md },
+  tile: { alignItems: 'center', gap: space(1), paddingVertical: space(3), paddingHorizontal: 2, borderRadius: radius.lg },
   tileIcon: { width: 64, height: 64 },
   liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.success },
   row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  store: { flexDirection: 'row', alignItems: 'center', gap: space(3), paddingVertical: space(3) },
-  storeImage: { width: 52, height: 52 },
+  store: { flexDirection: 'row', alignItems: 'center', gap: space(3), paddingVertical: space(3), borderRadius: radius.xl },
 });

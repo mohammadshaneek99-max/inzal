@@ -111,11 +111,68 @@ export function Button({ label, icon, onPress, style, variant = 'primary' }: {
   );
 }
 
-export function IconButton({ icon, onPress, label, size = 24 }: { icon: IconName; onPress?: () => void; label: string; size?: number }) {
+/** A light selection tick on press, like the system controls. Nothing on the web. */
+export const tick = () => { if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {}); };
+
+/**
+ * The one pressable for anything tappable that isn't a Button: it shrinks a little and brightens
+ * while held, springs back on release, and ticks. Big enough to hit: hitSlop pads small targets.
+ */
+export function Tap({ children, onPress, style, label, scaleTo = motion.pressScale, haptic = true, disabled, hitSlop = 6, role = 'button', selected }: {
+  children: ReactNode; onPress?: () => void; style?: StyleProp<ViewStyle>; label?: string; scaleTo?: number;
+  haptic?: boolean; disabled?: boolean; hitSlop?: number; role?: 'button' | 'tab' | 'link'; selected?: boolean;
+}) {
+  const v = useRef(new Animated.Value(0)).current;
+  const native = Platform.OS !== 'web';
+  const go = (to: number) => Animated.spring(v, { toValue: to, useNativeDriver: native, speed: to ? 40 : 18, bounciness: to ? 0 : 6 }).start();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={8} style={styles.iconBtn}>
-      <Ionicons name={icon} size={size} color={colors.text} />
+    <Pressable accessibilityRole={role} accessibilityLabel={label} accessibilityState={{ disabled: !!disabled || !onPress, selected }}
+      disabled={disabled || !onPress} hitSlop={hitSlop}
+      onPress={onPress ? () => { if (haptic) tick(); onPress(); } : undefined}
+      onPressIn={() => go(1)} onPressOut={() => go(0)}>
+      <Animated.View style={[style, {
+        transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, scaleTo] }) }],
+        opacity: v.interpolate({ inputRange: [0, 1], outputRange: [1, 0.82] }),
+      }]}>
+        {children}
+      </Animated.View>
     </Pressable>
+  );
+}
+
+/**
+ * An on/off switch drawn the same on iOS, Android and the web, so it never overlaps its label in
+ * right-to-left layouts. Laid out left to right on purpose, like the iPhone switch: off on the
+ * left, on slides right and lights green.
+ */
+export function Toggle({ value, onValueChange, label, disabled }: {
+  value: boolean; onValueChange: (v: boolean) => void; label?: string; disabled?: boolean;
+}) {
+  const v = useRef(new Animated.Value(value ? 1 : 0)).current;
+  useEffect(() => {
+    Animated.spring(v, { toValue: value ? 1 : 0, useNativeDriver: false, speed: 20, bounciness: 6 }).start();
+  }, [value, v]);
+  return (
+    <Pressable accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: value, disabled }}
+      disabled={disabled} hitSlop={8} onPress={() => { tick(); onValueChange(!value); }}>
+      <Animated.View style={[styles.toggle, {
+        opacity: disabled ? 0.5 : 1,
+        backgroundColor: v.interpolate({ inputRange: [0, 1], outputRange: [colors.surfaceHigh, colors.success] }),
+      }]}>
+        <Animated.View style={[styles.knob, { transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [2, 22] }) }] }]} />
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+/** A round icon button. `filled` gives it a soft surface, for header actions like the bell and the cart. */
+export function IconButton({ icon, onPress, label, size = 24, filled, color = colors.text }: {
+  icon: IconName; onPress?: () => void; label: string; size?: number; filled?: boolean; color?: string;
+}) {
+  return (
+    <Tap label={label} onPress={onPress} scaleTo={0.88} hitSlop={8} style={[styles.iconBtn, filled && styles.iconBtnFilled]}>
+      <Ionicons name={icon} size={size} color={color} />
+    </Tap>
   );
 }
 
@@ -139,9 +196,9 @@ export function SectionTitle({ title, leading, action, onAction }: {
         {leading}
       </View>
       {action && (
-        <Pressable onPress={onAction} hitSlop={8} accessibilityRole="button">
+        <Tap onPress={onAction} hitSlop={10} label={action}>
           <Label size={13} weight="bold" color={colors.primaryBright}>{action}</Label>
-        </Pressable>
+        </Tap>
       )}
     </View>
   );
@@ -178,11 +235,14 @@ export function Rating({ value, count }: { value: number; count: string }) {
 export const styles = StyleSheet.create({
   card: { borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, padding: space(4) },
   cardActive: { borderColor: colors.primaryBright, borderWidth: 1.5 },
-  btn: { minHeight: 54, borderRadius: radius.md, paddingHorizontal: space(5), alignItems: 'center', justifyContent: 'center' },
+  btn: { minHeight: 54, borderRadius: radius.lg, paddingHorizontal: space(5), alignItems: 'center', justifyContent: 'center' },
   btnOutline: { borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface },
   btnFilled: { backgroundColor: colors.primary },
   btnRow: { flexDirection: 'row', alignItems: 'center', gap: space(2) },
-  iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  iconBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  toggle: { width: 50, height: 30, borderRadius: 15, justifyContent: 'center', direction: 'ltr' },
+  knob: { position: 'absolute', left: 0, width: 26, height: 26, borderRadius: 13, backgroundColor: '#fff' },
+  iconBtnFilled: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
   header: { flexDirection: 'row', alignItems: 'center', gap: space(1), height: 56, marginHorizontal: -space(2) },
   section: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space(6), marginBottom: space(3) },
   sectionTitle: { flexDirection: 'row', alignItems: 'center', gap: space(2) },

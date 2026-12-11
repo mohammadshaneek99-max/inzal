@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Avatar, LevelChip, storeLevel } from '../../src/components/Avatar';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -49,13 +50,14 @@ export default function StoreScreen() {
         <LinearGradient colors={['transparent', colors.bg]} style={StyleSheet.absoluteFill} start={{ x: 0.5, y: 0.2 }} end={{ x: 0.5, y: 1 }} />
       </View>
       <View style={styles.head}>
-        <Image source={store.image} style={styles.logo} contentFit="contain" />
+        <Avatar source={store.image} size={84} level={storeLevel(store.deals, store.rating)} />
         <View style={{ flex: 1, gap: 4 }}>
           <View style={styles.row}>
             <Label size={20} weight="heavy">{store.name}</Label>
             {store.verified && <VerifiedBadge size={18} />}
           </View>
           <View style={[styles.row, { flexWrap: 'wrap' }]}>
+            <LevelChip level={storeLevel(store.deals, store.rating)} />
             {lastSeenText(store.lastActive) && <Pill tone={lastSeenText(store.lastActive) === 'نشط الآن' ? 'success' : undefined} icon="time-outline">{lastSeenText(store.lastActive)!}</Pill>}
             {store.idVerified && <Pill tone="success" icon="finger-print">موثق بالهوية</Pill>}
             {store.country && store.country !== 'JO' && <Pill tone="gold" icon="earth">{`تاجر دولي • ${countryName(store.country)}`}</Pill>}
@@ -89,7 +91,6 @@ export default function StoreScreen() {
 const styles = StyleSheet.create({
   cover: { height: 150, borderRadius: radius.xl, overflow: 'hidden', marginHorizontal: -space(1) },
   head: { flexDirection: 'row', alignItems: 'center', gap: space(3), marginTop: -space(8), paddingHorizontal: space(2) },
-  logo: { width: 76, height: 76, borderRadius: 38, backgroundColor: colors.surfaceRaised, borderWidth: 2, borderColor: colors.gold },
   row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   stats: { flexDirection: 'row', justifyContent: 'space-around', marginTop: space(4) },
   stat: { alignItems: 'center', gap: 2, flex: 1 },

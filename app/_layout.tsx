@@ -1,6 +1,7 @@
 import { Inter_700Bold } from '@expo-google-fonts/inter';
 import { Tajawal_500Medium, Tajawal_700Bold, Tajawal_800ExtraBold, useFonts } from '@expo-google-fonts/tajawal';
 import { Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { I18nManager, Platform, View } from 'react-native';
@@ -11,6 +12,10 @@ import { NotificationsProvider } from '../src/lib/notifications';
 import { AppLockProvider } from '../src/lib/appLock';
 import { DeviceGate } from '../src/lib/deviceGate';
 import { colors } from '../src/theme';
+import { OpeningSplash } from '../src/components/OpeningSplash';
+
+// Keep the native (black) splash up until the fonts are in, then the animated one takes over.
+SplashScreen.preventAutoHideAsync().catch(() => {});
 
 // Arabic first: right-to-left everywhere. The real switch is native (expo-localization
 // `forcesRTL` in app.json), so the very first launch is already RTL. This JS call is only a
@@ -32,7 +37,9 @@ export default function RootLayout() {
     }
   }, []);
 
-  if (!loaded) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
+  useEffect(() => { if (loaded) SplashScreen.hideAsync().catch(() => {}); }, [loaded]);
+
+  if (!loaded) return <View style={{ flex: 1, backgroundColor: '#000' }} />;
 
   return (
     <AuthProvider>
@@ -44,6 +51,7 @@ export default function RootLayout() {
       <StatusBar style="light" />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'default' }} />
       </AppLockProvider>
+      <OpeningSplash />
       </NotificationsProvider>
       </CartProvider>
       </CurrencyProvider>

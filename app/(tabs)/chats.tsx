@@ -1,8 +1,8 @@
-import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import { Card, Label, Num, Screen, ScreenHeader } from '../../src/components/ui';
+import { StyleSheet, View } from 'react-native';
+import { Card, Label, Num, Screen, ScreenHeader, Tap } from '../../src/components/ui';
+import { Avatar } from '../../src/components/Avatar';
 import { EmptyState, ErrorRetry, SignInPrompt, useNeedsSignIn } from '../../src/components/kit';
 import { fetchConversations } from '../../src/data/api';
 import { useAuth } from '../../src/lib/auth';
@@ -25,12 +25,9 @@ export default function ChatsScreen() {
       {!error && !loading && conversations.length === 0 && <EmptyState text="ما في محادثات لسا. بتقدر تسأل أي بائع من صفحة المنتج." icon="chatbubbles-outline" />}
       <View style={{ gap: space(2) }}>
         {conversations.map((c) => (
-          <Pressable key={c.id} accessibilityRole="button" accessibilityLabel={`${c.name}: ${c.last}`} onPress={() => router.push(`/chat/${c.id}`)}>
-            {({ pressed }) => (
-              <Card style={[styles.row, pressed && { opacity: 0.85 }]}>
-                <View>
-                  <Image source={c.image} style={styles.avatar} contentFit="contain" />
-                </View>
+          <Tap key={c.id} label={`${c.name}: ${c.last}`} onPress={() => router.push(`/chat/${c.id}`)} scaleTo={0.98}>
+              <Card style={styles.row}>
+                <Avatar source={c.image} size={52} />
                 <View style={{ flex: 1, gap: 2 }}>
                   <View style={styles.top}>
                     <Label size={16} weight="heavy" style={{ flex: 1 }}>{c.name}</Label>
@@ -43,8 +40,7 @@ export default function ChatsScreen() {
                   {c.order && <Num size={11} color={colors.icon}>{c.order}</Num>}
                 </View>
               </Card>
-            )}
-          </Pressable>
+          </Tap>
         ))}
       </View>
       </>}
@@ -53,8 +49,7 @@ export default function ChatsScreen() {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: space(3), paddingVertical: space(3) },
-  avatar: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.surfaceRaised },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space(3), paddingVertical: space(3), borderRadius: radius.xl },
   dot: { position: 'absolute', bottom: 2, end: 2, width: 12, height: 12, borderRadius: 6, backgroundColor: colors.success, borderWidth: 2, borderColor: colors.surface },
   top: { flexDirection: 'row', alignItems: 'center', gap: space(2) },
   badge: { minWidth: 20, height: 20, borderRadius: radius.pill, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 },

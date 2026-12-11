@@ -1,8 +1,8 @@
-import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Chip, MenuRow, SignInPrompt, useNeedsSignIn } from '../../src/components/kit';
-import { Card, Label, Num, Pill, Screen, ScreenHeader, money } from '../../src/components/ui';
+import { Card, Label, Num, Pill, Screen, ScreenHeader, Tap, money } from '../../src/components/ui';
+import { Avatar } from '../../src/components/Avatar';
 import { emptyWallet, fetchWallet } from '../../src/data/api';
 import { ar } from '../../src/i18n/ar';
 import { useAuth } from '../../src/lib/auth';
@@ -27,10 +27,9 @@ export default function MoreScreen() {
       <ScreenHeader title={ar.more.title} back={false} />
       {needsSignIn ? <SignInPrompt text="سجّل دخولك عشان تشوف حسابك" /> : (
         <Card glow style={styles.profile}>
-          <Pressable accessibilityRole="button" accessibilityLabel="الملف الشخصي" onPress={() => router.push('/profile')}>
-            <Image source={profile?.avatar_url ? { uri: profile.avatar_url } : require('../../assets/x/n_accounts.png')}
-              style={[styles.avatar, profile?.avatar_url ? { borderRadius: 32 } : null]} contentFit={profile?.avatar_url ? 'cover' : 'contain'} />
-          </Pressable>
+          <Tap label="الملف الشخصي" onPress={() => router.push('/profile')} scaleTo={0.92}>
+            <Avatar source={profile?.avatar_url ? { uri: profile.avatar_url } : require('../../assets/x/n_accounts.png')} size={64} />
+          </Tap>
           <View style={{ flex: 1, gap: 4 }}>
             <Label size={18} weight="heavy">{profile?.display_name ?? ''}</Label>
             <Label size={12} color={colors.muted}>{`عضو منذ ${year}`}</Label>

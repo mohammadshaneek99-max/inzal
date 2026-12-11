@@ -67,6 +67,12 @@
           "mode": "production",
           "enableRemoteNotifications": true
         }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#000000"
+        }
       ]
     ],
     "scheme": "inzal",

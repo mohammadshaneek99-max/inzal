@@ -2,9 +2,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Linking, Pressable, StyleSheet, Switch, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { Chip, ConfirmDialog, EmptyState, Field, LoadMore, requireAuth } from '../src/components/kit';
-import { Card, Label, Num, Pill, Screen, ScreenHeader, usd } from '../src/components/ui';
+import { Card, Label, Num, Pill, Screen, ScreenHeader, Toggle, usd } from '../src/components/ui';
 import {
   adminSearchListings, adminSetupTelegram, fetchAdminCategories, adminSetCategory, fetchAuditLog, type AdminCategory, type AuditEntry, adminSearchStores, adminSetCliqAlias, fetchCliqDeposit, fetchOwnershipQueue, fetchPlayerIdConflicts, fetchAdminStats, adminSearchUsers, adminSetUserBanned, adminBanScammer, fetchAdminTickets, fetchAdminReports, decideReport, resolveAppeal, setStoreTier, promoteListing,
   type AdminStats, type AdminUser, type AdminTicket, reviewOwnership, type OwnershipReview, type PlayerIdConflict, setStoreCountry, type AdminStore, adminSetPaymentMethod, adminUpdateListing, decideWithdrawal, fetchAdminQueues, fetchApplications,
@@ -575,7 +575,7 @@ function MethodEditor({ m, onSave }: { m: PaymentMethod; onSave: (m: PaymentMeth
       <View style={styles.top}>
         <Label size={15} weight="heavy" style={{ flex: 1 }}>{m.name}</Label>
         <Label size={12} color={colors.muted}>مفعّلة</Label>
-        <Switch value={flags.active} onValueChange={(v) => setFlags((x) => ({ ...x, active: v }))} trackColor={{ true: colors.success, false: colors.surfaceHigh }} thumbColor="#fff" />
+        <Toggle label="مفعّلة" value={flags.active} onValueChange={(v) => setFlags((x) => ({ ...x, active: v }))} />
       </View>
       <View style={styles.top}>
         <Chip label="شحن" active={flags.topup} onPress={() => setFlags((x) => ({ ...x, topup: !x.topup }))} />

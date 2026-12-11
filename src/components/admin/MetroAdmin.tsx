@@ -1,12 +1,12 @@
 import { Image } from 'expo-image';
 import { useState } from 'react';
-import { Switch, View } from 'react-native';
+import { View } from 'react-native';
 import { fetchMetroItems, metroKindNames, saveMetroItem, type MetroItem, type MetroKind } from '../../data/api';
 import { pickMedia, publicUrl, uploadFile } from '../../lib/upload';
 import { useQuery } from '../../lib/useQuery';
 import { colors, space } from '../../theme';
 import { Chip, Field } from '../kit';
-import { Card, Label } from '../ui';
+import { Card, Label, Toggle } from '../ui';
 import { Act, adminStyles, type AdminAct } from './parts';
 
 const kinds = Object.keys(metroKindNames) as MetroKind[];
@@ -43,7 +43,7 @@ export function MetroAdmin({ act }: { act: AdminAct }) {
           {kinds.map((k) => <Chip key={k} label={metroKindNames[k]} active={newKind === k} onPress={() => setNewKind(k)} />)}
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2) }}>
-          <Switch value={newRare} onValueChange={setNewRare} />
+          <Toggle value={newRare} onValueChange={setNewRare} />
           <Label size={13} style={{ flex: 1 }}>نادرة (بيبيعها بس متجر موثّق بالهوية)</Label>
         </View>
         <Act label="أضف" tone="ok" onPress={validNew ? () => act(async () => {

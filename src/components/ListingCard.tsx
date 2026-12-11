@@ -2,13 +2,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View, type DimensionValue } from 'react-native';
+import { StyleSheet, View, type DimensionValue } from 'react-native';
 import type { ListingCardData } from '../data/api';
 import { useCurrency } from '../lib/currency';
 import { formatCountdown, useCountdown } from '../lib/useCountdown';
 import { colors, radius, space } from '../theme';
 import { AccountBadges } from './Badges';
-import { Card, Label, Num, VerifiedBadge, money } from './ui';
+import { Card, Label, Num, Tap, VerifiedBadge, money } from './ui';
 
 /** Live "ينتهي خلال" countdown. Renders nothing once the time is up or with no end time. */
 export function Countdown({ endsAt, compact }: { endsAt: string | null; compact?: boolean }) {
@@ -70,11 +70,10 @@ export function ListingCard({ item, width = 172, subtitle, extra }: { item: List
   // Subscribed so the price re-formats as soon as the display currency changes.
   useCurrency();
   return (
-    <Pressable accessibilityRole="button" style={{ width }}
-      accessibilityLabel={`${item.title}، ${money(item.price)}، ${item.storeName}${item.instant ? '، تسليم فوري' : ''}`}
+    <Tap style={{ width }} scaleTo={0.96}
+      label={`${item.title}، ${money(item.price)}، ${item.storeName}${item.instant ? '، تسليم فوري' : ''}`}
       onPress={() => router.push(item.href as never)}>
-      {({ pressed }) => (
-        <Card style={[styles.card, pressed && { transform: [{ scale: 0.97 }] }]}>
+        <Card style={styles.card}>
           <View>
             {/* Cards share one iPad-shaped 4:3 frame so the grid lines up; any photo shape shows whole (contain), never cropped. */}
             <View style={styles.image}>
@@ -107,8 +106,7 @@ export function ListingCard({ item, width = 172, subtitle, extra }: { item: List
             <Num size={16} color={colors.gold}>{money(item.price)}</Num>
           </View>
         </Card>
-      )}
-    </Pressable>
+    </Tap>
   );
 }
 
