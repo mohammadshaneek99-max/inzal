@@ -1033,6 +1033,9 @@ function describeNotification(kind: string, p: Record<string, any>): { title: st
       ? { title: 'طلب شحن كليك للمراجعة', body: `${p.reference ?? ''} • ${p.local_amount ?? ''} دينار ($${p.amount ?? ''})`, href: '/admin' }
       : { title: 'طلب شحن USDT للمراجعة', body: `${p.reference ?? ''} • $${p.amount ?? ''}${p.note ? ` • ${usdtReviewNote(p.note)}` : ''}`, href: '/admin' };
     case 'ownership_review': return { title: 'إثبات ملكية للمراجعة', body: p.title ?? '', href: '/admin' };
+    case 'verification_update': return p.approved
+      ? { title: 'انوثّقت هويتك ✓', body: 'صار فيك تشتري الحسابات وتسحب وتبيع بدون حدود.', href: '/verify' }
+      : { title: 'انرفض طلب التوثيق', body: p.reason ? `السبب: ${p.reason}` : 'بتقدر تبعت طلب جديد.', href: '/verify' };
     case 'player_id_conflict': return { title: 'Player ID مكرر بين متجرين', body: 'نفس الحساب معروض عند بائعين. راجعه بتبويب «الملكية».', href: '/admin' };
     case 'ownership_update': return {
       title: p.status === 'verified' ? 'انوثّقت ملكية حسابك' : 'انرفض إثبات الملكية',
@@ -1182,17 +1185,41 @@ export async function fetchReferral() {
   return { code: r?.code as string, invited: r?.invited ?? 0, buyers: r?.invited_buyers ?? 0 };
 }
 export const applyReferral = (code: string) => rpc('apply_referral_code', { p_code: code });
+export type DocType = 'national_id' | 'passport' | 'driving_license';
+export const docTypeNames: Record<DocType, string> = { national_id: 'الهوية الوطنية', passport: 'جواز السفر', driving_license: 'رخصة القيادة' };
+export type MyVerification = { status: 'pending' | 'approved' | 'rejected'; legalName: string | null; docType: DocType; rejectReason: string | null } | null;
+
+/** The person's identity check: status, and the locked legal name once approved. */
+export async function fetchMyVerification(): Promise<MyVerification> {
+  if (!isLive) return null;
+  const { data, error } = await db().rpc('my_verification');
+  if (error) throw error;
+  const d = data as Record<string, any> | null;
+  return d ? { status: d.status, legalName: d.legal_name ?? null, docType: d.doc_type, rejectReason: d.reject_reason ?? null } : null;
+}
+
 /**
- * Identity check: the ID photo and a short video of the seller reading the pledge with the ID
- * in hand, both in the private «verification» bucket (seller and admins only).
+ * Identity check: a photo of the document and a video of the person holding it and reading the
+ * pledge, both taken with the camera, in the private «verification» bucket (owner and admins only).
  */
-export async function submitVerification(p: { nationalId: string; legalName: string; idDoc: Picked; video: Picked }) {
+export async function submitVerification(p: { docType: DocType; docNumber: string; legalName: string; idDoc: Picked; video: Picked }) {
   const doc = await uploadFile('verification', 'kyc', p.idDoc);
   const video = await uploadFile('verification', 'kyc', p.video);
-  await rpc('submit_verification', {
-    p_national_id: p.nationalId, p_legal_name: p.legalName, p_id_document_path: doc, p_video_path: video,
+  await rpc('submit_user_verification', {
+    p_doc_type: p.docType, p_doc_number: p.docNumber, p_legal_name: p.legalName, p_id_document_path: doc, p_video_path: video,
   });
 }
+
+export type MyAccount = { username: string | null; nextUsernameChange: string | null; phone: string | null };
+export async function fetchMyAccount(): Promise<MyAccount> {
+  if (!isLive) return { username: 'shaneek', nextUsernameChange: null, phone: null };
+  const { data, error } = await db().rpc('my_account');
+  if (error) throw error;
+  const d = (data ?? {}) as Record<string, any>;
+  return { username: d.username ?? null, nextUsernameChange: d.next_username_change ?? null, phone: d.phone ?? null };
+}
+export const setUsername = (u: string) => rpc('set_username', { p_username: u });
+export const setMyPhone = (phone: string) => rpc('set_my_phone', { p_phone: phone });
 
 /** The seller's own store: name, country and whether it is ID-verified (for the verify screen). */
 export async function fetchMyStoreIdentity(storeId: string | null | undefined) {
@@ -1394,22 +1421,23 @@ export const reviewApplication = (id: string, approve: boolean, note: string | n
 // Admin tools
 // ---------------------------------------------------------------------------
 export type Verification = {
-  storeId: string; storeName: string; country: string; legalName: string | null; last4: string;
-  docPath: string; selfiePath: string | null; videoPath: string | null; when: string;
+  userId: string; name: string; storeName: string | null; legalName: string; docType: DocType; last4: string;
+  docPath: string; videoPath: string; when: string; playerId: string | null; gameName: string | null;
 };
 export async function fetchVerifications(): Promise<Verification[]> {
   if (!isLive) return [];
-  const { data, error } = await db().rpc('admin_list_verifications', { p_status: 'pending' });
+  const { data, error } = await db().rpc('admin_user_verifications', { p_status: 'pending' });
   if (error) throw error;
   return (data ?? []).map((v: Record<string, any>) => ({
-    storeId: v.store_id, storeName: v.store_name, country: v.store_country ?? 'JO', legalName: v.legal_name ?? null,
-    last4: v.national_id_last4, docPath: v.id_document_path,
-    selfiePath: v.selfie_path, videoPath: v.video_path ?? null, when: ago(v.submitted_at),
+    userId: v.user_id, name: v.display_name ?? '', storeName: v.store_name ?? null, legalName: v.legal_name, docType: v.doc_type,
+    last4: v.doc_last4, docPath: v.id_document_path, videoPath: v.video_path, when: ago(v.submitted_at),
+    playerId: v.player_id ?? null, gameName: v.game_name ?? null,
   }));
 }
-export const reviewVerification = (storeId: string, approve: boolean) => rpc('admin_review_verification', { p_store_id: storeId, p_approve: approve });
-export async function revealNationalId(storeId: string) {
-  const { data, error } = await db().rpc('admin_reveal_national_id', { p_store_id: storeId, p_purpose: 'مراجعة طلب التوثيق' });
+export const reviewVerification = (userId: string, approve: boolean, reason?: string) =>
+  rpc('admin_review_user_verification', { p_user: userId, p_approve: approve, p_reason: reason ?? null });
+export async function revealNationalId(userId: string) {
+  const { data, error } = await db().rpc('admin_reveal_user_doc', { p_user: userId, p_purpose: 'مراجعة طلب التوثيق' });
   if (error) throw error;
   return data as string;
 }

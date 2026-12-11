@@ -8,7 +8,7 @@ import { Card, Label, Num, Pill, Screen, ScreenHeader, Toggle, usd } from '../sr
 import {
   adminSearchListings, adminSetupTelegram, fetchAdminCategories, adminSetCategory, fetchAuditLog, type AdminCategory, type AuditEntry, adminSearchStores, adminSetCliqAlias, fetchCliqDeposit, fetchOwnershipQueue, fetchPlayerIdConflicts, fetchAdminStats, adminSearchUsers, adminSetUserBanned, adminBanScammer, fetchAdminTickets, fetchAdminReports, decideReport, resolveAppeal, setStoreTier, promoteListing,
   type AdminStats, type AdminUser, type AdminTicket, reviewOwnership, type OwnershipReview, type PlayerIdConflict, setStoreCountry, type AdminStore, adminSetPaymentMethod, adminUpdateListing, decideWithdrawal, fetchAdminQueues, fetchApplications,
-  fetchFxRates, fetchPaymentMethods, fetchVerifications, revealNationalId, reviewApplication, reviewTopup, reviewVerification,
+  fetchFxRates, fetchPaymentMethods, fetchVerifications, docTypeNames, revealNationalId, reviewApplication, reviewTopup, reviewVerification,
   setFxRate, fetchRareItems, saveRareItem, type AdminListing, type Application, type PaymentMethod, type RareItem, type Verification,
 } from '../src/data/api';
 import { adminQueues as demoQueues } from '../src/data/mock';
@@ -55,42 +55,53 @@ function WithdrawalRow({ w, methodName, onPay, onReject }: {
 }
 
 /** Identity documents are in a private bucket; admins get short-lived links. */
-function VerificationCard({ v, onDecide }: { v: Verification; onDecide: (approve: boolean) => void }) {
-  const paths = [v.docPath, v.selfiePath].filter(Boolean) as string[];
-  const { data: urls } = useQuery(() => signedUrls('verification', paths), [] as string[], [paths.join('|')]);
+function VerificationCard({ v, onDecide }: { v: Verification; onDecide: (approve: boolean, reason?: string) => void }) {
+  const { data: urls } = useQuery(() => signedUrls('verification', [v.docPath]), [] as string[], [v.docPath]);
   const [nid, setNid] = useState<string | null>(null);
+  const [rejecting, setRejecting] = useState(false);
+  const [reason, setReason] = useState('');
   // The video opens in the system player through a short-lived signed link.
   const playVideo = async () => {
-    if (!v.videoPath) return;
     const [u] = await signedUrls('verification', [v.videoPath]);
     if (u) Linking.openURL(u);
   };
   return (
     <Card style={{ gap: space(3) }}>
       <View style={styles.top}>
-        <Label size={15} weight="heavy" style={{ flex: 1 }}>{v.storeName}</Label>
+        <Label size={15} weight="heavy">{v.legalName}</Label>
+        <View style={{ flex: 1 }} />
         <Label size={12} color={colors.muted}>{v.when}</Label>
       </View>
-      {v.legalName && <Label size={13} color={colors.textSoft}>{`الاسم على الهوية: ${v.legalName}`}</Label>}
-      <Label size={13} color={v.country === 'JO' ? colors.textSoft : colors.warn}>{`بلد المتجر: ${countryName(v.country)}${v.country === 'JO' ? '' : ' (دولي)'}`}</Label>
-      <View style={{ flexDirection: 'row', gap: space(2) }}>
-        {urls.map((u, i) => u ? <Image key={u} source={{ uri: u }} style={styles.doc} contentFit="cover" accessibilityLabel={i === 0 ? 'صورة الهوية' : 'سيلفي مع الهوية'} /> : null)}
-      </View>
-      {v.videoPath
-        ? <Act label="شغّل فيديو التحقق" tone="plain" onPress={playVideo} />
-        : <Label size={12} color={colors.danger}>بدون فيديو (طلب قديم)</Label>}
+      <Label size={13} color={colors.textSoft}>{`الحساب: ${v.name}${v.storeName ? ` • متجر ${v.storeName}` : ''}`}</Label>
+      <Label size={13} color={colors.textSoft}>{`الوثيقة: ${docTypeNames[v.docType]}`}</Label>
+      {v.playerId
+        ? <Label size={13} color={colors.textSoft}>{`ببجي: ${v.playerId} • ${v.gameName ?? ''} (لازم يقولهم بالفيديو)`}</Label>
+        : <Label size={13} color={colors.warn}>ما سجّل الـ ID تبع ببجي لسا</Label>}
+      {urls[0] ? <Image source={{ uri: urls[0] }} style={styles.doc} contentFit="cover" accessibilityLabel="صورة الوثيقة" /> : null}
+      <Act label="شغّل فيديو التحقق" tone="plain" onPress={playVideo} />
       <View style={styles.top}>
-        <Label size={13} color={colors.textSoft} style={{ flex: 1 }}>{nid ? `الرقم الوطني: ${nid}` : `الرقم الوطني ينتهي بـ ${v.last4}`}</Label>
+        <Label size={13} color={colors.textSoft}>{nid ? `رقم الوثيقة: ${nid}` : `رقم الوثيقة ينتهي بـ ${v.last4}`}</Label>
+        <View style={{ flex: 1 }} />
         {!nid && (
-          <Pressable accessibilityRole="button" onPress={async () => { try { setNid(await revealNationalId(v.storeId)); } catch { setNid('—'); } }}>
+          <Pressable accessibilityRole="button" onPress={async () => { try { setNid(await revealNationalId(v.userId)); } catch { setNid('—'); } }}>
             <Label size={12} weight="bold" color={colors.primaryBright}>اكشف (بينسجّل)</Label>
           </Pressable>
         )}
       </View>
-      <View style={styles.acts}>
-        <Act label="وثّق المتجر" tone="ok" onPress={() => onDecide(true)} />
-        <Act label="ارفض" tone="no" onPress={() => onDecide(false)} />
-      </View>
+      {rejecting ? (
+        <View style={{ gap: space(2) }}>
+          <Field label="سبب الرفض (بيوصله)" value={reason} onChangeText={setReason} placeholder="مثلاً: الهوية مش واضحة بالفيديو" />
+          <View style={styles.acts}>
+            <Act label="أكّد الرفض" tone="no" onPress={reason.trim().length >= 3 ? () => onDecide(false, reason.trim()) : undefined} />
+            <Act label="تراجع" tone="plain" onPress={() => setRejecting(false)} />
+          </View>
+        </View>
+      ) : (
+        <View style={styles.acts}>
+          <Act label="وثّق" tone="ok" onPress={() => onDecide(true)} />
+          <Act label="ارفض" tone="no" onPress={() => setRejecting(true)} />
+        </View>
+      )}
     </Card>
   );
 }
@@ -745,8 +756,9 @@ function AdminScreen() {
               () => decideWithdrawal(w.id, false), true)} />
         )))}
         {tab === 'verify' && (verifs.length === 0 ? <EmptyState text="ما في طلبات توثيق" icon="id-card-outline" /> : verifs.map((v) => (
-          <VerificationCard key={v.storeId} v={v} onDecide={(a) => confirmAct(a ? 'توثّق هالمتجر بالهوية؟' : 'ترفض التوثيق؟',
-            'المتجر الموثّق بيقدر يبيع الحسابات الغالية والنوادر.', a ? 'وثّق' : 'ارفض', () => reviewVerification(v.storeId, a), !a)} />
+          <VerificationCard key={v.userId} v={v} onDecide={(a, why) => confirmAct(a ? `توثّق هوية ${v.legalName}؟` : 'ترفض التوثيق؟',
+            a ? 'تأكد إنه الوجه والوثيقة واضحين، والاسم والرقم والـ ID مطابقين للي انقال بالفيديو. بعد التوثيق الاسم بيتقفل.' : `السبب اللي بيوصله: ${why ?? ''}`,
+            a ? 'وثّق' : 'ارفض', () => reviewVerification(v.userId, a, why), !a)} />
         )))}
         {tab === 'stores' && (apps.length === 0 ? <EmptyState text="ما في طلبات متاجر" icon="storefront-outline" /> : apps.map((a) => (
           <ApplicationCard key={a.id} a={a} onDecide={(approve, note) => act(() => reviewApplication(a.id, approve, note))} />

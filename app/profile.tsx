@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Field, requireAuth } from '../src/components/kit';
 import { Button, Card, Label, Screen, ScreenHeader } from '../src/components/ui';
 import { MyPlayerCard } from '../src/components/PlayerCard';
+import { AccountCard } from '../src/components/AccountCard';
 import { updateProfile } from '../src/data/api';
 import { useAuth } from '../src/lib/auth';
 import { errorText } from '../src/lib/errors';
@@ -79,6 +80,7 @@ function ProfileScreen() {
         {msg && <Label size={14} color={msg.ok ? colors.success : colors.danger} align="center">{msg.text}</Label>}
         <Button label={busy ? '...' : dirty ? 'احفظ التعديلات' : 'ما في تعديلات'} icon="save" variant={dirty ? 'primary' : 'outline'} onPress={busy || !dirty ? undefined : save} />
 
+        <AccountCard />
         <MyPlayerCard />
 
         <Pressable accessibilityRole="button" onPress={() => router.push('/security')}>

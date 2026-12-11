@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { Chip, MenuRow, SignInPrompt, useNeedsSignIn } from '../../src/components/kit';
 import { Card, Label, Num, Pill, Screen, ScreenHeader, Tap, money } from '../../src/components/ui';
 import { Avatar } from '../../src/components/Avatar';
-import { emptyWallet, fetchWallet } from '../../src/data/api';
+import { emptyWallet, fetchMyVerification, fetchWallet, type MyVerification } from '../../src/data/api';
 import { ar } from '../../src/i18n/ar';
 import { useAuth } from '../../src/lib/auth';
 import { isLive } from '../../src/lib/supabase';
@@ -18,6 +18,7 @@ export default function MoreScreen() {
   const { session, profile, signOut } = useAuth();
   const needsSignIn = useNeedsSignIn();
   const { data: wallet } = useQuery(() => fetchWallet(session?.user.id), emptyWallet, [session?.user.id]);
+  const { data: verif } = useQuery(() => (session ? fetchMyVerification() : Promise.resolve(null)), null as MyVerification, [session?.user.id]);
   const isAdmin = !isLive || profile?.role === 'admin';
   const hasStore = !isLive || !!profile?.store_id;
   const year = profile ? new Date(profile.created_at).getFullYear() : 2026;
@@ -65,6 +66,9 @@ export default function MoreScreen() {
       {!needsSignIn && (
         <Card style={styles.group}>
           <MenuRow icon="person-circle" label="الملف الشخصي" onPress={() => router.push('/profile')} />
+          <MenuRow icon="finger-print" label="توثيق الهوية" tone={verif?.status === 'approved' ? undefined : 'gold'}
+            trailing={verif?.status === 'approved' ? 'موثّق ✓' : verif?.status === 'pending' ? 'قيد المراجعة' : 'غير موثّق'}
+            onPress={() => router.push('/verify')} />
           <MenuRow icon="lock-closed" label="الأمان" onPress={() => router.push('/security')} />
           <MenuRow icon="notifications" label="الإشعارات" trailing={unread ? String(unread) : undefined} onPress={() => router.push('/notifications')} />
           <MenuRow icon="receipt" label="سجل المعاملات" onPress={() => router.push('/transactions')} />
