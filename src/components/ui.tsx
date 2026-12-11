@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useState, type ComponentProps, type ReactNode } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useCurrency, formatMoney, formatUsd } from '../lib/currency';
 import { textAlignFor, type TextSide } from '../lib/rtl';
@@ -54,13 +54,17 @@ export function Screen({ children, scroll = true, footer, onRefresh }: {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <LinearGradient colors={gradients.screen} style={StyleSheet.absoluteFill} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 0.45 }} />
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-        {scroll ? (
-          <ScrollView contentContainerStyle={{ paddingHorizontal: space(4), paddingBottom: space(8) }} showsVerticalScrollIndicator={false}
-            refreshControl={pull ? <RefreshControl refreshing={refreshing} onRefresh={pull} tintColor={colors.textSoft} /> : undefined}>
-            {children}
-          </ScrollView>
-        ) : children}
-        {footer}
+        {/* iOS does not move content out from under the keyboard by itself; Android resizes the window. */}
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          {scroll ? (
+            <ScrollView contentContainerStyle={{ paddingHorizontal: space(4), paddingBottom: space(8) }} showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive"
+              refreshControl={pull ? <RefreshControl refreshing={refreshing} onRefresh={pull} tintColor={colors.textSoft} /> : undefined}>
+              {children}
+            </ScrollView>
+          ) : children}
+          {footer}
+        </KeyboardAvoidingView>
       </SafeAreaView>
     </View>
   );
@@ -88,8 +92,10 @@ export function Button({ label, icon, onPress, style, variant = 'primary' }: {
     </View>
   );
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
-      style={({ pressed }) => [{ opacity: pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.985 : 1 }] }, style]}>
+    // A button without onPress is disabled: it says so to VoiceOver and looks faded.
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} disabled={!onPress}
+      accessibilityState={{ disabled: !onPress }}
+      style={({ pressed }) => [{ opacity: !onPress ? 0.45 : pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.985 : 1 }] }, style]}>
       {variant === 'outline' ? (
         <View style={[styles.btn, styles.btnOutline]}>{content}</View>
       ) : (

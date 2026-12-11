@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { Label, Num, Screen, ScreenHeader } from '../../src/components/ui';
 import {
   fetchBlockState, fetchConversation, fetchMessages, markConversationRead, MESSAGES_PAGE, sendMessage, setBlocked, subscribeMessages,
@@ -173,7 +173,7 @@ function ChatScreen() {
           <Label size={13} weight="bold" color={colors.primaryBright}>اعرض المنتج</Label>
         </Pressable>
       ) : null}
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <View style={{ flex: 1 }}>
         <ScrollView ref={scroller} contentContainerStyle={{ padding: space(4), gap: space(2) }}
           onContentSizeChange={() => { if (stick.current) scroller.current?.scrollToEnd({ animated: false }); }}>
           {hasOlder && shown.length > 0 && (
@@ -214,7 +214,7 @@ function ChatScreen() {
           </View>
           </View>
         )}
-      </KeyboardAvoidingView>
+      </View>
       <ConfirmDialog visible={confirmBlock} danger title="تحظر هالشخص؟" message="ما رح يقدر يبعتلك رسائل، ولا إنت إله، لحد ما تفك الحظر."
         confirmLabel="احظر" onCancel={() => setConfirmBlock(false)} onConfirm={toggleBlock} />
     </Screen>

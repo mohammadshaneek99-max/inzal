@@ -3,7 +3,10 @@ import * as ImagePicker from 'expo-image-picker';
 import { randomUUID } from 'expo-crypto';
 import { supabase } from './supabase';
 
-export type Picked = { uri: string; mime: string; ext: string; kind: 'image' | 'video'; width?: number; height?: number };
+export type Picked = { uri: string; mime: string; ext: string; kind: 'image' | 'video'; width?: number; height?: number; bytes?: number };
+
+/** Biggest video read into memory for upload; longer clips go through the Telegram bot instead. */
+export const MAX_VIDEO_BYTES = 60 * 1024 * 1024;
 
 /** Longest side and JPEG quality for every photo we upload (saves storage and bandwidth). */
 export const MAX_SIDE = 1080;
@@ -43,7 +46,7 @@ export async function pickMedia(opts: { max?: number; video?: boolean; camera?: 
     const kind = a.type === 'video' ? 'video' : 'image';
     const mime = a.mimeType ?? (kind === 'video' ? 'video/mp4' : 'image/jpeg');
     const ext = mime.split('/')[1]?.replace('quicktime', 'mov').replace('jpeg', 'jpg') ?? (kind === 'video' ? 'mp4' : 'jpg');
-    return { uri: a.uri, mime, ext, kind, width: a.width, height: a.height };
+    return { uri: a.uri, mime, ext, kind, width: a.width, height: a.height, bytes: a.fileSize };
   });
 }
 
@@ -60,7 +63,11 @@ export async function uploadFile(bucket: string, folder: string, file: Picked): 
   // location metadata, and the server strips anything left as a second line of defence.
   const ready = file.kind === 'image' ? await compressImage(file) : file;
   const path = `${uid}/${folder ? `${folder}/` : ''}${randomUUID()}.${ready.ext}`;
+  if (ready.kind === 'video' && (ready.bytes ?? 0) > MAX_VIDEO_BYTES) throw Object.assign(new Error('video too big'), { hint: 'video_too_big' });
   const body = await (await fetch(ready.uri)).arrayBuffer();
+  if (body.byteLength > (ready.kind === 'video' ? MAX_VIDEO_BYTES : 15 * 1024 * 1024)) {
+    throw Object.assign(new Error('file too big'), { hint: ready.kind === 'video' ? 'video_too_big' : 'file_too_big' });
+  }
   const { error } = await supabase.storage.from(bucket).upload(path, body, { contentType: ready.mime, upsert: false });
   if (error) throw error;
   return path;
