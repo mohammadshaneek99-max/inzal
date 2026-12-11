@@ -1,6 +1,5 @@
 {
-  "platforms": ["apple"],
-  "apple": {
-    "modules": ["InzalDeviceCheckModule"]
-  }
+  "platforms": ["apple", "android"],
+  "apple": { "modules": ["InzalDeviceCheckModule"] },
+  "android": { "modules": ["jo.shaneek.inzal.devicecheck.InzalDeviceCheckModule"] }
 }

@@ -4,7 +4,7 @@ import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
-import { generateDeviceCheckToken } from '../../modules/inzal-device-check';
+import { androidAttestation, generateDeviceCheckToken } from '../../modules/inzal-device-check';
 import { Label } from '../components/ui';
 import { colors, space } from '../theme';
 import { useAuth } from './auth';
@@ -59,7 +59,23 @@ async function checkDevice(): Promise<boolean> {
       ? supabase!.functions.invoke('device-check', { body: { device_hash: hash, token } }).then((r) => r.data).catch(() => null)
       : null)),
   ]);
-  return Boolean((data as { banned?: boolean } | null)?.banned || (apple as { banned?: boolean } | null)?.banned);
+  const gate = data as { banned?: boolean; trusted?: boolean } | null;
+  if (gate && !gate.banned && !gate.trusted) await attestAndroid(hash);
+  return Boolean(gate?.banned || (apple as { banned?: boolean } | null)?.banned);
+}
+
+/**
+ * Android: proves to the server, with a key made inside the phone's secure hardware, that this is a
+ * real locked phone running the genuine app. Selling and Metro Royale need it (iPhones prove the same
+ * through Apple DeviceCheck). Signed-in users only; failures just leave the device untrusted.
+ */
+async function attestAndroid(hash: string): Promise<void> {
+  if (Platform.OS !== 'android' || !supabase) return;
+  const { data: nonce } = await supabase.rpc('android_attest_challenge', { p_device_hash: hash });
+  if (typeof nonce !== 'string') return;
+  const chain = await androidAttestation(nonce);
+  if (chain.length === 0) return;
+  await supabase.functions.invoke('android-attest', { body: { device_hash: hash, nonce, chain } }).catch(() => null);
 }
 
 /** Blocks the whole app on a device that belongs to a banned scammer. Only an admin can lift it. */
