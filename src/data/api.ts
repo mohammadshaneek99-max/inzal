@@ -1635,3 +1635,41 @@ export async function fetchMySellerStats(): Promise<MySellerStats | null> {
     maxActiveListings: Number(d.max_active_listings ?? 0), maxListingPrice: Number(d.max_listing_price ?? 0),
   };
 }
+
+// ---------------------------------------------------------------------------
+// Admin: scammer bans (account, linked devices, networks, player IDs, national ID)
+// ---------------------------------------------------------------------------
+export type BanIncident = {
+  id: string; userId: string; user: string; email: string; reason: string; orderNumber: string | null;
+  when: string; lifted: boolean;
+  counts: { accounts: number; devices: number; networks: number; playerIds: number; nationalIds: number };
+};
+export async function fetchBanIncidents(): Promise<BanIncident[]> {
+  if (!isLive) return [{
+    id: 'b1', userId: 'u9', user: 'Scammer99', email: 'x@example.com', reason: 'أخذ سلاح المترو وما دفع', orderNumber: 'INZ-726480',
+    when: 'قبل ساعة', lifted: false, counts: { accounts: 2, devices: 3, networks: 1, playerIds: 2, nationalIds: 0 },
+  }];
+  const { data, error } = await db().rpc('admin_list_ban_incidents');
+  if (error) throw error;
+  return ((data ?? []) as Record<string, any>[]).map((b) => ({
+    id: b.id, userId: b.user_id, user: b.user_name || '—', email: b.user_email ?? '', reason: b.reason, orderNumber: b.order_number,
+    when: ago(b.created_at), lifted: !!b.lifted_at,
+    counts: {
+      accounts: Number(b.summary?.accounts ?? 0), devices: Number(b.summary?.devices ?? 0), networks: Number(b.summary?.networks ?? 0),
+      playerIds: Number(b.summary?.player_ids ?? 0), nationalIds: Number(b.summary?.national_ids ?? 0),
+    },
+  }));
+}
+export async function adminBanScammer(userId: string, reason: string, orderNumber?: string): Promise<void> {
+  await rpc('admin_ban_scammer', { p_user: userId, p_reason: reason, p_order_number: orderNumber ?? null });
+}
+export const adminLiftBanIncident = (id: string) => rpc('admin_lift_ban_incident', { p_incident: id });
+
+export type FlaggedUser = { userId: string; user: string; email: string; when: string };
+export async function fetchFlaggedUsers(): Promise<FlaggedUser[]> {
+  if (!isLive) return [];
+  const { data, error } = await db().rpc('admin_list_flagged_users');
+  if (error) throw error;
+  return ((data ?? []) as Record<string, any>[]).map((f) => ({ userId: f.user_id, user: f.user_name || '—', email: f.user_email ?? '', when: ago(f.created_at) }));
+}
+export const adminClearUserFlag = (userId: string) => rpc('admin_clear_user_flag', { p_user: userId });

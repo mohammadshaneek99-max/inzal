@@ -2,6 +2,9 @@
 const messages: Record<string, string> = {
   auth_required: 'سجّل دخولك أول.',
   account_banned: 'حسابك موقوف. تواصل مع الدعم.',
+  player_id_banned: 'هاد الـ ID تبع ببجي محظور على إنزال بسبب نصب.',
+  identity_banned: 'ما بنقدر نوثّق هالهوية. تواصل مع الدعم.',
+  network_flagged: 'حسابك قيد المراجعة، وما بتقدر تبيع أو تشتري بالمترو هسه. تواصل مع الدعم.',
   admin_only: 'هاي الصفحة للإدارة بس.',
   insufficient_balance: 'رصيدك ما بكفي. اشحن محفظتك وارجع.',
   cart_empty: 'السلة فاضية.',

@@ -1,0 +1,85 @@
+import { Ionicons } from '@expo/vector-icons';
+import * as Crypto from 'expo-crypto';
+import * as SecureStore from 'expo-secure-store';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Platform, StyleSheet, View } from 'react-native';
+import { generateDeviceCheckToken } from '../../modules/inzal-device-check';
+import { Label } from '../components/ui';
+import { colors, space } from '../theme';
+import { useAuth } from './auth';
+import { supabase } from './supabase';
+
+const INSTALL_KEY = 'inzal.install.v1';
+
+/**
+ * A random ID kept in the iOS keychain for this device only (not synced through iCloud), so it
+ * survives deleting and reinstalling the app. Only its hash ever leaves the phone.
+ */
+async function installId(): Promise<string> {
+  if (Platform.OS === 'web') {
+    try {
+      const existing = window.localStorage.getItem(INSTALL_KEY);
+      if (existing) return existing;
+      const fresh = Crypto.randomUUID();
+      window.localStorage.setItem(INSTALL_KEY, fresh);
+      return fresh;
+    } catch {
+      return Crypto.randomUUID();
+    }
+  }
+  const opts = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY };
+  const existing = await SecureStore.getItemAsync(INSTALL_KEY, opts);
+  if (existing) return existing;
+  const fresh = Array.from(Crypto.getRandomBytes(32), (b) => b.toString(16).padStart(2, '0')).join('');
+  await SecureStore.setItemAsync(INSTALL_KEY, fresh, opts);
+  return fresh;
+}
+
+async function deviceHash(): Promise<string> {
+  return Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, `inzal-device:${await installId()}`);
+}
+
+/**
+ * Asks the server whether this device is banned, and records it against the signed-in account.
+ * Also lets the server check Apple DeviceCheck, which remembers a banned device even after the
+ * phone is erased. Network failures never lock anyone out.
+ */
+async function checkDevice(): Promise<boolean> {
+  if (!supabase) return false;
+  const hash = await deviceHash();
+  const [{ data }, apple] = await Promise.all([
+    supabase.rpc('device_gate', { p_device_hash: hash }),
+    generateDeviceCheckToken().then((token) => (token
+      ? supabase!.functions.invoke('device-check', { body: { device_hash: hash, token } }).then((r) => r.data).catch(() => null)
+      : null)),
+  ]);
+  return Boolean((data as { banned?: boolean } | null)?.banned || (apple as { banned?: boolean } | null)?.banned);
+}
+
+/** Blocks the whole app on a device that belongs to a banned scammer. Only an admin can lift it. */
+export function DeviceGate({ children }: { children: ReactNode }) {
+  const { session } = useAuth();
+  const [banned, setBanned] = useState(false);
+  const uid = session?.user.id;
+
+  useEffect(() => {
+    let alive = true;
+    checkDevice().then((b) => { if (alive) setBanned(b); }).catch(() => {});
+    return () => { alive = false; };
+  }, [uid]);
+
+  if (!banned) return <>{children}</>;
+  return (
+    <View style={styles.wrap} accessibilityRole="alert">
+      <Ionicons name="ban" size={64} color={colors.danger} />
+      <Label size={20} weight="heavy" align="center">هذا الجهاز محظور من إنزال</Label>
+      <Label size={14} color={colors.textSoft} align="center">
+        انحظر الجهاز بسبب نصب على مستخدمين. إذا بتعتقد إنه في غلط، تواصل مع دعم إنزال وبيراجعوا الموضوع.
+      </Label>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', gap: space(3), padding: space(8) },
+});

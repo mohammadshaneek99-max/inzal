@@ -6,7 +6,7 @@ import { Linking, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-
 import { Chip, ConfirmDialog, EmptyState, Field, LoadMore, requireAuth } from '../src/components/kit';
 import { Card, Label, Num, Pill, Screen, ScreenHeader, usd } from '../src/components/ui';
 import {
-  adminSearchListings, fetchAdminCategories, adminSetCategory, fetchAuditLog, type AdminCategory, type AuditEntry, adminSearchStores, adminSetCliqAlias, fetchCliqDeposit, fetchOwnershipQueue, fetchPlayerIdConflicts, fetchAdminStats, adminSearchUsers, adminSetUserBanned, fetchAdminTickets, fetchAdminReports, decideReport, resolveAppeal, setStoreTier, promoteListing,
+  adminSearchListings, fetchAdminCategories, adminSetCategory, fetchAuditLog, type AdminCategory, type AuditEntry, adminSearchStores, adminSetCliqAlias, fetchCliqDeposit, fetchOwnershipQueue, fetchPlayerIdConflicts, fetchAdminStats, adminSearchUsers, adminSetUserBanned, adminBanScammer, fetchAdminTickets, fetchAdminReports, decideReport, resolveAppeal, setStoreTier, promoteListing,
   type AdminStats, type AdminUser, type AdminTicket, reviewOwnership, type OwnershipReview, type PlayerIdConflict, setStoreCountry, type AdminStore, adminSetPaymentMethod, adminUpdateListing, decideWithdrawal, fetchAdminQueues, fetchApplications,
   fetchFxRates, fetchPaymentMethods, fetchVerifications, revealNationalId, reviewApplication, reviewTopup, reviewVerification,
   setFxRate, fetchRareItems, saveRareItem, type AdminListing, type Application, type PaymentMethod, type RareItem, type Verification,
@@ -18,6 +18,7 @@ import { errorText } from '../src/lib/errors';
 import { isLive } from '../src/lib/supabase';
 import { AdminMfaGate } from '../src/components/AdminMfaGate';
 import { AgentsAdmin } from '../src/components/admin/AgentsAdmin';
+import { BansAdmin } from '../src/components/admin/BansAdmin';
 import { ApplicationCard } from '../src/components/admin/ApplicationCard';
 import { Act, Row } from '../src/components/admin/parts';
 import { SeasonsAdmin } from '../src/components/admin/SeasonsAdmin';
@@ -30,7 +31,7 @@ import { countries, countryName, INTERNATIONAL_PRICE_CAP } from '../src/data/cou
 
 const emptyQueues: typeof demoQueues = { topups: [], withdrawals: [], disputes: [], largeOrders: [] };
 
-type Tab = 'seasons' | 'agents' | 'suspicious' | 'cats' | 'audit' | 'stats' | 'users' | 'support' | 'reports' | 'ownership' | 'topups' | 'withdrawals' | 'disputes' | 'verify' | 'stores' | 'shops' | 'listings' | 'rares' | 'methods' | 'fx' | 'large';
+type Tab = 'bans' | 'seasons' | 'agents' | 'suspicious' | 'cats' | 'audit' | 'stats' | 'users' | 'support' | 'reports' | 'ownership' | 'topups' | 'withdrawals' | 'disputes' | 'verify' | 'stores' | 'shops' | 'listings' | 'rares' | 'methods' | 'fx' | 'large';
 
 function WithdrawalRow({ w, methodName, onPay, onReject }: {
   w: { id: string; user: string; address: string; when: string; amount: number; fee: number; method: string };
@@ -347,6 +348,9 @@ function AuditAdmin() {
 
 function UsersAdmin({ act }: { act: (fn: () => Promise<void>) => Promise<void> }) {
   const [banning, setBanning] = useState<AdminUser | null>(null);
+  const [scammer, setScammer] = useState<AdminUser | null>(null);
+  const [scamReason, setScamReason] = useState('');
+  const [scamOrder, setScamOrder] = useState('');
   const [q, setQ] = useState('');
   const [query, setQuery] = useState('');
   const { data: rows, reload } = useQuery(() => adminSearchUsers(query), [] as AdminUser[], [query]);
@@ -357,6 +361,23 @@ function UsersAdmin({ act }: { act: (fn: () => Promise<void>) => Promise<void> }
         message={banning ? `${banning.name || banning.email}: ما رح يقدر يشتري أو يبيع أو يسحب لحد ما تفك الحظر.` : undefined}
         onCancel={() => setBanning(null)}
         onConfirm={() => { const u = banning!; setBanning(null); act(async () => { await adminSetUserBanned(u.id, true); await reload(); }); }} />
+      {scammer && (
+        <Card style={{ gap: space(2), borderColor: colors.danger }}>
+          <Label size={15} weight="heavy" color={colors.danger}>{`حظر نصّاب: ${scammer.name || scammer.email}`}</Label>
+          <Label size={12} color={colors.textSoft}>
+            بنحظر حسابه، وكل حساب دخل من نفس أجهزته، وكل أجهزته، وبنعلّم شبكاته، وبنحظر آيديات ببجي تبعونه وهويته، وبنوقف متجره. بتقدر تفك الحظر من تبويب «الحظر» بس.
+          </Label>
+          <Field placeholder="شو عمل؟ (السبب)" value={scamReason} onChangeText={setScamReason} multiline />
+          <Field placeholder="رقم الطلب (اختياري) مثل INZ-123456" autoCapitalize="characters" value={scamOrder} onChangeText={setScamOrder} />
+          <View style={styles.acts}>
+            <Act label="احظر هسه" tone="no" onPress={scamReason.trim().length < 5 ? undefined : () => {
+              const u = scammer; setScammer(null);
+              act(async () => { await adminBanScammer(u.id, scamReason.trim(), scamOrder.trim() || undefined); await reload(); });
+            }} />
+            <Act label="تراجع" tone="plain" onPress={() => setScammer(null)} />
+          </View>
+        </Card>
+      )}
       {rows.length === 0 && <EmptyState text="ما في نتائج" icon="people-outline" />}
       {rows.map((u) => (
         <Card key={u.id} style={{ gap: space(2), borderColor: u.banned ? colors.danger : undefined }}>
@@ -377,6 +398,7 @@ function UsersAdmin({ act }: { act: (fn: () => Promise<void>) => Promise<void> }
               {u.banned
                 ? <Act label="فك الحظر" tone="ok" onPress={() => act(async () => { await adminSetUserBanned(u.id, false); await reload(); })} />
                 : <Act label="احظر المستخدم" tone="no" onPress={() => setBanning(u)} />}
+              {!u.banned && <Act label="حظر نصّاب (كل أجهزته)" tone="no" onPress={() => { setScammer(u); setScamReason(''); setScamOrder(''); }} />}
             </View>
           )}
         </Card>
@@ -612,6 +634,7 @@ function AdminScreen() {
   const tabs: { key: Tab; label: string; badge?: number }[] = [
     { key: 'stats', label: 'الأرقام' },
     { key: 'users', label: 'المستخدمين' },
+    { key: 'bans', label: 'الحظر' },
     { key: 'support', label: 'الدعم' },
     { key: 'reports', label: 'البلاغات' },
     { key: 'disputes', label: 'نزاعات', badge: q.disputes.length },
@@ -685,6 +708,7 @@ function AdminScreen() {
           <ApplicationCard key={a.id} a={a} onDecide={(approve, note) => act(() => reviewApplication(a.id, approve, note))} />
         )))}
         {tab === 'seasons' && <SeasonsAdmin act={act} />}
+        {tab === 'bans' && <BansAdmin act={act} />}
         {tab === 'agents' && <AgentsAdmin act={act} />}
         {tab === 'suspicious' && <SuspiciousAdmin />}
         {tab === 'stats' && <StatsAdmin onOpen={setTab} />}
@@ -716,7 +740,7 @@ const styles = StyleSheet.create({
   waitRow: { paddingVertical: space(3), paddingHorizontal: space(3), borderRadius: radius.md, backgroundColor: colors.surface, gap: space(2) },
   proof: { width: '100%', height: 320, borderRadius: radius.sm, backgroundColor: colors.bg },
   top: { flexDirection: 'row', alignItems: 'center', gap: space(3) },
-  acts: { flexDirection: 'row', gap: space(2) },
+  acts: { flexDirection: 'row', flexWrap: 'wrap', gap: space(2) },
   act: { flex: 1, minHeight: 40, paddingHorizontal: space(2), borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
   doc: { flex: 1, height: 140, borderRadius: radius.md, backgroundColor: colors.surface },
   thumb: { width: 64, height: 64, borderRadius: radius.md },

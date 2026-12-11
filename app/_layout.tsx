@@ -9,6 +9,7 @@ import { CartProvider } from '../src/lib/cart';
 import { CurrencyProvider } from '../src/lib/currency';
 import { NotificationsProvider } from '../src/lib/notifications';
 import { AppLockProvider } from '../src/lib/appLock';
+import { DeviceGate } from '../src/lib/deviceGate';
 import { colors } from '../src/theme';
 
 // Arabic first: right-to-left everywhere. The real switch is native (expo-localization
@@ -35,6 +36,7 @@ export default function RootLayout() {
 
   return (
     <AuthProvider>
+      <DeviceGate>
       <CurrencyProvider>
       <CartProvider>
       <NotificationsProvider>
@@ -45,6 +47,7 @@ export default function RootLayout() {
       </NotificationsProvider>
       </CartProvider>
       </CurrencyProvider>
+      </DeviceGate>
     </AuthProvider>
   );
 }
