@@ -34,14 +34,15 @@ function same(a, b) {
 }
 
 async function listingFileId(env, listing) {
-  const r = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/listing_tg_file`, {
+  const r = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/listing_tg_video`, {
     method: 'POST',
     headers: { apikey: env.SUPABASE_ANON_KEY, Authorization: `Bearer ${env.SUPABASE_ANON_KEY}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ p_listing: listing }),
     cf: { cacheTtl: 300 },
   });
   if (!r.ok) return null;
-  const v = await r.json().catch(() => null);
+  const rows = await r.json().catch(() => null);
+  const v = Array.isArray(rows) && rows[0] ? rows[0].file_id : null;
   return typeof v === 'string' && v ? v : null;
 }
 
