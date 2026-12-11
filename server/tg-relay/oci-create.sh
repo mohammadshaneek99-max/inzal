@@ -32,7 +32,7 @@ fi
 echo "network ready"
 
 # REPLACE=1 terminates the current relay VM first (a new one picks up the latest cloud-init).
-if [ "${REPLACE:-0}" = 1 ]; then
+if [ "${REPLACE:-${replace:-0}}" = 1 ]; then
   for OLD in $(oci compute instance list -c "$C" --display-name inzal-relay --lifecycle-state RUNNING --query 'data[].id' --raw-output 2>/dev/null | tr -d '[]", '); do
     echo "terminating $OLD"; oci compute instance terminate --instance-id "$OLD" --force --wait-for-state TERMINATED >/dev/null
   done
