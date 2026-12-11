@@ -16,15 +16,15 @@ import { colors, radius, space } from '../../theme';
 import { Chip, EmptyState, LoadMore } from '../kit';
 import { InstantSupportTag, ListingCard } from '../ListingCard';
 import { SkeletonGrid } from '../Skeleton';
-import { Label, Screen, ScreenHeader, money } from '../ui';
+import { Label, Screen, ScreenHeader, SectionTitle, Tap, money } from '../ui';
 import { MetroCard, StashArt } from './MetroBits';
 
-type Section = 'weapons' | 'armor' | 'helmet' | 'backpack' | 'stash' | 'carry';
+type Section = 'weapons' | 'armor' | 'helmet' | 'backpack' | 'stash';
 const metroSorts: { key: Sort; label: string }[] = [...sorts.filter((s) => s.key !== 'rating'), { key: 'strong', label: 'الأقوى' }];
 
 /**
  * Metro Royale, browsed the way players think about it: pick a section (weapons by class, armor,
- * helmets, backpacks, whole stashes, carry service), then an item, then compare every seller's
+ * helmets, backpacks, whole stashes), then an item, then compare every seller's
  * offer for it by skin, number of traits and price. Each step is a route, so «back» just works.
  */
 export function MetroBrowse() {
@@ -34,14 +34,18 @@ export function MetroBrowse() {
 
   if (p.item) return <MetroItemListings item={items.find((i) => i.key === p.item) ?? null} itemKey={p.item} />;
   if (p.section === 'weapons') return <WeaponGrid items={items} cls={p.cls ?? 'ar'} onPick={(k) => go({ section: 'weapons', item: k })} />;
-  if (p.section === 'stash' || p.section === 'carry') return <SubcategoryListings section={p.section} />;
+  if (p.section === 'stash') return <SubcategoryListings section="stash" />;
   if (p.section === 'armor' || p.section === 'helmet' || p.section === 'backpack') {
     return <MetroItemListings item={items.find((i) => i.key === p.section) ?? null} itemKey={p.section} />;
   }
-  return <MetroHome onOpen={(s) => go({ section: s })} />;
+  return <MetroHome items={items} onOpen={(s) => go({ section: s })} onItem={(k) => go({ section: 'weapons', item: k })} />;
 }
 
-function MetroHome({ onOpen }: { onOpen: (s: Section) => void }) {
+function MetroHome({ items, onOpen, onItem }: { items: MetroItem[]; onOpen: (s: Section) => void; onItem: (key: string) => void }) {
+  useCurrency();
+  // Every item that has offers right now, by name, most offered first: it fills itself from the listings.
+  const { data: counts } = useQuery(fetchMetroCounts, {} as Record<string, { n: number; min: number }>);
+  const onOffer = items.filter((i) => counts[i.key]?.n).sort((a, b) => counts[b.key].n - counts[a.key].n);
   const tiles: { key: Section; label: string; art: number | null; hint: string }[] = [
     { key: 'weapons', label: 'الأسلحة', art: sectionArt.weapons, hint: 'كل الأسلحة الذهبية' },
     { key: 'armor', label: 'الدروع', art: sectionArt.armor, hint: 'جبهة حديدية، كوبرا، مرقّعة' },
@@ -72,15 +76,37 @@ function MetroHome({ onOpen }: { onOpen: (s: Section) => void }) {
         </View>
         <Ionicons name="chevron-back" size={20} color={colors.muted} />
       </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel="تجميع ومرافقة" onPress={() => onOpen('carry')}
-        style={({ pressed }) => [styles.wide, pressed && { opacity: 0.85 }]}>
-        <View style={styles.carryIcon}><Ionicons name="people" size={30} color={colors.primary} /></View>
+      <Tap label="كونكر مترو" onPress={() => router.push({ pathname: '/category/[slug]', params: { slug: 'conqueror', sub: 'conq_metro' } })}
+        style={styles.wide} scaleTo={0.98}>
+        <View style={styles.carryIcon}><Image source={require('../../../assets/x/n_conqueror.png')} style={{ width: 62, height: 62 }} contentFit="contain" /></View>
         <View style={{ flex: 1, gap: 4 }}>
-          <Label size={17} weight="heavy">تجميع ومرافقة</Label>
-          <Label size={12} color={colors.textSoft}>لاعبين محترفين بيلعبوا معك وبيجمعولك.</Label>
+          <Label size={17} weight="heavy">كونكر مترو</Label>
+          <Label size={12} color={colors.textSoft}>رفع تصنيف مترو رويال وتوب مترو، عن طريق بائعين موثّقين.</Label>
         </View>
         <Ionicons name="chevron-back" size={20} color={colors.muted} />
-      </Pressable>
+      </Tap>
+
+      <SectionTitle title="المتوفر الآن" />
+      {onOffer.length === 0 ? <Label size={13} color={colors.muted}>لما ينعرض أي غرض، بيطلع هون باسمه.</Label> : (
+        <View style={styles.named}>
+          {onOffer.map((i, idx) => {
+            const pic = metroImage(i.key, 'cobra');
+            return (
+              <Tap key={i.key} label={`${i.name}، ${counts[i.key].n} عرض`} onPress={() => onItem(i.key)} scaleTo={0.98}
+                style={[styles.namedRow, idx > 0 && styles.namedLine]}>
+                <View style={styles.namedArt}>
+                  {pic != null ? <Image source={pic} style={{ width: '88%', height: '88%' }} contentFit="contain" />
+                    : <Ionicons name="cube-outline" size={20} color={colors.icon} />}
+                </View>
+                <Label size={15} weight="bold" numberOfLines={1} style={{ flexShrink: 1 }}>{i.name}</Label>
+                <View style={{ flex: 1 }} />
+                <Label size={12} color={colors.textSoft}>{`${counts[i.key].n} عرض • من ${money(counts[i.key].min)}`}</Label>
+                <Ionicons name="chevron-back" size={18} color={colors.muted} />
+              </Tap>
+            );
+          })}
+        </View>
+      )}
     </Screen>
   );
 }
@@ -175,7 +201,7 @@ function MetroItemListings({ item, itemKey }: { item: MetroItem | null; itemKey:
   );
 }
 
-function SubcategoryListings({ section }: { section: 'stash' | 'carry' }) {
+function SubcategoryListings({ section }: { section: 'stash' }) {
   const [sort, setSort] = useState<Sort>('new');
   const f = useMemo<CatalogFilters>(() => ({ ...emptyFilters, subcategory: section, sort }), [section, sort]);
   const { items: rows, loading, hasMore, loadMore } = usePaged<CatalogItem>((o, l) => searchCatalog('metro', f, o, l), [f], (r) => r.id, 20);
@@ -212,6 +238,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line,
     borderBottomWidth: 3, borderBottomColor: colors.primary,
   },
+  named: { borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, overflow: 'hidden' },
+  namedRow: { flexDirection: 'row', alignItems: 'center', gap: space(3), minHeight: 60, paddingHorizontal: space(3) },
+  namedLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+  namedArt: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surfaceRaised, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   carryIcon: { width: 84, height: 84, borderRadius: radius.lg, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
   rowScroll: { marginHorizontal: -space(4), marginTop: space(3) },
   rowContent: { gap: space(2), paddingHorizontal: space(4) },

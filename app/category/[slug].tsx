@@ -9,7 +9,7 @@ import { Card, Label, Num, Screen, ScreenHeader, Tap } from '../../src/component
 import { SearchBox } from '../../src/components/SearchBox';
 import { fetchActiveSeason, fetchRareItems, searchCatalog, type CatalogItem, type RareItem } from '../../src/data/api';
 import {
-  activeFilterCount, categoryKeyFor, categorySlug, emptyFilters, hasAccountFilters, sorts, subTypes, type CatalogFilters,
+  activeFilterCount, categoryKeyFor, categorySlug, subOptions, emptyFilters, hasAccountFilters, sorts, subTypes, type CatalogFilters,
 } from '../../src/data/filters';
 import { type CategoryKey } from '../../src/data/mock';
 import { ar } from '../../src/i18n/ar';
@@ -44,7 +44,11 @@ function CategoryBrowse({ k }: { k: CategoryKey }) {
 function CategoryList({ k }: { k: CategoryKey }) {
   useCurrency();
   const accounts = hasAccountFilters(k);
-  const [filters, setFilters] = useState<CatalogFilters>(emptyFilters);
+  // `?sub=` opens straight on a sub-type (the Metro page links to «كونكر مترو» this way).
+  const { sub } = useLocalSearchParams<{ sub?: string }>();
+  const [filters, setFilters] = useState<CatalogFilters>(() =>
+    sub && subTypes[k]?.some((t) => t.key === sub) ? { ...emptyFilters, subcategory: sub } : emptyFilters);
+  const options = filters.subcategory ? subOptions[filters.subcategory] : undefined;
   const [sheet, setSheet] = useState(false);
   // Search waits for a short pause in typing instead of querying on every key.
   const [qInput, setQInput] = useState('');
@@ -69,7 +73,7 @@ function CategoryList({ k }: { k: CategoryKey }) {
             const on = filters.subcategory === t.key;
             return (
               <Pressable key={t.label} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={t.label}
-                onPress={() => setFilters((f) => ({ ...f, subcategory: t.key }))}
+                onPress={() => setFilters((f) => ({ ...f, subcategory: t.key, subOption: undefined }))}
                 style={[styles.type, on && styles.typeOn]}>
                 <Ionicons name={t.icon as never} size={20} color={on ? colors.gold : colors.textSoft} />
                 <Label size={12} weight="bold" color={on ? colors.text : colors.textSoft} align="center" numberOfLines={2}>{t.label}</Label>
@@ -77,6 +81,16 @@ function CategoryList({ k }: { k: CategoryKey }) {
               </Pressable>
             );
           })}
+        </ScrollView>
+      )}
+      {options && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -space(4), marginBottom: space(3) }}
+          contentContainerStyle={{ paddingHorizontal: space(4), gap: space(2) }}>
+          <Chip label="الكل" active={!filters.subOption} onPress={() => setFilters((f) => ({ ...f, subOption: undefined }))} />
+          {options.map((o) => (
+            <Chip key={o.key} label={o.label} active={filters.subOption === o.key}
+              onPress={() => setFilters((f) => ({ ...f, subOption: f.subOption === o.key ? undefined : o.key }))} />
+          ))}
         </ScrollView>
       )}
       {k === 'conqueror' && (

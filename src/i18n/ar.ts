@@ -67,9 +67,9 @@ export const ar = {
     popularity: 'شعبية',
     cars: 'سيارات',
     services: 'خدمات',
-    conqueror: 'رفع كونكر',
+    conqueror: 'كونكر',
     metro: 'مترو رويال',
-    xsuits: 'بدلات X',
+    xsuits: 'بدلات وموسمي',
   },
   conqueror: {
     title: 'رفع كونكر',

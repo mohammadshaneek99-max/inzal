@@ -233,6 +233,7 @@ export type ListingReview = { id: string; rating: number; comment: string | null
 export type ListingDetail = {
   id: string; title: string; price: number; description: string | null; categorySlug: string;
   subcategory: PopularityType | null;
+  subOption?: string | null;
   media: { kind: 'image'; source: Img }[];
   video: VideoLink | null;
   /** A video sent through the Telegram bot, played via the relay. */
@@ -280,7 +281,7 @@ export async function fetchListing(id: string): Promise<ListingDetail | null> {
     };
   }
   const { data, error } = await db().from('listings')
-    .select('id, title, price_usdt, description, subcategory, cover_path, video_url, tg_video_seconds, ownership_verified, status, listing_type, stock, delivery_method, delivery_eta_minutes, warranty_days, metro_item_key, metro_variant, metro_traits, metro_rarity, metro_stash, metro:metro_items(name_ar, kind), category:categories(slug, default_warranty_days), store:stores(id, owner_id, status, last_active_at, name, tier, rating_weighted, reviews_count, completed_deals, orders_disputed, avg_response_minutes, created_at, id_verified, country), specs:account_specs(*), media:listing_media(storage_path, sort_order)')
+    .select('id, title, price_usdt, description, subcategory, sub_option, cover_path, video_url, tg_video_seconds, ownership_verified, status, listing_type, stock, delivery_method, delivery_eta_minutes, warranty_days, metro_item_key, metro_variant, metro_traits, metro_rarity, metro_stash, metro:metro_items(name_ar, kind), category:categories(slug, default_warranty_days), store:stores(id, owner_id, status, last_active_at, name, tier, rating_weighted, reviews_count, completed_deals, orders_disputed, avg_response_minutes, created_at, id_verified, country), specs:account_specs(*), media:listing_media(storage_path, sort_order)')
     .eq('id', id).maybeSingle();
   if (error) throw error;
   if (!data) return null;
@@ -309,6 +310,7 @@ export async function fetchListing(id: string): Promise<ListingDetail | null> {
   return {
     id: d.id, title: d.title, price: Number(d.price_usdt), description: d.description, categorySlug: slug, media,
     subcategory: (d.subcategory ?? null) as PopularityType | null,
+    subOption: d.sub_option ?? null,
     video: parseVideoUrl(d.video_url),
     tgVideo: d.tg_video_seconds != null && relay ? { url: `${relay}/v/${d.id}`, seconds: d.tg_video_seconds } : null,
     deliveryMethod: d.delivery_method, etaMinutes: d.delivery_eta_minutes,
@@ -855,8 +857,10 @@ export type ListingInput = {
   photos?: Picked[];
   /** YouTube/TikTok link; '' removes it, undefined leaves it unchanged. */
   videoUrl?: string;
-  /** Popularity listings only. */
+  /** The sub-type inside the category. */
   subcategory?: PopularityType;
+  /** The option inside the sub-type, where it has options (see filters.subOptions). */
+  subOption?: string | null;
   deliveryMethod?: string;
   /** single = one item (sold after one order); package = several units with an optional stock. */
   listingType?: 'single' | 'package';
@@ -904,7 +908,7 @@ export async function createListing(p: ListingInput, onCreated?: (id: string) =>
     store_id: p.storeId, category_id: cat, title: p.title, price_usdt: p.price, description: p.description ?? null, status: 'draft',
     ...(p.deliveryMethod ? { delivery_method: p.deliveryMethod } : {}),
     ...(p.listingType ? { listing_type: p.listingType, stock: p.listingType === 'package' ? p.stock ?? null : null } : {}),
-    ...(p.subcategory ? { subcategory: p.subcategory } : {}),
+    ...(p.subcategory ? { subcategory: p.subcategory, sub_option: p.subOption ?? null } : {}),
     ...(p.warrantyDays != null ? { warranty_days: p.warrantyDays } : {}),
     ...(p.etaMinutes != null ? { delivery_eta_minutes: p.etaMinutes } : {}),
     ...(p.metroItemKey !== undefined ? { metro_item_key: p.metroItemKey } : {}),
@@ -928,7 +932,7 @@ export async function updateListing(id: string, p: Omit<ListingInput, 'storeId' 
   const { error } = await db().from('listings').update({
     title: p.title, price_usdt: p.price, description: p.description ?? null,
     warranty_days: p.warrantyDays ?? null, delivery_eta_minutes: p.etaMinutes ?? null,
-    ...(p.subcategory ? { subcategory: p.subcategory } : {}),
+    ...(p.subcategory ? { subcategory: p.subcategory, sub_option: p.subOption ?? null } : {}),
     ...(p.deliveryMethod ? { delivery_method: p.deliveryMethod } : {}),
     ...(p.listingType ? { listing_type: p.listingType, stock: p.listingType === 'package' ? p.stock ?? null : null } : {}),
     ...(p.metroItemKey !== undefined ? { metro_item_key: p.metroItemKey } : {}),
@@ -965,7 +969,7 @@ export async function setListingStatus(id: string, status: 'active' | 'paused' |
 /** Raw listing fields for the edit form. */
 export async function fetchListingForEdit(id: string) {
   const { data, error } = await db().from('listings')
-    .select('id, title, price_usdt, description, warranty_days, delivery_eta_minutes, cover_path, video_url, subcategory, delivery_method, listing_type, stock, metro_item_key, metro_variant, metro_traits, metro_rarity, metro_stash, category:categories(slug), specs:account_specs(*), media:listing_media(id)')
+    .select('id, title, price_usdt, description, warranty_days, delivery_eta_minutes, cover_path, video_url, subcategory, sub_option, delivery_method, listing_type, stock, metro_item_key, metro_variant, metro_traits, metro_rarity, metro_stash, category:categories(slug), specs:account_specs(*), media:listing_media(id)')
     .eq('id', id).maybeSingle();
   if (error) throw error;
   return data as Record<string, any> | null;

@@ -12,7 +12,7 @@ import {
   type RareItem, attachListingDraft, fetchListingDraft, type ListingDraft,
 } from '../../src/data/api';
 import { parseVideoUrl, videoUrlProblem } from '../../src/lib/videoLinks';
-import { categoryKeyFor, subTypes, type PopularityType } from '../../src/data/filters';
+import { categoryKeyFor, subOptions, subTypes, type PopularityType } from '../../src/data/filters';
 import { pickMedia, type Picked } from '../../src/lib/upload';
 import { gunCatalog, linkLabels, type LinkKind } from '../../src/data/filters';
 import { useCurrency } from '../../src/lib/currency';
@@ -87,6 +87,7 @@ function NewListing() {
   const [videoUrl, setVideoUrl] = useState('');
   const [existing, setExisting] = useState({ photos: 0, cover: false });
   const [subcategory, setSubcategory] = useState<PopularityType | null>(null);
+  const [subOption, setSubOption] = useState<string | null>(null);
   const { data: myStore } = useQuery(() => fetchMyStoreIdentity(profile?.store_id), null, [profile?.store_id]);
   const international = !!myStore && myStore.country !== 'JO' && !myStore.idVerified;
 
@@ -123,6 +124,7 @@ function NewListing() {
       setWarranty(d.warranty_days != null ? String(d.warranty_days) : ''); setEta(d.delivery_eta_minutes != null ? String(d.delivery_eta_minutes) : '');
       if (editId) { setExisting({ photos: (d.media ?? []).length, cover: !!d.cover_path }); setVideoUrl(d.video_url ?? ''); }
       setSubcategory((d.subcategory ?? null) as PopularityType | null);
+      setSubOption(d.sub_option ?? null);
       setMetro({ item: d.metro_item_key ?? null, variant: d.metro_variant ?? null, traits: d.metro_traits ?? [], rarity: d.metro_rarity ?? 'gold' });
       if (d.metro_stash) setStash(d.metro_stash as MetroStash);
       const sp = Array.isArray(d.specs) ? d.specs[0] : d.specs;
@@ -197,6 +199,8 @@ function NewListing() {
     if (cat === 'accounts' && !/^\d{5,15}$/.test(pid)) { setError('اكتب الـ Player ID تبع الحساب (أرقام بس، من 5 لـ 15 رقم). ما بيظهر للمشترين.'); return; }
     const subs = subTypes[cat];
     if (subs && (!subcategory || !subs.some((t) => t.key === subcategory))) { setError(`اختار النوع داخل القسم: ${subs.map((t) => t.label).join('، ')}.`); return; }
+    const opts = subcategory ? subOptions[subcategory] : undefined;
+    if (opts && (!subOption || !opts.some((o) => o.key === subOption))) { setError(`اختار التفصيل: ${opts.map((o) => o.label).join('، ')}.`); return; }
     const metroGear = cat === 'metro' && subcategory === 'gear';
     const metroStash = cat === 'metro' && subcategory === 'stash';
     if (metroGear && !metro.item) { setError('اختار الغرض اللي بتبيعه من قائمة المترو.'); return; }
@@ -214,6 +218,7 @@ function NewListing() {
         } : undefined,
         photos, videoUrl: videoUrl.trim(),
         subcategory: subTypes[cat] && subcategory ? subcategory : undefined,
+        subOption: subcategory && subOptions[subcategory] ? subOption : null,
         deliveryMethod: delivery, listingType, stock: listingType === 'package' && stock.trim() ? Math.floor(Number(stock)) : null,
         playerId: cat === 'accounts' ? pid : undefined,
         metroItemKey: cat === 'metro' ? (metroGear ? metro.item : null) : undefined,
@@ -254,7 +259,7 @@ function NewListing() {
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
               {subTypes[cat]!.map((t) => (
                 <Pressable key={t.key} accessibilityRole="radio" accessibilityState={{ selected: subcategory === t.key }}
-                  accessibilityLabel={t.label} onPress={() => setSubcategory(t.key)} style={{ flexBasis: '30%', flexGrow: 1 }}>
+                  accessibilityLabel={t.label} onPress={() => { setSubcategory(t.key); if (t.key !== subcategory) setSubOption(null); }} style={{ flexBasis: '30%', flexGrow: 1 }}>
                   <Card active={subcategory === t.key} style={styles.type}>
                     <Ionicons name={t.icon as never} size={22} color={subcategory === t.key ? colors.gold : colors.textSoft} />
                     <Label size={12} weight="bold" align="center" numberOfLines={2}>{t.label}</Label>
@@ -263,6 +268,16 @@ function NewListing() {
               ))}
             </View>
             {subTypes[cat]!.find((t) => t.key === subcategory)?.hint && <Label size={12} color={colors.gold}>{subTypes[cat]!.find((t) => t.key === subcategory)!.hint}</Label>}
+            {subcategory && subOptions[subcategory] && (
+              <View style={{ gap: space(2), marginTop: space(1) }}>
+                <Label size={14} weight="bold">التفصيل</Label>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
+                  {subOptions[subcategory]!.map((o) => (
+                    <Chip key={o.key} label={o.label} active={subOption === o.key} onPress={() => setSubOption(o.key)} />
+                  ))}
+                </View>
+              </View>
+            )}
           </View>
         )}
         {cat === 'metro' && subcategory === 'gear' && (

@@ -12,8 +12,10 @@ export type CatalogFilters = {
   priceMax?: number;
   instant: boolean;
   warrantyMin?: number;
-  // Popularity only
+  /** The sub-type inside the tile (listings.subcategory). */
   subcategory?: PopularityType;
+  /** The option inside that sub-type, where it has options (listings.sub_option). */
+  subOption?: string;
   /** Metro Royale: one catalog item (e.g. a rare melee weapon). */
   metroItem?: string;
   /** Metro Royale: skin, rarity colour, traits that must all be on the item, and a minimum trait count. */
@@ -50,37 +52,57 @@ export const subTypes: Partial<Record<CategoryKey, SubType[]>> = {
     { key: 'misc', label: 'متفرقات', icon: 'sparkles' },
   ],
   uc: [
-    { key: 'uc_topup', label: 'شحن شدات', icon: 'logo-usd' },
+    { key: 'uc_topup', label: 'اشحن بنفسك', icon: 'flash', hint: 'المشتري بيعطيك الـ ID تبعه وإنت بتشحنله الشدات على حسابه مباشرة.' },
+    { key: 'uc_code', label: 'كود شحن', icon: 'qr-code', hint: 'بتسلّم المشتري كود شحن رسمي، وهو بيستعمله بنفسه. الكود بيوصل بس بعد الدفع.' },
     { key: 'royal_pass', label: 'رويال باس', icon: 'ribbon' },
     { key: 'prime', label: 'برايم وبرايم بلس', icon: 'star' },
   ],
   cars: [
     { key: 'coop_card', label: 'كروت تعاون', icon: 'card' },
     { key: 'car_skin', label: 'سكنات سيارات', icon: 'car-sport' },
+    { key: 'car_seasonal', label: 'موسمية ومحدودة', icon: 'time', hint: 'سيارات بتنزل لفترة محدودة مع موسم أو تعاون.' },
   ],
   xsuits: [
     { key: 'x_suit', label: 'بدلات X', icon: 'shirt' },
+    { key: 'seasonal', label: 'محتوى الموسم', icon: 'calendar', hint: 'سكنات وأطقم الموسم الحالي والأحداث المحدودة.' },
     { key: 'outfit_skin', label: 'لبس وسكنات', icon: 'body' },
     { key: 'gun_skin', label: 'سكنات أسلحة', icon: 'flame' },
   ],
   services: [
+    { key: 'level_up', label: 'رفع ليفل', icon: 'trending-up' },
+    { key: 'rank_push', label: 'رفع رتبة', icon: 'medal', hint: 'رفع رتبة لحد الإيس. رفع الكونكر إله قسمه الخاص.' },
+    { key: 'achievements', label: 'إنجازات وألقاب', icon: 'trophy' },
     { key: 'names', label: 'أسماء', icon: 'text' },
     { key: 'clans', label: 'كلانات', icon: 'people' },
     { key: 'channels', label: 'قنوات وصفحات', icon: 'megaphone' },
+    { key: 'coaching', label: 'تدريب وإعدادات', icon: 'school' },
+    { key: 'design', label: 'تصميم ومونتاج', icon: 'color-palette' },
     { key: 'merchant', label: 'خدمات تجار', icon: 'briefcase' },
     { key: 'other', label: 'غير ذلك', icon: 'construct' },
   ],
   conqueror: [
-    { key: 'conqueror', label: 'كونكر', icon: 'trophy' },
-    { key: 'ace', label: 'إيس', icon: 'medal' },
-    { key: 'crown', label: 'كراون', icon: 'diamond' },
+    { key: 'conq_classic', label: 'كونكر', icon: 'trophy', hint: 'كونكر الكلاسيك: أعلى رتبة، لأول 500 لاعب بالسيرفر.' },
+    { key: 'conq_ultimate', label: 'كونكر ألتيميت', icon: 'diamond', hint: 'ألتيميت رويال: رتبه من فانغارد لحد ليجند، وأعلى 500 لاعب بيطلعوا توب.' },
+    { key: 'conq_metro', label: 'كونكر مترو', icon: 'cube', hint: 'رفع تصنيف مترو رويال.' },
   ],
   metro: [
     { key: 'gear', label: 'سلاح أو عتاد', icon: 'cube' },
     { key: 'stash', label: 'مخزون كامل', icon: 'albums' },
-    { key: 'carry', label: 'تجميع ومرافقة', icon: 'people' },
   ],
 };
+
+/**
+ * The second level, inside a sub-type (listings.sub_option). The database requires one of these
+ * when a sub-type has them (categories.sub_options), so keys must match it.
+ */
+export const subOptions: Record<string, { key: string; label: string }[]> = {
+  conq_classic: [{ key: 'normal', label: 'كونكر عادي' }, { key: 'high_kd', label: 'كونكر مع كيدي عالي' }, { key: 'top', label: 'توب (أول 100)' }],
+  conq_ultimate: [{ key: 'legend', label: 'ليجند' }, { key: 'top', label: 'توب ألتيميت' }, { key: 'title', label: 'ألقاب ألتيميت' }],
+  conq_metro: [{ key: 'normal', label: 'كونكر مترو' }, { key: 'top', label: 'توب مترو' }],
+};
+export const subOptionLabel = (sub: string | null | undefined, opt: string | null | undefined) =>
+  (sub && opt ? subOptions[sub]?.find((o) => o.key === opt)?.label : null) ?? null;
+
 export const popularityTypes = subTypes.popularity!;
 const allSubTypes = Object.values(subTypes).flat() as SubType[];
 export const popularityTypeLabel = (k: string | null | undefined) => allSubTypes.find((t) => t.key === k)?.label ?? null;
@@ -143,7 +165,7 @@ export const gunLabel = (key: string) => gunCatalog.find((g) => g.key === key)?.
 
 /** How many filters (beyond search and sort) are on, for the badge on the filter button. */
 export function activeFilterCount(f: CatalogFilters) {
-  return [f.priceMin != null || f.priceMax != null, f.instant, f.subcategory != null, f.metroItem != null, f.metroVariant != null, f.metroRarity != null, !!f.metroTraits?.length, !!f.metroTraitsMin, f.warrantyMin != null, f.ranks.length > 0,
+  return [f.priceMin != null || f.priceMax != null, f.instant, f.subcategory != null, f.subOption != null, f.metroItem != null, f.metroVariant != null, f.metroRarity != null, !!f.metroTraits?.length, !!f.metroTraitsMin, f.warrantyMin != null, f.ranks.length > 0,
     f.levelMin != null || f.levelMax != null, f.collectionMin != null || f.collectionMax != null, f.mythicMin != null,
     f.xSuitsMin != null, f.maxedMin != null, f.upgradedMin != null, f.vehiclesMin != null, f.rares.length > 0,
     f.guns.length > 0, f.links.length > 0].filter(Boolean).length;
@@ -158,6 +180,7 @@ export function toDbFilters(f: CatalogFilters, withAccountFilters: boolean): Rec
   if (f.instant) out.instant = true;
   if (f.warrantyMin != null) out.warranty_min = f.warrantyMin;
   if (f.subcategory) out.subcategory = f.subcategory;
+  if (f.subcategory && f.subOption) out.sub_option = f.subOption;
   if (f.metroItem) out.metro_item = f.metroItem;
   if (f.metroVariant) out.metro_variant = f.metroVariant;
   if (f.metroRarity) out.metro_rarity = f.metroRarity;
