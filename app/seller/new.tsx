@@ -6,7 +6,7 @@ import { Chip, Field, requireAuth } from '../../src/components/kit';
 import { Button, Card, Label, Screen, ScreenHeader } from '../../src/components/ui';
 import { categoryIcons, categoryOrder, rankNames, type CategoryKey, type Rank } from '../../src/data/mock';
 import {
-  createListing, fetchListingForEdit, fetchMyOwnership, fetchMyStoreIdentity, fetchRareItems, MAX_LISTING_PHOTOS, setListingPlayerId, updateListing,
+  createListing, fetchListingForEdit, fetchMyOwnership, fetchMyStoreIdentity, fetchRareItems, MAX_LISTING_PHOTOS, updateListing,
   type RareItem,
 } from '../../src/data/api';
 import { parseVideoUrl, videoUrlProblem } from '../../src/lib/videoLinks';
@@ -29,10 +29,31 @@ const linkStates: { key: LinkState; label: string }[] = [
   { key: 'changeable', label: 'بيتغيّر' }, { key: 'delayed', label: 'بعد فترة' }, { key: 'locked', label: 'مقفول' }, { key: 'none', label: 'مش مربوط' },
 ];
 
+type Delivery = 'by_player_id' | 'gift_friendship' | 'in_match' | 'account_handover' | 'redeem_code' | 'clan_transfer' | 'service_session' | 'file';
+const deliveryNames: Record<Delivery, string> = {
+  by_player_id: 'شحن على الـ ID', gift_friendship: 'هدية بعد صداقة', in_match: 'داخل الماتش', account_handover: 'تسليم الحساب',
+  redeem_code: 'كود استرداد', clan_transfer: 'نقل كلان', service_session: 'جلسة خدمة', file: 'ملف',
+};
+/** Ways a seller may deliver in each category; the first one is the default. */
+const deliveryOptions: Record<CategoryKey, Delivery[]> = {
+  accounts: ['account_handover'], uc: ['by_player_id', 'redeem_code'], popularity: ['by_player_id', 'gift_friendship'],
+  cars: ['gift_friendship', 'by_player_id'], xsuits: ['service_session', 'gift_friendship'], metro: ['in_match'],
+  services: ['service_session', 'file'], conqueror: ['service_session'],
+};
+/** Categories sold in units (packages with stock) by default. */
+const packageByDefault: CategoryKey[] = ['uc', 'popularity'];
+
 function NewListing() {
   const [cat, setCat] = useState<CategoryKey>('accounts');
   // Kept private with the listing: buyers only see this account's past sales and disputes on Inzal.
   const [gamePlayerId, setGamePlayerId] = useState('');
+  const [delivery, setDelivery] = useState<Delivery>('account_handover');
+  const [listingType, setListingType] = useState<'single' | 'package'>('single');
+  const [stock, setStock] = useState('');
+  const [createdId, setCreatedId] = useState<string | null>(null);
+  const pickCategory = (k: CategoryKey) => {
+    setCat(k); setDelivery(deliveryOptions[k][0]); setListingType(packageByDefault.includes(k) ? 'package' : 'single');
+  };
   const [rank, setRank] = useState<Rank>('conqueror');
   const { profile } = useAuth();
   const [title, setTitle] = useState('');
@@ -70,6 +91,9 @@ function NewListing() {
     fetchListingForEdit(editId).then((d) => {
       if (!d) return;
       const k = categoryKeyFor(d.category?.slug); if (k) setCat(k);
+      if (d.delivery_method) setDelivery(d.delivery_method as Delivery);
+      if (d.listing_type) setListingType(d.listing_type);
+      setStock(d.stock != null ? String(d.stock) : '');
       setTitle(d.title ?? ''); setPrice(String(d.price_usdt ?? '')); setDescription(d.description ?? '');
       setWarranty(d.warranty_days != null ? String(d.warranty_days) : ''); setEta(d.delivery_eta_minutes != null ? String(d.delivery_eta_minutes) : '');
       setExisting({ photos: (d.media ?? []).length, cover: !!d.cover_path });
@@ -126,6 +150,9 @@ function NewListing() {
     if (!profile?.store_id) { setError('لازم يكون عندك متجر مفعّل أول.'); return; }
     if (!editId && photos.length === 0) { setError('أضف صورة وحدة على الأقل للمنتج.'); return; }
     if (videoProblem) { setError(videoProblem); return; }
+    const priceN = Number(price);
+    if (!(priceN > 0)) { setError('اكتب سعر صحيح أكبر من صفر.'); return; }
+    if (listingType === 'package' && stock.trim() && !(Number(stock) >= 1)) { setError('الكمية المتوفرة لازم تكون 1 أو أكثر، أو خلّيها فاضية إذا مفتوحة.'); return; }
     const pid = gamePlayerId.replace(/\s/g, '');
     if (cat === 'accounts' && !/^\d{5,15}$/.test(pid)) { setError('اكتب الـ Player ID تبع الحساب (أرقام بس، من 5 لـ 15 رقم). ما بيظهر للمشترين.'); return; }
     if (cat === 'popularity' && !subcategory) { setError('اختار نوع الشعبية: طيارات، سيارات وهدايا كبيرة، أو متفرقات.'); return; }
@@ -142,11 +169,12 @@ function NewListing() {
         } : undefined,
         photos, videoUrl: videoUrl.trim(),
         subcategory: cat === 'popularity' && subcategory ? subcategory : undefined,
+        deliveryMethod: delivery, listingType, stock: listingType === 'package' && stock.trim() ? Math.floor(Number(stock)) : null,
+        playerId: cat === 'accounts' ? pid : undefined,
       };
-      const listingId = editId
-        ? (await updateListing(editId, { ...fields, hasCover: existing.cover }), editId)
-        : await createListing({ storeId: profile.store_id, categorySlug: slugFor[cat], ...fields });
-      if (cat === 'accounts') await setListingPlayerId(listingId, pid);
+      const target = editId ?? createdId;
+      if (target) await updateListing(target, { ...fields, hasCover: target === editId ? existing.cover : false });
+      else await createListing({ storeId: profile.store_id, categorySlug: slugFor[cat], ...fields }, setCreatedId);
       router.back();
     } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
   };
@@ -158,8 +186,8 @@ function NewListing() {
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -space(4) }}
         contentContainerStyle={{ gap: space(2), paddingHorizontal: space(4) }}>
         {categoryOrder.map((k) => (
-          <Pressable key={k} accessibilityRole="radio" accessibilityState={{ selected: cat === k }} onPress={() => setCat(k)}>
-            <Card active={cat === k} style={styles.cat}>
+          <Pressable key={k} accessibilityRole="radio" accessibilityState={{ selected: cat === k }} onPress={editId ? undefined : () => pickCategory(k)}>
+            <Card active={cat === k} style={[styles.cat, !!editId && cat !== k && { opacity: 0.35 }]}>
               <Image source={categoryIcons[k]} style={{ width: 44, height: 44 }} contentFit="contain" />
               <Label size={12} weight="bold" align="center">{ar.categories[k]}</Label>
             </Card>
@@ -280,6 +308,28 @@ function NewListing() {
             <View style={styles.wrap}>{ranks.map((r) => <Chip key={r} label={rankNames[r]} active={rank === r} onPress={() => setRank(r)} />)}</View>
           </Card>
         )}
+
+        <Card style={{ gap: space(3) }}>
+          <Label size={15} weight="heavy">{ar.newListing.delivery}</Label>
+          <View style={styles.wrap}>
+            {deliveryOptions[cat].map((d) => <Chip key={d} label={deliveryNames[d]} active={delivery === d} onPress={() => setDelivery(d)} />)}
+          </View>
+          {cat !== 'accounts' && (
+            <>
+              <Label size={13} weight="bold" color={colors.textSoft}>نوع العرض</Label>
+              <View style={styles.wrap}>
+                <Chip label="قطعة وحدة" active={listingType === 'single'} onPress={() => setListingType('single')} />
+                <Chip label="كمية (بيتكرر البيع)" active={listingType === 'package'} onPress={() => setListingType('package')} />
+              </View>
+              {listingType === 'package' && (
+                <Field label="الكمية المتوفرة (فاضي = مفتوحة)" keyboardType="number-pad" placeholder="مثلاً 50" value={stock} onChangeText={setStock} />
+              )}
+              <Label size={12} color={colors.muted}>
+                {listingType === 'single' ? 'بعد أول طلب المنتج بيختفي من السوق.' : 'المشتري بيختار الكمية، والمخزون بينقص لحاله مع كل طلب.'}
+              </Label>
+            </>
+          )}
+        </Card>
 
         <View style={styles.two}>
           <View style={{ flex: 1 }}><Field label="الضمان (أيام)" keyboardType="number-pad" placeholder="7" value={warranty} onChangeText={setWarranty} /></View>

@@ -191,6 +191,7 @@ export type ListingDetail = {
   storeId: string; storeName: string; storeRating: number; storeReviews: number; storeDeals: number;
   storeDisputed: number; storeVerified: boolean; storeResponseMinutes: number | null; storeSince: string | null;
   storeIdVerified: boolean; storeCountry: string; ownershipVerified?: boolean;
+  status?: string; listingType?: 'single' | 'package'; stock?: number | null; storeOwnerId?: string | null; storeActive?: boolean;
   reviews: ListingReview[];
   specs: null | {
     region: string | null; level: number; collection: number; rank: Rank | null; xSuits: number; mythic: number; rares: string[];
@@ -215,7 +216,7 @@ export async function fetchListing(id: string): Promise<ListingDetail | null> {
     };
   }
   const { data, error } = await db().from('listings')
-    .select('id, title, price_usdt, description, subcategory, cover_path, video_url, ownership_verified, delivery_method, delivery_eta_minutes, warranty_days, category:categories(slug, default_warranty_days), store:stores(id, name, tier, rating_weighted, reviews_count, completed_deals, orders_disputed, avg_response_minutes, created_at, id_verified, country), specs:account_specs(*), media:listing_media(storage_path, sort_order)')
+    .select('id, title, price_usdt, description, subcategory, cover_path, video_url, ownership_verified, status, listing_type, stock, delivery_method, delivery_eta_minutes, warranty_days, category:categories(slug, default_warranty_days), store:stores(id, owner_id, status, name, tier, rating_weighted, reviews_count, completed_deals, orders_disputed, avg_response_minutes, created_at, id_verified, country), specs:account_specs(*), media:listing_media(storage_path, sort_order)')
     .eq('id', id).maybeSingle();
   if (error) throw error;
   if (!data) return null;
@@ -248,6 +249,8 @@ export async function fetchListing(id: string): Promise<ListingDetail | null> {
     storeReviews: d.store?.reviews_count ?? 0, storeDeals: d.store?.completed_deals ?? 0, storeDisputed: d.store?.orders_disputed ?? 0,
     storeVerified: d.store?.tier !== 'new', storeResponseMinutes: d.store?.avg_response_minutes ?? null, storeSince: d.store?.created_at ?? null,
     storeIdVerified: !!d.store?.id_verified, storeCountry: d.store?.country ?? 'JO', ownershipVerified: !!d.ownership_verified,
+    status: d.status, listingType: d.listing_type ?? 'single', stock: d.stock ?? null, storeOwnerId: d.store?.owner_id ?? null,
+    storeActive: d.store?.status === 'active',
     reviews: (rv ?? []).map((r: Record<string, any>) => ({ id: r.id, rating: r.rating, comment: r.comment, when: ago(r.created_at) })),
     specs: s ? {
       region: s.region, level: s.account_level ?? 0, collection: s.collection_level ?? 0, rank: s.highest_rank, xSuits: s.x_suits ?? 0,
@@ -522,6 +525,9 @@ export type OrderDetail = {
   sellerResponse: string | null; resolutionNote: string | null; refunded: number; inspectedAt: string | null;
   deliveryNote: string | null; proofCount: number; proofPaths: string[]; deliveredAt: string | null;
   timeline: { key: 'paid' | 'accepted' | 'delivered' | 'completed'; at: string | null; done: boolean }[];
+  /** The store owner viewing; admins and anyone else get a read-only screen. */
+  isSeller: boolean;
+  playerUid: string | null; quantity: number; deliverDeadline: string | null; reviewed: boolean;
 };
 
 export async function fetchOrder(number: string, userId: string | undefined): Promise<OrderDetail | null> {
@@ -534,19 +540,26 @@ export async function fetchOrder(number: string, userId: string | undefined): Pr
       deadline: new Date(Date.now() + o.autoConfirmSeconds * 1000).toISOString(), inspectionHours: 24, accepted: true,
       disputeUntil: null, disputeReason: null, sellerResponse: null, resolutionNote: null, refunded: 0, inspectedAt: null,
       deliveryNote: 'بيانات الحساب بالمحادثة', proofCount: 0, proofPaths: [], deliveredAt: null,
-      timeline: [...o.timeline],
+      timeline: [...o.timeline], isSeller: false, playerUid: null, quantity: 1, deliverDeadline: null, reviewed: false,
     };
   }
-  const { data, error } = await db().from('orders').select('*').eq('number', number).maybeSingle();
+  const { data, error } = await db().from('orders').select('*, store:stores(owner_id)').eq('number', number).maybeSingle();
   if (error) throw error;
   if (!data) return null;
-  const o = data as OrderDb;
+  const o = data as OrderDb & { store?: { owner_id: string } | null; player_uid?: string | null; quantity?: number; deliver_deadline?: string | null };
+  const isBuyer = o.buyer_id === userId;
+  let reviewed = false;
+  if (isBuyer && o.status === 'completed') {
+    const { count } = await db().from('reviews').select('id', { count: 'exact', head: true }).eq('order_id', o.id);
+    reviewed = (count ?? 0) > 0;
+  }
   const deadline = o.status === 'paid' ? o.accept_deadline : o.status === 'delivered' ? o.auto_complete_at : null;
   const inspectionHours = o.delivered_at && o.auto_complete_at
     ? Math.round((new Date(o.auto_complete_at).getTime() - new Date(o.delivered_at).getTime()) / 3_600_000) : null;
   return {
     id: o.id, number: o.number, title: o.listing_snapshot?.title ?? 'طلب', subtitle: o.listing_snapshot?.store_name ?? '',
-    total: Number(o.total), status: o.status, isBuyer: o.buyer_id === userId,
+    total: Number(o.total), status: o.status, isBuyer, isSeller: !isBuyer && o.store?.owner_id === userId,
+    playerUid: o.player_uid ?? null, quantity: Number(o.quantity ?? 1), deliverDeadline: o.deliver_deadline ?? null, reviewed,
     image: mediaUrl(null, o.listing_snapshot?.category), conversationId: o.conversation_id, listingId: o.listing_id,
     deliveryMethod: o.delivery_method, deadline, inspectionHours, accepted: !!o.accepted_at,
     disputeUntil: o.dispute_until, disputeReason: o.dispute_reason, sellerResponse: o.seller_response,
@@ -582,8 +595,17 @@ export function subscribeOrder(orderId: string, onChange: () => void) {
     .subscribe();
   return () => { supabase?.removeChannel(ch); };
 }
-export const openDispute = (id: string, reason: string) => rpc('open_dispute', { p_order_id: id, p_reason: reason, p_evidence_paths: [] });
-export const respondDispute = (id: string, response: string) => rpc('seller_respond_dispute', { p_order_id: id, p_response: response, p_evidence_paths: [] });
+async function uploadEvidence(files: Picked[]) {
+  const paths: string[] = [];
+  for (const f of files.slice(0, 6)) paths.push(await uploadFile('evidence', 'dispute', f));
+  return paths;
+}
+export const openDispute = async (id: string, reason: string, files: Picked[] = []) =>
+  rpc('open_dispute', { p_order_id: id, p_reason: reason, p_evidence_paths: await uploadEvidence(files) });
+export const respondDispute = async (id: string, response: string, files: Picked[] = []) =>
+  rpc('seller_respond_dispute', { p_order_id: id, p_response: response, p_evidence_paths: await uploadEvidence(files) });
+export const submitOrderReview = (orderId: string, rating: number, tags: string[], comment: string) =>
+  rpc('submit_order_review', { p_order_id: orderId, p_rating: rating, p_tags: tags, p_comment: comment || null });
 
 export async function orderIdByNumber(number: string): Promise<string | null> {
   if (!isLive) return number;
@@ -688,6 +710,12 @@ export type ListingInput = {
   videoUrl?: string;
   /** Popularity listings only. */
   subcategory?: PopularityType;
+  deliveryMethod?: string;
+  /** single = one item (sold after one order); package = several units with an optional stock. */
+  listingType?: 'single' | 'package';
+  stock?: number | null;
+  /** Account listings: saved privately before the listing goes live. */
+  playerId?: string;
 };
 
 const specsRow = (s: ListingSpecsInput) => ({
@@ -718,19 +746,24 @@ async function attachMedia(listingId: string, photos: Picked[], videoUrl: string
   }
 }
 
-export async function createListing(p: ListingInput) {
+export async function createListing(p: ListingInput, onCreated?: (id: string) => void) {
   const cat = await categoryId(p.categorySlug);
   const { data, error } = await db().from('listings').insert({
     store_id: p.storeId, category_id: cat, title: p.title, price_usdt: p.price, description: p.description ?? null, status: 'draft',
+    ...(p.deliveryMethod ? { delivery_method: p.deliveryMethod } : {}),
+    ...(p.listingType ? { listing_type: p.listingType, stock: p.listingType === 'package' ? p.stock ?? null : null } : {}),
     ...(p.subcategory ? { subcategory: p.subcategory } : {}),
     ...(p.warrantyDays != null ? { warranty_days: p.warrantyDays } : {}),
     ...(p.etaMinutes != null ? { delivery_eta_minutes: p.etaMinutes } : {}),
   }).select('id').single();
   if (error) throw error;
+  // From here on a retry must edit this draft, not create another one.
+  onCreated?.(data.id);
   if (p.specs) {
     const { error: e2 } = await db().from('account_specs').insert({ listing_id: data.id, ...specsRow(p.specs) });
     if (e2) throw e2;
   }
+  if (p.playerId) await setListingPlayerId(data.id, p.playerId);
   await attachMedia(data.id, p.photos ?? [], p.videoUrl, true);
   const { error: e3 } = await db().from('listings').update({ status: 'active' }).eq('id', data.id);
   if (e3) throw e3;
@@ -742,13 +775,18 @@ export async function updateListing(id: string, p: Omit<ListingInput, 'storeId' 
     title: p.title, price_usdt: p.price, description: p.description ?? null,
     warranty_days: p.warrantyDays ?? null, delivery_eta_minutes: p.etaMinutes ?? null,
     ...(p.subcategory ? { subcategory: p.subcategory } : {}),
+    ...(p.deliveryMethod ? { delivery_method: p.deliveryMethod } : {}),
+    ...(p.listingType ? { listing_type: p.listingType, stock: p.listingType === 'package' ? p.stock ?? null : null } : {}),
   }).eq('id', id);
   if (error) throw error;
   if (p.specs) {
     const { error: e2 } = await db().from('account_specs').upsert({ listing_id: id, ...specsRow(p.specs) });
     if (e2) throw e2;
   }
+  if (p.playerId) await setListingPlayerId(id, p.playerId);
   await attachMedia(id, p.photos ?? [], p.videoUrl, !p.hasCover);
+  // A draft left behind by a failed first publish goes live once everything is saved.
+  await db().from('listings').update({ status: 'active' }).eq('id', id).eq('status', 'draft');
 }
 
 export type MyListing = { id: string; title: string; price: number; status: string; stock: number | null; views: number; image: Img; isAccount: boolean; ownershipVerified: boolean };
@@ -771,7 +809,7 @@ export async function setListingStatus(id: string, status: 'active' | 'paused' |
 /** Raw listing fields for the edit form. */
 export async function fetchListingForEdit(id: string) {
   const { data, error } = await db().from('listings')
-    .select('id, title, price_usdt, description, warranty_days, delivery_eta_minutes, cover_path, video_url, subcategory, category:categories(slug), specs:account_specs(*), media:listing_media(id)')
+    .select('id, title, price_usdt, description, warranty_days, delivery_eta_minutes, cover_path, video_url, subcategory, delivery_method, listing_type, stock, category:categories(slug), specs:account_specs(*), media:listing_media(id)')
     .eq('id', id).maybeSingle();
   if (error) throw error;
   return data as Record<string, any> | null;
@@ -800,9 +838,31 @@ function describeNotification(kind: string, p: Record<string, any>): { title: st
   const order = p?.number ? `/order/${p.number}` : null;
   switch (kind) {
     case 'order_new': return { title: 'طلب جديد على متجرك', body: `الطلب ${p.number} بانتظار قبولك.`, href: order };
-    case 'order_update': return {
-      title: p.status === 'accepted' ? 'البائع قبل طلبك' : p.status === 'delivered' ? 'البائع سلّم طلبك' : p.status === 'completed' ? 'اكتمل الطلب' : 'تحديث على طلبك',
-      body: p.status === 'delivered' ? `افحص الطلب ${p.number} وأكّد الاستلام.` : `الطلب ${p.number ?? ''}`, href: order };
+    case 'order_update': {
+      const n = p.number ?? '';
+      const byStatus: Record<string, [string, string]> = {
+        accepted: ['البائع قبل طلبك', `الطلب ${n} قيد التنفيذ.`],
+        delivered: ['البائع سلّم طلبك', `افحص الطلب ${n} وأكّد الاستلام.`],
+        completed: ['اكتمل الطلب', `الطلب ${n}`],
+        cancelled: ['انلغى الطلب', `الطلب ${n} انلغى ورجعت فلوسك لمحفظتك.`],
+        declined: ['البائع رفض الطلب', `الطلب ${n} انلغى ورجعت فلوسك لمحفظتك.`],
+        accept_soon: ['طلب بستنى قبولك', `باقي أقل من 10 دقائق لتقبل الطلب ${n}، بعدها بينلغى.`],
+        inspect_soon: ['باقي ساعة على نهاية الفحص', `افحص الطلب ${n}؛ إذا ما أكّدت أو فتحت نزاع بيتأكد تلقائياً.`],
+        auto_confirmed: ['انتأكد طلبك تلقائياً', `خلصت مدة الفحص للطلب ${n}. إذا في مشكلة بتقدر تفتح نزاع خلال فترة الضمان.`],
+        late: ['البائع تأخر بالتسليم', `خلصت مهلة التسليم للطلب ${n}. بتقدر تلغيه وترجعلك فلوسك.`],
+        late_seller: ['تأخرت بالتسليم', `خلصت مهلة التسليم للطلب ${n}، والمشتري صار بقدر يلغي. سلّم بأسرع وقت.`],
+        cancelled_late: ['المشتري لغى الطلب', `الطلب ${n} انلغى لأنه خلصت مهلة التسليم.`],
+        released: ['انفكت أرباحك', `أرباح الطلب ${n} صارت متاحة للسحب.`],
+      };
+      const [title, body] = byStatus[p.status] ?? ['تحديث على طلبك', `الطلب ${n}`];
+      return { title, body, href: order };
+    }
+    case 'application_update': return {
+      title: p.status === 'approved' ? 'انقبل طلب فتح متجرك 🎉' : p.status === 'rejected' ? 'انرفض طلب فتح المتجر' : 'تحديث على طلب فتح المتجر',
+      body: p.reason ?? '', href: p.status === 'approved' ? '/seller' : '/apply' };
+    case 'store_status': return { title: p.banned ? 'متجرك انحظر' : 'تحديث على متجرك', body: p.banned ? 'بتقدر تعترض خلال 3 أيام.' : '', href: '/seller' };
+    case 'new_review': return { title: 'تقييم جديد على متجرك', body: p.rating ? `${p.rating} من 5` : '', href: '/seller' };
+    case 'report_update': return { title: 'تحديث على بلاغك', body: p.reference_code ?? '', href: null };
     case 'dispute_update': return { title: p.status === 'opened' ? 'انفتح نزاع' : 'تحديث على النزاع', body: `الطلب ${p.number ?? ''}`, href: order };
     case 'new_message': return { title: 'رسالة جديدة', body: 'عندك رسالة جديدة بالمحادثات.', href: p?.conversation_id ? `/chat/${p.conversation_id}` : null };
     case 'topup_update': return { title: p.status === 'confirmed' ? 'انضاف الرصيد' : p.status === 'rejected' ? 'انرفض طلب الشحن' : 'طلب شحن', body: p.reference ?? '', href: '/transactions' };

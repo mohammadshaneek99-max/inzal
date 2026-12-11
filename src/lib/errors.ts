@@ -73,6 +73,9 @@ const messages: Record<string, string> = {
   invalid_input: 'في معلومة مش مزبوطة، راجعها.',
   invalid_player_id: 'الـ Player ID لازم يكون أرقام بس (5 لـ 15 رقم).',
   not_owner: 'هاد الإعلان مش إلك أو مش بقسم الحسابات.',
+  invalid_evidence: 'في صورة دليل ما ارتفعت صح، جرّب ترفعها مرة ثانية.',
+  too_many_files: 'أقصى إشي 6 صور.',
+  review_window_closed: 'خلصت مدة التقييم لهالطلب.',
   rate_limited: 'طلبات كثير ورا بعض. استنى شوي وجرّب كمان مرة.',
   admin_mfa_required: 'لازم تفعّل التحقق بخطوتين وتدخل الرمز قبل ما تستعمل لوحة الإدارة.',
 };

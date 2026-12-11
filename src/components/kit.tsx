@@ -32,13 +32,23 @@ export function StatusPill({ status }: { status: OrderStatus }) {
   );
 }
 
+const NUMERIC_KEYBOARDS = new Set(['number-pad', 'decimal-pad', 'numeric', 'phone-pad']);
+/** Arabic-Indic (٠-٩) and Persian (۰-۹) digits to 0-9, and the Arabic decimal comma to a dot. */
+export function latinDigits(t: string) {
+  return t.replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06F0)).replace(/\u066B/g, '.').replace(/\u066C/g, '');
+}
+
 export function Field({ label, icon, ...props }: TextInputProps & { label?: string; icon?: IconName }) {
+  // Phones set to Arabic type ١٢٣ on number pads; everything downstream expects 123.
+  const numeric = NUMERIC_KEYBOARDS.has(String(props.keyboardType ?? ''));
+  const onChangeText = numeric && props.onChangeText ? (t: string) => props.onChangeText!(latinDigits(t)) : props.onChangeText;
   return (
     <View style={{ gap: space(2) }}>
       {label && <Label size={14} weight="bold" color={colors.textSoft}>{label}</Label>}
       <View style={styles.field}>
         {icon && <Ionicons name={icon} size={20} color={colors.muted} />}
-        <TextInput placeholderTextColor={colors.muted} {...props}
+        <TextInput placeholderTextColor={colors.muted} {...props} onChangeText={onChangeText}
           style={[styles.input, props.multiline && { minHeight: 96, textAlignVertical: 'top', paddingTop: space(3) }]} />
       </View>
     </View>

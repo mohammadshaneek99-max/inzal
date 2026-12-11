@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
+import { Image } from 'expo-image';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Field, requireAuth } from '../../src/components/kit';
 import { Button, Card, Label, Num, Screen, ScreenHeader } from '../../src/components/ui';
@@ -9,12 +10,14 @@ import { ar } from '../../src/i18n/ar';
 import { errorText } from '../../src/lib/errors';
 import { isLive } from '../../src/lib/supabase';
 import { router } from 'expo-router';
+import { pickMedia, type Picked } from '../../src/lib/upload';
 import { colors, radius, space } from '../../src/theme';
 
 function DisputeScreen() {
   const { number } = useLocalSearchParams<{ number: string }>();
   const [reason, setReason] = useState(0);
   const [details, setDetails] = useState('');
+  const [files, setFiles] = useState<Picked[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -25,7 +28,7 @@ function DisputeScreen() {
     try {
       const id = await orderIdByNumber(number);
       if (!id) throw new Error('order');
-      await openDispute(id, `${ar.dispute.reasons[reason]}: ${details.trim()}`);
+      await openDispute(id, `${ar.dispute.reasons[reason]}: ${details.trim()}`, files);
       router.replace(`/order/${number}`);
     } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
   };
@@ -52,10 +55,21 @@ function DisputeScreen() {
 
       <View style={{ marginTop: space(5), gap: space(4) }}>
         <Field label={ar.dispute.details} multiline value={details} onChangeText={setDetails} />
-        <Pressable accessibilityRole="button" accessibilityLabel={ar.dispute.proof} style={styles.upload}>
+        <Pressable accessibilityRole="button" accessibilityLabel={ar.dispute.proof} style={styles.upload}
+          onPress={async () => { const picked = await pickMedia({ max: 6 - files.length }); setFiles((f) => [...f, ...picked].slice(0, 6)); }}>
           <Ionicons name="cloud-upload-outline" size={28} color="#A78BFA" />
-          <Label size={14} weight="bold" color={colors.textSoft}>{ar.dispute.proof}</Label>
+          <Label size={14} weight="bold" color={colors.textSoft}>{files.length ? `أضف صور (${files.length}/6)` : 'أرفق صور الدليل (لحد 6)'}</Label>
+          <Label size={11} color={colors.muted}>لقطات شاشة للمحادثة، الحساب، أو رسالة اللعبة</Label>
         </Pressable>
+        {files.length > 0 && (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
+            {files.map((f) => (
+              <Pressable key={f.uri} accessibilityLabel="شيل الصورة" onPress={() => setFiles((x) => x.filter((y) => y.uri !== f.uri))}>
+                <Image source={{ uri: f.uri }} style={styles.thumb} contentFit="cover" />
+              </Pressable>
+            ))}
+          </View>
+        )}
       </View>
 
       <View style={styles.note}>
@@ -75,6 +89,7 @@ const styles = StyleSheet.create({
     height: 110, borderRadius: radius.lg, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.lineStrong,
     alignItems: 'center', justifyContent: 'center', gap: space(2), backgroundColor: colors.surface,
   },
+  thumb: { width: 72, height: 72, borderRadius: radius.md },
   note: { flexDirection: 'row', alignItems: 'center', gap: space(2), marginTop: space(5), padding: space(3), borderRadius: radius.md, backgroundColor: colors.goldSoft },
 });
 

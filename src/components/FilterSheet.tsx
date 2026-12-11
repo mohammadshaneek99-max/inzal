@@ -10,12 +10,12 @@ import { fetchRareItems, type RareItem } from '../data/api';
 import { useQuery } from '../lib/useQuery';
 import { rankNames } from '../data/mock';
 import { colors, radius, space } from '../theme';
-import { Chip, Field } from './kit';
+import { Chip, Field, latinDigits } from './kit';
 import { Button, Label } from './ui';
 import { useCurrency } from '../lib/currency';
 
 const toNum = (v: string) => {
-  const n = Number(v.replace(/[^\d.]/g, ''));
+  const n = Number(latinDigits(v).replace(/[^0-9.]/g, ''));
   return v.trim() === '' || Number.isNaN(n) ? undefined : n;
 };
 const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);

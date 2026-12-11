@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { Field } from '../src/components/kit';
+import { Field, latinDigits } from '../src/components/kit';
 import { NewPasswordForm } from '../src/components/NewPasswordForm';
 import { Button, Label, Screen } from '../src/components/ui';
 import { ar } from '../src/i18n/ar';
@@ -80,7 +80,7 @@ export default function ForgotPassword() {
 
       {step === 'code' && (
         <>
-          <TextInput value={code} onChangeText={(t) => setCode(t.replace(/[^0-9]/g, '').slice(0, 6))} keyboardType="number-pad"
+          <TextInput value={code} onChangeText={(t) => setCode(latinDigits(t).replace(/[^0-9]/g, '').slice(0, 6))} keyboardType="number-pad"
             autoComplete="one-time-code" textContentType="oneTimeCode" maxLength={6} placeholder="••••••" placeholderTextColor={colors.muted}
             accessibilityLabel="رمز الاسترجاع" style={styles.code} />
           {message && <Label size={14} color={message.ok ? colors.success : colors.danger} align="center" style={{ marginTop: space(3) }}>{message.text}</Label>}

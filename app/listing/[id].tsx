@@ -159,6 +159,8 @@ function ListingScreen() {
   const { data: l, loading } = useQuery<ListingDetail | null>(() => fetchListing(id), null, [id]);
   const { data: wallet, reload: reloadWallet } = useQuery(() => fetchWallet(uid), emptyWallet, [uid]);
   const [playerUid, setPlayerUid] = useState('');
+  const [qty, setQty] = useState(1);
+  const [popOpen, setPopOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [shortBy, setShortBy] = useState<number | null>(null);
@@ -191,16 +193,19 @@ function ListingScreen() {
     setError(null);
     // Friendly early check only; the server checks the balance again inside the same
     // transaction that holds the money, and nothing is reserved if it falls short.
-    if (wallet.available < l.price) { setShortBy(Math.round((l.price - wallet.available) * 100) / 100); return; }
+    if (needsPlayerId.includes(l.deliveryMethod) && !/^\d{5,15}$/.test(playerUid.trim())) { setError('اكتب الـ ID تبعك بببجي (أرقام بس) عشان البائع يعرف وين يسلّم.'); return; }
+    if (l.categorySlug === 'popularity' && !popOpen) { setError('أكّد إنه الشعبية مفتوحة عندك قبل الدفع.'); return; }
+    const total = Math.round(l.price * qty * 100) / 100;
+    if (wallet.available < total) { setShortBy(Math.round((total - wallet.available) * 100) / 100); return; }
     setBusy(true);
     try {
-      const res = await placeOrder(l.id, { playerUid: playerUid.trim() || undefined, popularityOpen: l.categorySlug === 'popularity', key: buyKey });
+      const res = await placeOrder(l.id, { playerUid: playerUid.trim() || undefined, popularityOpen: l.categorySlug === 'popularity' && popOpen, quantity: qty, key: buyKey });
       renewBuyKey();
       askPushOnce();
       router.replace(`/order/${res.order_number}`);
     } catch (e) {
       const hint = (e as { hint?: string })?.hint;
-      if (hint === 'insufficient_balance') { await reloadWallet(); setShortBy(Math.max(0.01, l.price - wallet.available)); }
+      if (hint === 'insufficient_balance') { await reloadWallet(); setShortBy(Math.max(0.01, l.price * qty - wallet.available)); }
       else setError(errorText(e));
     } finally {
       setBusy(false);
@@ -214,6 +219,10 @@ function ListingScreen() {
       </Screen>
     );
   }
+  const available = (l.status ?? 'active') === 'active' && l.storeActive !== false;
+  const isOwn = !!uid && l.storeOwnerId === uid;
+  const isPackage = l.listingType === 'package';
+  const maxQty = isPackage ? Math.max(1, Math.min(l.stock ?? 99, 99)) : 1;
   const s = l.specs;
   const rareItems = (s?.rares ?? []).map((k) => rares.find((r) => r.key === k)).filter(Boolean) as RareItem[];
   const successRate = l.storeDeals + l.storeDisputed > 0 ? Math.round((l.storeDeals / (l.storeDeals + l.storeDisputed)) * 100) : null;
@@ -237,10 +246,24 @@ function ListingScreen() {
             </Card>
           )}
           {error && <Label size={13} color={colors.danger} align="center">{error}</Label>}
-          <Button label={busy ? '...' : `اشترِ عبر الوسيط المضمون • ${money(l.price)}`} icon="shield-checkmark" variant="gold" onPress={busy ? undefined : buy} />
-          {cartNote && <Label size={13} color={colors.warn} align="center">{cartNote}</Label>}
-          <Button label={inCart ? 'بالسلة • اعرض السلة' : 'أضف إلى السلة'} icon={inCart ? 'cart' : 'cart-outline'} variant="outline"
-            onPress={inCart ? () => router.push('/cart') : addToCart} />
+          {!available ? (
+            <Card style={styles.short}>
+              <Ionicons name="close-circle-outline" size={22} color={colors.muted} />
+              <Label size={14} weight="bold" style={{ flex: 1 }}>{l.status === 'sold' ? 'هالمنتج انباع أو خلصت كميته' : 'هالمنتج مش متوفر هسه'}</Label>
+            </Card>
+          ) : isOwn ? (
+            <>
+              <Label size={13} color={colors.muted} align="center">هاد منتجك، ما بتقدر تشتريه.</Label>
+              <Button label="عدّل المنتج" icon="create-outline" variant="outline" onPress={() => router.push({ pathname: '/seller/new', params: { id: l.id } })} />
+            </>
+          ) : (
+            <>
+              <Button label={busy ? '...' : `اشترِ عبر الوسيط المضمون • ${money(l.price * qty)}`} icon="shield-checkmark" variant="gold" onPress={busy ? undefined : buy} />
+              {cartNote && <Label size={13} color={colors.warn} align="center">{cartNote}</Label>}
+              <Button label={inCart ? 'بالسلة • اعرض السلة' : 'أضف إلى السلة'} icon={inCart ? 'cart' : 'cart-outline'} variant="outline"
+                onPress={inCart ? () => router.push('/cart') : addToCart} />
+            </>
+          )}
           <View style={styles.safe}>
             <Ionicons name="lock-closed" size={13} color={colors.gold} />
             <Label size={12} color={colors.textSoft}>{code === 'USD' ? ar.listing.safeNote : `${ar.listing.safeNote} • الدفع بالدولار ${usd(l.price)}`}</Label>
@@ -326,6 +349,34 @@ function ListingScreen() {
         <Label size={17} weight="heavy" style={styles.h}>الوصف</Label>
         <Card><Label size={14} color={colors.textSoft}>{l.description}</Label></Card>
       </>}
+
+      {available && !isOwn && isPackage && (
+        <Card style={[styles.row, { marginTop: space(4), justifyContent: 'space-between' }]}>
+          <Label size={15} weight="heavy">الكمية</Label>
+          <View style={styles.row}>
+            <Pressable accessibilityRole="button" accessibilityLabel="قلّل" onPress={() => setQty((q) => Math.max(1, q - 1))} style={styles.qtyBtn}>
+              <Ionicons name="remove" size={20} color={colors.text} />
+            </Pressable>
+            <Num size={18} style={{ minWidth: 36, textAlign: 'center' }}>{String(qty)}</Num>
+            <Pressable accessibilityRole="button" accessibilityLabel="زيد" onPress={() => setQty((q) => Math.min(maxQty, q + 1))} style={styles.qtyBtn}>
+              <Ionicons name="add" size={20} color={colors.text} />
+            </Pressable>
+          </View>
+          {l.stock != null && <Label size={12} color={colors.muted}>{`متوفر ${l.stock}`}</Label>}
+        </Card>
+      )}
+
+      {available && !isOwn && l.categorySlug === 'popularity' && (
+        <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: popOpen }} onPress={() => setPopOpen((v) => !v)}>
+          <Card style={[styles.row, { marginTop: space(4), borderColor: popOpen ? colors.success : colors.warn + '88' }]}>
+            <Ionicons name={popOpen ? 'checkbox' : 'square-outline'} size={24} color={popOpen ? colors.success : colors.warn} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <Label size={14} weight="bold">الشعبية مفتوحة عندي</Label>
+              <Label size={12} color={colors.muted}>من الإعدادات ← الخصوصية ← خلّي استقبال الشعبية مفتوح. إذا مسكّرة البائع ما بيقدر يبعت.</Label>
+            </View>
+          </Card>
+        </Pressable>
+      )}
 
       {needsPlayerId.includes(l.deliveryMethod) && (
         <View style={{ marginTop: space(4) }}>
@@ -422,6 +473,7 @@ const styles = StyleSheet.create({
   escrow: { flexDirection: 'row', alignItems: 'center', gap: space(3), marginTop: space(4) },
   short: { flexDirection: 'row', alignItems: 'center', gap: space(3), borderColor: colors.warn + '66' },
   topupBtn: { backgroundColor: colors.gold, paddingHorizontal: space(4), height: 38, borderRadius: radius.md, justifyContent: 'center' },
+  qtyBtn: { width: 38, height: 38, borderRadius: 19, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
   footer: { paddingHorizontal: space(4), paddingTop: space(3), paddingBottom: space(4), gap: space(2), backgroundColor: colors.bg },
   safe: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
 });

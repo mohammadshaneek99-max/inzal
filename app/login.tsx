@@ -4,7 +4,7 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { Field } from '../src/components/kit';
+import { Field, latinDigits } from '../src/components/kit';
 import { Button, Label, Screen } from '../src/components/ui';
 import { ar } from '../src/i18n/ar';
 import { errorText } from '../src/lib/errors';
@@ -94,7 +94,7 @@ export default function LoginScreen() {
           <Label size={22} weight="heavy" align="center" style={{ marginTop: space(4) }}>رمز التحقق</Label>
           <Label size={14} color={colors.muted} align="center">{`بعتنا رمز من 6 أرقام على ${email.trim()}`}</Label>
         </View>
-        <TextInput value={code} onChangeText={(t) => setCode(t.replace(/[^0-9]/g, '').slice(0, 6))} keyboardType="number-pad"
+        <TextInput value={code} onChangeText={(t) => setCode(latinDigits(t).replace(/[^0-9]/g, '').slice(0, 6))} keyboardType="number-pad"
           autoComplete="one-time-code" textContentType="oneTimeCode" maxLength={6} placeholder="••••••" placeholderTextColor={colors.muted}
           accessibilityLabel="رمز التحقق" style={styles.code} />
         {message && <Label size={14} color={message.ok ? colors.success : colors.danger} align="center" style={{ marginTop: space(3) }}>{message.text}</Label>}

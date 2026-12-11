@@ -36,6 +36,10 @@ export default function CartScreen() {
     () => fetchCartListings(ids, uid), {}, [ids.join(','), uid]);
   const { data: wallet, reload: reloadWallet } = useQuery(() => fetchWallet(uid), emptyWallet, [uid]);
   const [playerUid, setPlayerUid] = useState('');
+  // A different ID per item when buying for someone else; empty means «same as above».
+  const [lineIds, setLineIds] = useState<Record<string, string>>({});
+  const [popOpen, setPopOpen] = useState(false);
+  const idFor = (listingId: string) => (lineIds[listingId]?.trim() || playerUid.trim());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [key, renewKey] = useIdempotencyKey();
@@ -52,20 +56,23 @@ export default function CartScreen() {
   const total = Math.round(payable.reduce((sum, p) => sum + p.price, 0) * 100) / 100;
   const shortBy = Math.max(0, Math.round((total - wallet.available) * 100) / 100);
   const needsId = payable.some((p) => needsPlayerId(p.line.deliveryMethod));
-  const idOk = !needsId || /^[0-9]{5,15}$/.test(playerUid.trim());
+  const idLines = payable.filter((p) => needsPlayerId(p.line.deliveryMethod));
+  const idOk = idLines.every((p) => /^[0-9]{5,15}$/.test(idFor(p.line.listingId)));
+  const hasPopularity = payable.some((p) => p.line.categorySlug === 'popularity');
   const groups = useMemo(() => groupByStore(cart.lines), [cart.lines]);
 
   const pay = async () => {
     if (!session) { router.push('/login'); return; }
     if (!payable.length) return;
     if (!idOk) { setError('اكتب الـ ID تبعك بببجي (أرقام بس، من 5 لـ 15 رقم).'); return; }
+    if (hasPopularity && !popOpen) { setError('أكّد إنه الشعبية مفتوحة عندك قبل الدفع.'); return; }
     if (shortBy > 0) return;
     setBusy(true); setError(null);
     try {
       const orders = await checkoutCart(payable.map((p) => ({
         listingId: p.line.listingId,
-        playerUid: needsPlayerId(p.line.deliveryMethod) ? playerUid.trim() : undefined,
-        popularityOpen: p.line.categorySlug === 'popularity',
+        playerUid: needsPlayerId(p.line.deliveryMethod) ? idFor(p.line.listingId) : undefined,
+        popularityOpen: p.line.categorySlug === 'popularity' && popOpen,
       })), key);
       renewKey();
       askPushOnce();
@@ -155,10 +162,19 @@ export default function CartScreen() {
           <Field label="الـ ID تبعك بببجي" icon="person-outline" keyboardType="number-pad" value={playerUid} onChangeText={setPlayerUid}
             placeholder="5123456789" maxLength={15} />
           <Label size={12} color={colors.muted}>بيوصل للتجار اللي منتجاتهم بتنشحن على الـ ID (شدات، شعبية، خدمات).</Label>
+          {idLines.length > 1 && idLines.map((p) => (
+            <Field key={p.line.listingId} label={`ID مختلف لـ «${p.line.title}» (اختياري)`} keyboardType="number-pad" maxLength={15}
+              value={lineIds[p.line.listingId] ?? ''} onChangeText={(v) => setLineIds((x) => ({ ...x, [p.line.listingId]: v }))}
+              placeholder="فاضي = نفس الـ ID فوق" />
+          ))}
         </View>
       )}
-      {payable.some((p) => p.line.categorySlug === 'popularity') && (
-        <Label size={12} color={colors.warn} style={{ marginTop: space(3) }}>بالدفع بتأكد إنه الشعبية مفتوحة عندك عشان التاجر يقدر يرسلها.</Label>
+      {hasPopularity && (
+        <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: popOpen }} onPress={() => setPopOpen((v) => !v)}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: space(2), marginTop: space(3) }}>
+          <Ionicons name={popOpen ? 'checkbox' : 'square-outline'} size={22} color={popOpen ? colors.success : colors.warn} />
+          <Label size={13} color={colors.textSoft} style={{ flex: 1 }}>الشعبية مفتوحة عندي (من الإعدادات ← الخصوصية)، عشان التاجر يقدر يرسلها.</Label>
+        </Pressable>
       )}
     </Screen>
   );
