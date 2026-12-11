@@ -565,6 +565,14 @@ export async function fetchFxRates(): Promise<Record<string, number>> {
   if (error) throw error;
   return Object.fromEntries((data ?? []).map((r) => [r.code, Number(r.per_usd)]));
 }
+/** Rates the admin typed by hand; the daily update leaves them alone until he unpins them. */
+export async function fetchFxPinned(): Promise<Record<string, boolean>> {
+  if (!isLive) return { JOD: true, SAR: false };
+  const { data, error } = await db().from('fx_rates').select('code, pinned');
+  if (error) throw error;
+  return Object.fromEntries((data ?? []).map((r) => [r.code, !!r.pinned]));
+}
+export const unpinFxRate = (code: 'JOD' | 'SAR') => rpc('admin_unpin_fx_rate', { p_code: code });
 export const setFxRate = (code: 'JOD' | 'SAR', perUsd: number) => rpc('admin_set_fx_rate', { p_code: code, p_per_usd: perUsd });
 
 // ---------------------------------------------------------------------------
@@ -1077,7 +1085,12 @@ function describeNotification(kind: string, p: Record<string, any>): { title: st
       return { title: p.banned ? 'متجرك انحظر' : 'تحديث على متجرك', body: p.banned ? 'بتقدر تعترض خلال 3 أيام.' : '', href: '/seller' };
     case 'new_review': return { title: 'تقييم جديد على متجرك', body: p.rating ? `${p.rating} من 5` : '', href: '/seller' };
     case 'report_update': return { title: 'تحديث على بلاغك', body: p.reference_code ?? '', href: null };
-    case 'dispute_update': return p.fraud_hold
+    case 'dispute_update': if (p.false_fraud) {
+      return p.blocked
+        ? { title: 'انوقف عنك بلاغ النصب 30 يوم', body: `الدعم قرر إنه بلاغك على الطلب ${p.order_number ?? ''} مش صحيح، وهاي ثاني مرة. البلاغ الكاذب بيضر ناس بريئين.`, href: p.order_number ? `/order/${p.order_number}` : order }
+        : { title: 'تنبيه: بلاغ نصب مش صحيح', body: `الدعم قرر إنه بلاغك على الطلب ${p.order_number ?? ''} مش صحيح. إذا تكررت، بيتوقف عنك بلاغ النصب 30 يوم.`, href: p.order_number ? `/order/${p.order_number}` : order };
+    }
+    return p.fraud_hold
       ? { title: 'انفتح بلاغ نصب على طلب', body: `حسابك موقوف مؤقتاً (سحب وبيع جديد) لحد قرار الدعم بالطلب ${p.order_number ?? ''}. رد بالأدلة.`, href: p.order_number ? `/order/${p.order_number}` : order }
       : { title: p.status === 'opened' ? 'انفتح نزاع' : 'تحديث على النزاع', body: `الطلب ${p.number ?? ''}`, href: order };
     case 'new_message': return { title: 'رسالة جديدة', body: 'عندك رسالة جديدة بالمحادثات.', href: p?.conversation_id ? `/chat/${p.conversation_id}` : null };
@@ -1697,21 +1710,55 @@ export async function fetchAdminTickets(): Promise<AdminTicket[]> {
   }));
 }
 
-export type AdminReport = { id: string; code: string; store: string; storeId: string; reason: string; details: string; status: string; when: string };
+export type AdminReport = {
+  id: string; code: string; store: string; storeId: string; storeStatus: string; reason: string; details: string; status: string; when: string;
+  reporter: string; reporterId: string; listingId: string | null; listingTitle: string | null; evidence: string[];
+  decisionNote: string | null; decidedWhen: string | null;
+  /** History that helps judge the report: earlier reports on this store and by this reporter. */
+  storeReports: number; storeFalse: number; storeBans: number; reporterReports: number; reporterFalse: number;
+};
 export type AdminAppeal = { storeId: string; store: string; reason: string; note: string; when: string };
-export async function fetchAdminReports(): Promise<{ reports: AdminReport[]; appeals: AdminAppeal[] }> {
-  if (!isLive) return { reports: [], appeals: [] };
+/** Reports waiting for a decision ('open') or the last decided ones ('done'), plus ban appeals. */
+export async function fetchAdminReports(view: 'open' | 'done' = 'open'): Promise<{ reports: AdminReport[]; appeals: AdminAppeal[] }> {
+  if (!isLive) {
+    const demo: AdminReport = {
+      id: 'r1', code: 'RPT-48213', store: 'متجر الصقر', storeId: 'saqr', storeStatus: 'active', reason: 'account_reclaimed',
+      details: 'اشتريت الحساب وبعد يومين البائع رجّعه عن طريق الإيميل الأساسي.', status: view === 'open' ? 'open' : 'resolved_no_action', when: 'قبل ساعتين',
+      reporter: 'أحمد', reporterId: 'u1', listingId: 'acc-7743', listingTitle: 'حساب أسلحة مطورة', evidence: [],
+      decisionNote: view === 'open' ? null : 'ما في دليل كافي', decidedWhen: view === 'open' ? null : 'قبل ساعة',
+      storeReports: 3, storeFalse: 1, storeBans: 0, reporterReports: 2, reporterFalse: 0,
+    };
+    return { reports: [demo], appeals: [] };
+  }
+  const cols = 'id, reference_code, reason, details, status, created_at, decided_at, decision_note, evidence_paths, listing_id, store_id, reporter_id, store:stores(name, status), reporter:profiles!reports_reporter_id_fkey(display_name), listing:listings(title)';
+  const base = db().from('reports').select(cols);
   const [r, a] = await Promise.all([
-    db().from('reports').select('id, reference_code, reason, details, status, created_at, store_id, store:stores(name)')
-      .in('status', ['open', 'under_review']).order('created_at').limit(50),
+    view === 'open'
+      ? base.in('status', ['open', 'under_review']).order('created_at').limit(50)
+      : base.in('status', ['resolved_banned', 'resolved_no_action', 'rejected_false']).order('decided_at', { ascending: false }).limit(50),
     db().from('store_bans').select('store_id, public_reason, appeal_note, appealed_at, is_final, store:stores(name)')
       .not('appealed_at', 'is', null).eq('is_final', false).order('appealed_at'),
   ]);
   if (r.error) throw r.error;
   if (a.error) throw a.error;
+  const rows = (r.data ?? []) as Record<string, any>[];
+  const storeIds = [...new Set(rows.map((x) => x.store_id))];
+  const reporterIds = [...new Set(rows.map((x) => x.reporter_id))];
+  const [byStore, byReporter] = await Promise.all([
+    storeIds.length ? db().from('reports').select('store_id, status').in('store_id', storeIds).limit(1000) : Promise.resolve({ data: [] as Record<string, any>[] }),
+    reporterIds.length ? db().from('reports').select('reporter_id, status').in('reporter_id', reporterIds).limit(1000) : Promise.resolve({ data: [] as Record<string, any>[] }),
+  ]);
+  const count = (list: Record<string, any>[] | null, key: string, id: string, status?: string) =>
+    (list ?? []).filter((x) => x[key] === id && (!status || x.status === status)).length;
   return {
-    reports: (r.data ?? []).map((x: Record<string, any>) => ({
-      id: x.id, code: x.reference_code, store: x.store?.name ?? '', storeId: x.store_id, reason: x.reason, details: x.details ?? '', status: x.status, when: ago(x.created_at),
+    reports: rows.map((x) => ({
+      id: x.id, code: x.reference_code, store: x.store?.name ?? '', storeId: x.store_id, storeStatus: x.store?.status ?? '', reason: x.reason,
+      details: x.details ?? '', status: x.status, when: ago(x.created_at),
+      reporter: x.reporter?.display_name ?? '', reporterId: x.reporter_id, listingId: x.listing_id ?? null, listingTitle: x.listing?.title ?? null,
+      evidence: x.evidence_paths ?? [], decisionNote: x.decision_note ?? null, decidedWhen: x.decided_at ? ago(x.decided_at) : null,
+      storeReports: count(byStore.data, 'store_id', x.store_id), storeFalse: count(byStore.data, 'store_id', x.store_id, 'rejected_false'),
+      storeBans: count(byStore.data, 'store_id', x.store_id, 'resolved_banned'),
+      reporterReports: count(byReporter.data, 'reporter_id', x.reporter_id), reporterFalse: count(byReporter.data, 'reporter_id', x.reporter_id, 'rejected_false'),
     })),
     appeals: (a.data ?? []).map((x: Record<string, any>) => ({
       storeId: x.store_id, store: x.store?.name ?? '', reason: x.public_reason ?? '', note: x.appeal_note ?? '', when: ago(x.appealed_at),

@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
 import { fetchActiveBanners, type Banner } from '../data/api';
 import { useQuery } from '../lib/useQuery';
@@ -17,6 +17,21 @@ export function BannerStrip() {
   const w = Math.min(width, 520) - space(8);
   const scroller = useRef<ScrollViewInstance>(null);
   const [index, setIndex] = useState(0);
+  // Moves to the next banner every 5 seconds; a touch pauses it until the finger lifts.
+  const touching = useRef(false);
+  const step = w + space(3);
+  useEffect(() => {
+    if (banners.length < 2) return;
+    const timer = setInterval(() => {
+      if (touching.current) return;
+      setIndex((i) => {
+        const next = (i + 1) % banners.length;
+        scroller.current?.scrollTo({ x: next * step, animated: true });
+        return next;
+      });
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [banners.length, step]);
 
   if (banners.length === 0) return null;
   return (
@@ -24,7 +39,8 @@ export function BannerStrip() {
       <ScrollView ref={scroller} horizontal pagingEnabled={false} snapToInterval={w + space(3)} decelerationRate="fast"
         showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -space(4) }}
         contentContainerStyle={{ paddingHorizontal: space(4), gap: space(3) }}
-        onMomentumScrollEnd={(e) => setIndex(Math.round(e.nativeEvent.contentOffset.x / (w + space(3))))}>
+        onScrollBeginDrag={() => { touching.current = true; }}
+        onMomentumScrollEnd={(e) => { touching.current = false; setIndex(Math.round(Math.abs(e.nativeEvent.contentOffset.x) / step)); }}>
         {banners.map((b) => (
           <Tap key={b.id} label={b.title} scaleTo={0.98}
             onPress={() => router.push(b.listingId ? `/listing/${b.listingId}` : `/store/${b.storeId}`)}>

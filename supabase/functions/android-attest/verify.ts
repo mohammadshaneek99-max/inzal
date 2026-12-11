@@ -27,6 +27,7 @@ function bytes(v: unknown): Uint8Array {
 const hex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
 const sameBytes = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((v, i) => v === b[i]);
 const b64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const CLOCK_SLACK_MS = 5 * 60_000;
 const serialKey = (s: string) => s.toLowerCase().replace(/^0+/, '');
 
 export async function verifyAttestation(chainB64: string[], challenge: Uint8Array, policy: Policy): Promise<string | null> {
@@ -43,6 +44,9 @@ export async function verifyAttestation(chainB64: string[], challenge: Uint8Arra
   const rootKey = new Uint8Array(root.publicKey.rawData);
   if (!policy.rootKeys.some((k) => sameBytes(k, rootKey))) return 'root_untrusted';
   if (certs.some((c) => policy.revokedSerials.has(serialKey(c.serialNumber)))) return 'revoked';
+  // Every certificate in the chain must be inside its validity dates (5 minutes of clock slack).
+  const now = Date.now();
+  if (certs.some((c) => c.notBefore.getTime() > now + CLOCK_SLACK_MS || c.notAfter.getTime() < now - CLOCK_SLACK_MS)) return 'expired';
 
   // The attestation record sits in the leaf certificate.
   const ext = certs[0].getExtension(id_ce_keyDescription);

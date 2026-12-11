@@ -86,7 +86,7 @@ export function UserProfile({ userId, act, onClose }: { userId: string; act: Adm
         <Section title="علامات مفتوحة" icon="warning">
           {u.flags.map((f) => (
             <View key={f.id} style={styles.line}>
-              <Label size={13} color={colors.warn}>{f.kind === 'level_drop' ? `حاول ينزّل الليفل من ${String(f.detail.from)} لـ ${String(f.detail.to)}` : f.kind}</Label>
+              <Label size={13} color={colors.warn}>{f.kind === 'level_drop' ? `حاول ينزّل الليفل من ${String(f.detail.from)} لـ ${String(f.detail.to)}` : f.kind === 'false_fraud_reports' ? `${String(f.detail.count)} بلاغات نصب كاذبة (آخرها الطلب ${String(f.detail.order_number)})` : f.kind}</Label>
               <View style={{ flex: 1 }} />
               <Label size={11} color={colors.muted}>{ago(f.at)}</Label>
               <Act label="تمّت المراجعة" tone="plain" onPress={() => act(async () => { await adminResolveFlag(f.id); await reload(); })} />

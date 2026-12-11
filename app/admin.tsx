@@ -6,10 +6,10 @@ import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { Chip, ConfirmDialog, EmptyState, Field, LoadMore, requireAuth } from '../src/components/kit';
 import { Card, Label, Num, Pill, Screen, ScreenHeader, Toggle, usd } from '../src/components/ui';
 import {
-  adminSearchListings, adminSetupTelegram, fetchAdminCategories, adminSetCategory, fetchAuditLog, type AdminCategory, type AuditEntry, adminSearchStores, adminSetCliqAlias, fetchCliqDeposit, fetchOwnershipQueue, fetchPlayerIdConflicts, fetchAdminStats, adminSearchUsers, adminSetUserBanned, adminBanScammer, fetchAdminTickets, fetchAdminReports, decideReport, resolveAppeal, setStoreTier, promoteListing,
+  adminSearchListings, adminSetupTelegram, fetchAdminCategories, adminSetCategory, fetchAuditLog, type AdminCategory, type AuditEntry, adminSearchStores, adminSetCliqAlias, fetchCliqDeposit, fetchOwnershipQueue, fetchPlayerIdConflicts, fetchAdminStats, adminSearchUsers, adminSetUserBanned, adminBanScammer, fetchAdminTickets, setStoreTier, promoteListing,
   type AdminStats, type AdminUser, type AdminTicket, reviewOwnership, type OwnershipReview, type PlayerIdConflict, setStoreCountry, type AdminStore, adminSetPaymentMethod, adminUpdateListing, decideWithdrawal, fetchAdminQueues, fetchApplications,
   fetchFxRates, fetchPaymentMethods, fetchVerifications, docTypeNames, revealNationalId, reviewApplication, reviewTopup, reviewVerification,
-  setFxRate, fetchRareItems, saveRareItem, type AdminListing, type Application, type PaymentMethod, type RareItem, type Verification,
+  setFxRate, fetchFxPinned, unpinFxRate, fetchRareItems, saveRareItem, type AdminListing, type Application, type PaymentMethod, type RareItem, type Verification,
 } from '../src/data/api';
 import { adminQueues as demoQueues } from '../src/data/mock';
 import { ar } from '../src/i18n/ar';
@@ -25,6 +25,7 @@ import { ApplicationCard } from '../src/components/admin/ApplicationCard';
 import { Act, Row } from '../src/components/admin/parts';
 import { CloseRequests, StoreCloseControl, storeStatusName } from '../src/components/admin/StoreClosing';
 import { UserProfile } from '../src/components/admin/UserProfile';
+import { ReportsAdmin } from '../src/components/admin/ReportsAdmin';
 import { BannersAdmin } from '../src/components/admin/BannersAdmin';
 import { AdminDrawer, type DrawerGroup } from '../src/components/admin/AdminDrawer';
 import { SeasonsAdmin } from '../src/components/admin/SeasonsAdmin';
@@ -471,44 +472,6 @@ function SupportAdmin() {
 }
 
 /** Reports against stores (ban, no action, or false report) and appeals from banned stores. */
-function ReportsAdmin({ act }: { act: (fn: () => Promise<void>) => Promise<void> }) {
-  const { data, reload } = useQuery(fetchAdminReports, { reports: [], appeals: [] } as Awaited<ReturnType<typeof fetchAdminReports>>);
-  const [reason, setReason] = useState<Record<string, string>>({});
-  const run = (fn: () => Promise<void>) => act(async () => { await fn(); await reload(); });
-  if (!data.reports.length && !data.appeals.length) return <EmptyState text="ما في بلاغات ولا اعتراضات" icon="flag-outline" />;
-  return (
-    <View style={{ gap: space(3) }}>
-      {data.appeals.map((a) => (
-        <Card key={a.storeId} style={{ gap: space(2), borderColor: colors.gold }}>
-          <Label size={15} weight="heavy">{`اعتراض على حظر: ${a.store}`}</Label>
-          <Label size={12} color={colors.muted}>{`سبب الحظر: ${a.reason} • ${a.when}`}</Label>
-          {a.note ? <Label size={13} color={colors.textSoft}>{a.note}</Label> : null}
-          <View style={styles.acts}>
-            <Act label="ارفع الحظر" tone="ok" onPress={() => run(() => resolveAppeal(a.storeId, true))} />
-            <Act label="ثبّت الحظر" tone="no" onPress={() => run(() => resolveAppeal(a.storeId, false))} />
-          </View>
-        </Card>
-      ))}
-      {data.reports.map((r) => (
-        <Card key={r.id} style={{ gap: space(2) }}>
-          <Pressable onPress={() => router.push(`/store/${r.storeId}`)}>
-            <Label size={15} weight="heavy">{`${r.store} • ${r.reason}`}</Label>
-          </Pressable>
-          <Label size={12} color={colors.muted}>{`${r.code} • ${r.status === 'open' ? 'جديد' : 'قيد المراجعة'} • ${r.when}`}</Label>
-          {r.details ? <Label size={13} color={colors.textSoft}>{r.details}</Label> : null}
-          <Field placeholder="سبب الحظر (بيظهر للعامة، 5 أحرف أو أكثر)" value={reason[r.id] ?? ''} onChangeText={(v) => setReason((x) => ({ ...x, [r.id]: v }))} />
-          <View style={styles.acts}>
-            {r.status === 'open' && <Act label="قيد المراجعة" tone="plain" onPress={() => run(() => decideReport(r.id, 'under_review', ''))} />}
-            <Act label="احظر المتجر" tone="no" onPress={() => run(() => decideReport(r.id, 'resolved_banned', reason[r.id] ?? '', reason[r.id] ?? ''))} />
-            <Act label="بدون إجراء" tone="plain" onPress={() => run(() => decideReport(r.id, 'resolved_no_action', ''))} />
-            <Act label="بلاغ كاذب" tone="plain" onPress={() => run(() => decideReport(r.id, 'rejected_false', 'بلاغ كاذب'))} />
-          </View>
-        </Card>
-      ))}
-    </View>
-  );
-}
-
 /** Names and pictures of rare items (the picture is shown on product pages and filters). */
 function RaresAdmin({ act }: { act: (fn: () => Promise<void>) => Promise<void> }) {
   const { data: rares } = useQuery(fetchRareItems, [] as RareItem[]);
@@ -616,14 +579,17 @@ function MethodEditor({ m, onSave }: { m: PaymentMethod; onSave: (m: PaymentMeth
 }
 
 /** Display-only exchange rates (balances stay in USD). */
-function FxRates({ onSave }: { onSave: (code: 'JOD' | 'SAR', perUsd: number) => void }) {
-  const { data: rates, reload } = useQuery(fetchFxRates, {} as Record<string, number>);
+function FxRates({ onSave, onUnpin }: { onSave: (code: 'JOD' | 'SAR', perUsd: number) => void; onUnpin: (code: 'JOD' | 'SAR') => void }) {
+  const { data: rates, reload: reloadRates } = useQuery(fetchFxRates, {} as Record<string, number>);
+  const { data: pinned, reload: reloadPinned } = useQuery(fetchFxPinned, {} as Record<string, boolean>);
+  const reload = () => { reloadRates(); reloadPinned(); };
   const [draft, setDraft] = useState<Record<string, string>>({});
   return (
     <Card style={{ gap: space(4) }}>
-      <Label size={13} color={colors.muted}>كم يساوي الدولار الواحد. بيأثر على العرض بس، الرصيد والدفع بالدولار.</Label>
+      <Label size={13} color={colors.muted}>كم يساوي الدولار الواحد. بيأثر على العرض بس، الرصيد والدفع بالدولار. السعر بيتحدّث لحاله كل يوم، وإذا كتبت سعر بإيدك بيثبت لحد ما ترجّعه للتلقائي.</Label>
       {(['JOD', 'SAR'] as const).map((c) => (
-        <View key={c} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space(3) }}>
+        <View key={c} style={{ gap: space(2) }}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space(3) }}>
           <View style={{ flex: 1 }}>
             <Field label={c === 'JOD' ? `دينار أردني (حالياً ${rates[c] ?? '-'})` : `ريال سعودي (حالياً ${rates[c] ?? '-'})`} keyboardType="decimal-pad"
               value={draft[c] ?? ''} onChangeText={(v) => setDraft((d) => ({ ...d, [c]: v }))} />
@@ -632,6 +598,13 @@ function FxRates({ onSave }: { onSave: (code: 'JOD' | 'SAR', perUsd: number) => 
             const n = Number(draft[c]);
             if (n > 0) { onSave(c, n); setTimeout(reload, 600); setDraft((d) => ({ ...d, [c]: '' })); }
           }} />
+        </View>
+        {pinned[c] ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(3) }}>
+            <Label size={12} weight="bold" color={colors.gold} style={{ flex: 1 }}>مثبّت يدوياً، التحديث اليومي ما بيغيّره.</Label>
+            <Act label="رجّعه للتلقائي" tone="plain" onPress={() => { onUnpin(c); setTimeout(reload, 600); }} />
+          </View>
+        ) : <Label size={12} color={colors.muted}>تلقائي: بيتحدّث كل يوم.</Label>}
         </View>
       ))}
     </Card>
@@ -792,7 +765,7 @@ function AdminScreen() {
         {tab === 'methods' && <TelegramSetup />}
         {tab === 'methods' && <CliqAliasEditor onSave={(a) => act(() => adminSetCliqAlias(a))} />}
         {tab === 'methods' && methods.map((m) => <MethodEditor key={m.key} m={m} onSave={(x) => act(() => adminSetPaymentMethod(x))} />)}
-        {tab === 'fx' && <FxRates onSave={(c, r) => act(() => setFxRate(c, r))} />}
+        {tab === 'fx' && <FxRates onSave={(c, r) => act(() => setFxRate(c, r))} onUnpin={(c) => act(() => unpinFxRate(c))} />}
         {tab === 'cats' && <CategoriesAdmin act={act} />}
         {tab === 'audit' && <AuditAdmin />}
         {tab === 'large' && q.largeOrders.length === 0 && <EmptyState text="ما في طلبات كبيرة بانتظار مراجعة" icon="alert-circle-outline" />}
