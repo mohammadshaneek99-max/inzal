@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import * as Application from 'expo-application';
 import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -12,10 +13,15 @@ import { supabase } from './supabase';
 const INSTALL_KEY = 'inzal.install.v1';
 
 /**
- * A random ID kept in the iOS keychain for this device only (not synced through iCloud), so it
- * survives deleting and reinstalling the app. Only its hash ever leaves the phone.
+ * iPhone: a random ID kept in the keychain for this device only (not synced through iCloud), so it
+ * survives deleting and reinstalling the app. Android: the Android ID. Only its hash leaves the phone.
  */
 async function installId(): Promise<string> {
+  if (Platform.OS === 'android') {
+    // Stays the same across reinstalls; changes only on a factory reset.
+    const androidId = Application.getAndroidId();
+    if (androidId) return `android:${androidId}`;
+  }
   if (Platform.OS === 'web') {
     try {
       const existing = window.localStorage.getItem(INSTALL_KEY);
@@ -48,7 +54,7 @@ async function checkDevice(): Promise<boolean> {
   if (!supabase) return false;
   const hash = await deviceHash();
   const [{ data }, apple] = await Promise.all([
-    supabase.rpc('device_gate', { p_device_hash: hash }),
+    supabase.rpc('device_gate', { p_device_hash: hash, p_platform: Platform.OS === 'ios' || Platform.OS === 'android' ? Platform.OS : 'web' }),
     generateDeviceCheckToken().then((token) => (token
       ? supabase!.functions.invoke('device-check', { body: { device_hash: hash, token } }).then((r) => r.data).catch(() => null)
       : null)),

@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { Modal, Pressable, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import { Modal, Platform, Pressable, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 import { type AccountListing, type OrderRow, type OrderStatus, rankNames } from '../data/mock';
 import { ar } from '../i18n/ar';
 import { useAuth } from '../lib/auth';
@@ -196,6 +196,17 @@ export function SignInPrompt({ text }: { text: string }) {
         <Label size={16} weight="heavy">{ar.auth.login}</Label>
       </Pressable>
     </View>
+  );
+}
+
+/** On the website only: selling and Metro Royale trades need the phone app (the server enforces it). */
+export function AppOnlyNotice({ text }: { text: string }) {
+  if (Platform.OS !== 'web') return null;
+  return (
+    <Card style={{ flexDirection: 'row', alignItems: 'center', gap: space(3), borderColor: colors.gold, marginBottom: space(3) }}>
+      <Ionicons name="phone-portrait-outline" size={22} color={colors.gold} />
+      <Label size={13} style={{ flex: 1 }}>{text}</Label>
+    </Card>
   );
 }
 

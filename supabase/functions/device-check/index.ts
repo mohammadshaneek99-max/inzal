@@ -55,6 +55,8 @@ Deno.serve(async (req) => {
   }
   try {
     const bits = await apple('query_two_bits', token);
+    // Apple accepted the token, so this is a real iPhone running the real app.
+    await admin.rpc('device_mark_apple_verified', { p_device_hash: hash });
     if (bits.bit0) {
       await admin.rpc('device_mark_banned_by_apple', { p_device_hash: hash });
       return json(200, { configured: true, banned: true });

@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { Chip, Field, requireAuth } from '../../src/components/kit';
+import { AppOnlyNotice, Chip, Field, requireAuth } from '../../src/components/kit';
 import { Button, Card, Label, Screen, ScreenHeader } from '../../src/components/ui';
 import { categoryIcons, categoryOrder, rankNames, type CategoryKey, type Rank } from '../../src/data/mock';
 import {
@@ -187,6 +187,7 @@ function NewListing() {
   return (
     <Screen>
       <ScreenHeader title={editId ? 'تعديل المنتج' : ar.newListing.title} />
+      {!editId && <AppOnlyNotice text="نشر المنتجات من تطبيق إنزال على الموبايل بس، عشان نحمي المشترين من النصّابين." />}
       <Label size={15} weight="heavy" style={{ marginBottom: space(3) }}>{ar.newListing.category}</Label>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -space(4) }}
         contentContainerStyle={{ gap: space(2), paddingHorizontal: space(4) }}>

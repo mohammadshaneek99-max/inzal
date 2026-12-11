@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
-import { EmptyState, Field } from '../../src/components/kit';
+import { AppOnlyNotice, EmptyState, Field } from '../../src/components/kit';
 import { DeliveryTag, IdVerifiedTag } from '../../src/components/ListingCard';
 import { countryName } from '../../src/data/countries';
 import { VideoEmbed } from '../../src/components/VideoEmbed';
@@ -275,6 +275,7 @@ function ListingScreen() {
             </>
           ) : (
             <>
+              {l.categorySlug === 'metro' && <AppOnlyNotice text="شراء أغراض المترو من تطبيق إنزال على الموبايل بس، عشان نحمي البايعين والمشترين من النصّابين." />}
               <Button label={busy ? '...' : `اشترِ عبر الوسيط المضمون • ${money(l.price * qty)}`} icon="shield-checkmark" variant="gold" onPress={busy ? undefined : buy} />
               {cartNote && <Label size={13} color={colors.warn} align="center">{cartNote}</Label>}
               <Button label={inCart ? 'بالسلة • اعرض السلة' : 'أضف إلى السلة'} icon={inCart ? 'cart' : 'cart-outline'} variant="outline"
