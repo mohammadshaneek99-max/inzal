@@ -65,7 +65,9 @@ Deno.serve(async (req) => {
       return json(200, { configured: true, banned: true });
     }
     return json(200, { configured: true, banned: false });
-  } catch {
-    return json(200, { configured: true, banned: false, error: 'apple_unreachable' });
+  } catch (e) {
+    // Only the error tag (e.g. apple_401) is returned: enough to tell a bad key from a bad device token.
+    const tag = e instanceof Error && /^apple_\d{3}$/.test(e.message) ? e.message : 'apple_unreachable';
+    return json(200, { configured: true, banned: false, error: tag });
   }
 });
