@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { View } from 'react-native';
-import { EmptyState, LoadMore, OrderCard, Segmented, SignInPrompt, useNeedsSignIn } from '../../src/components/kit';
+import { useFocusEffect } from 'expo-router';
+import { EmptyState, ErrorRetry, LoadMore, OrderCard, Segmented, SignInPrompt, useNeedsSignIn } from '../../src/components/kit';
 import { fetchMyOrders } from '../../src/data/api';
 import { useAuth } from '../../src/lib/auth';
 import { usePaged } from '../../src/lib/usePaged';
@@ -17,14 +18,16 @@ export default function OrdersScreen() {
   const { session, profile } = useAuth();
   const needsSignIn = useNeedsSignIn();
   // 20 per side per page; «عرض المزيد» loads the next 20 of each.
-  const { items: myOrders, loading, hasMore, loadMore } = usePaged((offset, limit) => fetchMyOrders(session?.user.id, profile?.store_id, offset, limit),
+  const { items: myOrders, loading, hasMore, loadMore, reload, error } = usePaged((offset, limit) => fetchMyOrders(session?.user.id, profile?.store_id, offset, limit),
     [session?.user.id, profile?.store_id], (o) => o.number, 20, true);
   const rows = myOrders.filter((o) => o.side === side);
   const waiting = myOrders.filter((o) => o.side === 'sell' && o.status === 'paid').length;
 
+  useFocusEffect(useCallback(() => { if (!needsSignIn) reload(); }, [reload, needsSignIn]));
   return (
-    <Screen>
+    <Screen onRefresh={needsSignIn ? undefined : reload}>
       <ScreenHeader title={ar.orders.title} back={false} />
+      {!needsSignIn && <ErrorRetry error={error} onRetry={reload} />}
       {needsSignIn ? <SignInPrompt text="سجّل دخولك عشان تشوف طلباتك" /> : <>
       <Segmented<Side> value={side} onChange={setSide}
         options={[{ key: 'buy', label: ar.orders.buying }, { key: 'sell', label: ar.orders.selling, badge: waiting }]} />

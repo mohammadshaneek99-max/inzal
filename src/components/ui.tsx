@@ -1,8 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import type { ComponentProps, ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { useState, type ComponentProps, type ReactNode } from 'react';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useCurrency, formatMoney, formatUsd } from '../lib/currency';
 import { textAlignFor, type TextSide } from '../lib/rtl';
@@ -40,13 +40,23 @@ export function Price({ value, size = 18, color = colors.gold }: { value: number
 }
 
 /** Full-screen background with the soft purple glow at the top. */
-export function Screen({ children, scroll = true, footer }: { children: ReactNode; scroll?: boolean; footer?: ReactNode }) {
+export function Screen({ children, scroll = true, footer, onRefresh }: {
+  children: ReactNode; scroll?: boolean; footer?: ReactNode;
+  /** Pull to refresh; the spinner stays until the promise settles. */
+  onRefresh?: () => Promise<unknown> | void;
+}) {
+  const [refreshing, setRefreshing] = useState(false);
+  const pull = onRefresh ? async () => {
+    setRefreshing(true);
+    try { await onRefresh(); } finally { setRefreshing(false); }
+  } : undefined;
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <LinearGradient colors={gradients.screen} style={StyleSheet.absoluteFill} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 0.45 }} />
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
         {scroll ? (
-          <ScrollView contentContainerStyle={{ paddingHorizontal: space(4), paddingBottom: space(8) }} showsVerticalScrollIndicator={false}>
+          <ScrollView contentContainerStyle={{ paddingHorizontal: space(4), paddingBottom: space(8) }} showsVerticalScrollIndicator={false}
+            refreshControl={pull ? <RefreshControl refreshing={refreshing} onRefresh={pull} tintColor={colors.textSoft} /> : undefined}>
             {children}
           </ScrollView>
         ) : children}

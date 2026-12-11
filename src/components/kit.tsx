@@ -11,6 +11,7 @@ import { colors, fonts, radius, space } from '../theme';
 import type { ComponentType } from 'react';
 import { Card, Label, Num, Screen, ScreenHeader, VerifiedBadge, money, type IconName } from './ui';
 import { textStart } from '../lib/rtl';
+import { errorText } from '../lib/errors';
 
 const statusTone: Record<OrderStatus, { fg: string; bg: string; icon: IconName }> = {
   paid: { fg: colors.warn, bg: colors.warnSoft, icon: 'hourglass-outline' },
@@ -253,6 +254,21 @@ export function ConfirmDialog({ visible, title, message, confirmLabel, cancelLab
         </View>
       </View>
     </Modal>
+  );
+}
+
+/** A failed load: what went wrong and a way to try again (instead of a silent empty list). */
+export function ErrorRetry({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  if (error == null) return null;
+  return (
+    <View style={{ alignItems: 'center', gap: space(3), paddingVertical: space(6) }}>
+      <Ionicons name="cloud-offline-outline" size={36} color={colors.muted} />
+      <Label size={14} color={colors.textSoft} align="center">{errorText(error)}</Label>
+      <Pressable accessibilityRole="button" onPress={onRetry} style={{ paddingHorizontal: space(6), height: 42, borderRadius: radius.pill,
+        borderWidth: 1, borderColor: colors.lineStrong, alignItems: 'center', justifyContent: 'center' }}>
+        <Label size={14} weight="bold">جرّب مرة ثانية</Label>
+      </Pressable>
+    </View>
   );
 }
 

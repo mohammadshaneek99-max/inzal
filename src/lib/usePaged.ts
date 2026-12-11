@@ -21,6 +21,7 @@ export function usePaged<T>(
   const [items, setItems] = useState<T[]>([]);
   const [loading, setLoading] = useState(true);
   const [hasMore, setHasMore] = useState(false);
+  const [error, setError] = useState<unknown>(null);
   const offset = useRef(0);
   const busy = useRef(false);
   const generation = useRef(0);
@@ -31,6 +32,7 @@ export function usePaged<T>(
     const gen = reset ? ++generation.current : generation.current;
     if (reset) offset.current = 0;
     setLoading(true);
+    setError(null);
     try {
       const rows = await loadPage(offset.current, pageSize);
       if (gen !== generation.current) return; // a newer reset started meanwhile
@@ -41,8 +43,8 @@ export function usePaged<T>(
         const seen = new Set(base.map(key));
         return [...base, ...rows.filter((r) => !seen.has(key(r)))];
       });
-    } catch {
-      if (gen === generation.current) setHasMore(false);
+    } catch (e) {
+      if (gen === generation.current) { setHasMore(false); setError(e); }
     } finally {
       if (gen === generation.current) { setLoading(false); busy.current = false; }
     }
@@ -53,5 +55,5 @@ export function usePaged<T>(
 
   const loadMore = useCallback(() => { if (hasMore) fetchPage(false); }, [hasMore, fetchPage]);
   const reload = useCallback(() => fetchPage(true), [fetchPage]);
-  return { items, loading, hasMore, loadMore, reload };
+  return { items, loading, hasMore, loadMore, reload, error };
 }

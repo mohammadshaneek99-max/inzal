@@ -36,12 +36,18 @@ export function mediaUrl(path: string | null | undefined, slug?: string): Img {
 export function ago(iso: string): string {
   const mins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
   if (mins < 1) return 'الآن';
-  if (mins < 60) return `قبل ${mins} دقيقة`;
+  // Arabic counts: 1 → singular, 2 → dual, 3-10 → plural, 11+ → singular again.
+  const n = (k: number, one: string, two: string, few: string, many: string) =>
+    k === 1 ? one : k === 2 ? two : k <= 10 ? `${k} ${few}` : `${k} ${many}`;
+  if (mins < 60) return `قبل ${n(mins, 'دقيقة', 'دقيقتين', 'دقائق', 'دقيقة')}`;
   const hours = Math.round(mins / 60);
-  if (hours < 24) return hours === 1 ? 'منذ ساعة' : `قبل ${hours} ساعات`;
+  if (hours < 24) return `قبل ${n(hours, 'ساعة', 'ساعتين', 'ساعات', 'ساعة')}`;
   const days = Math.round(hours / 24);
   if (days === 1) return 'أمس';
-  return `قبل ${days} أيام`;
+  if (days < 30) return `قبل ${n(days, 'يوم', 'يومين', 'أيام', 'يوم')}`;
+  const months = Math.round(days / 30);
+  if (months < 12) return `قبل ${n(months, 'شهر', 'شهرين', 'أشهر', 'شهر')}`;
+  return `قبل ${n(Math.round(months / 12), 'سنة', 'سنتين', 'سنوات', 'سنة')}`;
 }
 
 const clock = (iso: string | null) =>
@@ -191,7 +197,7 @@ export type ListingDetail = {
   storeId: string; storeName: string; storeRating: number; storeReviews: number; storeDeals: number;
   storeDisputed: number; storeVerified: boolean; storeResponseMinutes: number | null; storeSince: string | null;
   storeIdVerified: boolean; storeCountry: string; ownershipVerified?: boolean;
-  status?: string; listingType?: 'single' | 'package'; stock?: number | null; storeOwnerId?: string | null; storeActive?: boolean;
+  status?: string; listingType?: 'single' | 'package'; stock?: number | null; storeOwnerId?: string | null; storeActive?: boolean; storeLastActive?: string | null;
   reviews: ListingReview[];
   specs: null | {
     region: string | null; level: number; collection: number; rank: Rank | null; xSuits: number; mythic: number; rares: string[];
@@ -216,7 +222,7 @@ export async function fetchListing(id: string): Promise<ListingDetail | null> {
     };
   }
   const { data, error } = await db().from('listings')
-    .select('id, title, price_usdt, description, subcategory, cover_path, video_url, ownership_verified, status, listing_type, stock, delivery_method, delivery_eta_minutes, warranty_days, category:categories(slug, default_warranty_days), store:stores(id, owner_id, status, name, tier, rating_weighted, reviews_count, completed_deals, orders_disputed, avg_response_minutes, created_at, id_verified, country), specs:account_specs(*), media:listing_media(storage_path, sort_order)')
+    .select('id, title, price_usdt, description, subcategory, cover_path, video_url, ownership_verified, status, listing_type, stock, delivery_method, delivery_eta_minutes, warranty_days, category:categories(slug, default_warranty_days), store:stores(id, owner_id, status, last_active_at, name, tier, rating_weighted, reviews_count, completed_deals, orders_disputed, avg_response_minutes, created_at, id_verified, country), specs:account_specs(*), media:listing_media(storage_path, sort_order)')
     .eq('id', id).maybeSingle();
   if (error) throw error;
   if (!data) return null;
@@ -250,7 +256,7 @@ export async function fetchListing(id: string): Promise<ListingDetail | null> {
     storeVerified: d.store?.tier !== 'new', storeResponseMinutes: d.store?.avg_response_minutes ?? null, storeSince: d.store?.created_at ?? null,
     storeIdVerified: !!d.store?.id_verified, storeCountry: d.store?.country ?? 'JO', ownershipVerified: !!d.ownership_verified,
     status: d.status, listingType: d.listing_type ?? 'single', stock: d.stock ?? null, storeOwnerId: d.store?.owner_id ?? null,
-    storeActive: d.store?.status === 'active',
+    storeActive: d.store?.status === 'active', storeLastActive: d.store?.last_active_at ?? null,
     reviews: (rv ?? []).map((r: Record<string, any>) => ({ id: r.id, rating: r.rating, comment: r.comment, when: ago(r.created_at) })),
     specs: s ? {
       region: s.region, level: s.account_level ?? 0, collection: s.collection_level ?? 0, rank: s.highest_rank, xSuits: s.x_suits ?? 0,
@@ -513,6 +519,7 @@ export async function fetchMyOrders(userId: string | undefined, storeId: string 
             : Promise.resolve({ data: [] as OrderDb[], error: null }),
   ]);
   if (buy.error) throw buy.error;
+  if (sell.error) throw sell.error;
   return [...(buy.data ?? []).map((o) => toRow(o, 'buy')), ...((sell.data ?? []) as OrderDb[]).map((o) => toRow(o, 'sell'))];
 }
 
@@ -1181,16 +1188,16 @@ export const reviewTopup = (id: string, approve: boolean) =>
 // ---------------------------------------------------------------------------
 // Stores
 // ---------------------------------------------------------------------------
-export type StoreCard = { id: string; name: string; rating: number; reviews: string; deals: number; verified: boolean; image: Img; idVerified?: boolean; country?: string };
+export type StoreCard = { id: string; name: string; rating: number; reviews: string; deals: number; verified: boolean; image: Img; idVerified?: boolean; country?: string; lastActive?: string | null };
 
 export async function fetchTopStores(): Promise<StoreCard[]> {
   if (!isLive) return mock.featuredStores.map((s) => ({ ...s, deals: 1284, verified: true }));
-  const { data, error } = await db().from('stores').select('id, name, tier, rating_weighted, reviews_count, completed_deals')
-    .eq('status', 'active').order('completed_deals', { ascending: false }).limit(5);
+  const { data, error } = await db().from('stores').select('id, name, tier, rating_weighted, reviews_count, completed_deals, last_active_at')
+    .eq('status', 'active').order('completed_deals', { ascending: false }).limit(8);
   if (error) throw error;
   return (data ?? []).map((s) => ({
     id: s.id, name: s.name, rating: Number(s.rating_weighted ?? 0), reviews: String(s.reviews_count ?? 0),
-    deals: s.completed_deals ?? 0, verified: s.tier !== 'new', image: storeArt,
+    deals: s.completed_deals ?? 0, verified: s.tier !== 'new', image: storeArt, lastActive: s.last_active_at ?? null,
   }));
 }
 
@@ -1199,14 +1206,14 @@ export async function fetchStore(id: string): Promise<{ store: StoreCard | null;
     const s = mock.featuredStores[0];
     return { store: { ...s, deals: 1284, verified: true }, listings: mock.accountListings.filter((a) => a.store === s.name) };
   }
-  const { data: s, error } = await db().from('stores').select('id, name, tier, rating_weighted, reviews_count, completed_deals, id_verified, country').eq('id', id).maybeSingle();
+  const { data: s, error } = await db().from('stores').select('id, name, tier, rating_weighted, reviews_count, completed_deals, id_verified, country, last_active_at').eq('id', id).maybeSingle();
   if (error) throw error;
   if (!s) return { store: null, listings: [] };
   const { data: ls } = await db().from('listings')
     .select('id, title, price_usdt, cover_path, category:categories(slug), specs:account_specs(account_level, collection_level, highest_rank, x_suits, upgradable_guns, popularity)')
     .eq('store_id', id).eq('status', 'active').order('published_at', { ascending: false }).limit(40);
   return {
-    store: { id: s.id, name: s.name, rating: Number(s.rating_weighted ?? 0), reviews: String(s.reviews_count ?? 0), deals: s.completed_deals ?? 0, verified: s.tier !== 'new', image: storeArt, idVerified: !!s.id_verified, country: s.country ?? 'JO' },
+    store: { id: s.id, name: s.name, rating: Number(s.rating_weighted ?? 0), reviews: String(s.reviews_count ?? 0), deals: s.completed_deals ?? 0, verified: s.tier !== 'new', image: storeArt, idVerified: !!s.id_verified, country: s.country ?? 'JO', lastActive: s.last_active_at ?? null },
     listings: (ls ?? []).map((l: Record<string, any>) => {
       const sp = Array.isArray(l.specs) ? l.specs[0] : l.specs;
       return {
@@ -1416,3 +1423,79 @@ export const setStoreTier = (storeId: string, tier: 'new' | 'verified' | 'elite'
   rpc('admin_set_store_tier', { p_store_id: storeId, p_tier: tier, p_is_founder: null });
 export const promoteListing = (listingId: string, placement: 'list_top' | 'home_featured', days: number) =>
   rpc('admin_activate_promotion', { p_listing_id: listingId, p_placement: placement, p_days: days, p_payment_reference: 'ADMIN' });
+
+// ---------------------------------------------------------------------------
+// Listing cards from plain listing rows (search, favorites, store page)
+// ---------------------------------------------------------------------------
+const CARD_COLS = 'id, title, price_usdt, cover_path, status, ownership_verified, delivery_method, delivery_eta_minutes, category:categories(slug), store:stores!inner(name, tier, status, rating_weighted, reviews_count, id_verified), specs:account_specs(account_level, collection_level, highest_rank, x_suits, mythic_items, upgradable_guns, maxed_guns, upgraded_vehicles, upgraded_gun_list, rare_items)';
+function toCard(l: Record<string, any>): ListingCardData {
+  return {
+    id: l.id, title: l.title, price: Number(l.price_usdt), image: mediaUrl(l.cover_path, l.category?.slug),
+    href: `/listing/${l.id}`, storeName: l.store?.name ?? '', storeVerified: l.store?.tier !== 'new',
+    rating: Number(l.store?.rating_weighted ?? 0), reviews: l.store?.reviews_count ?? 0,
+    instant: isInstantDelivery(l.delivery_method, l.delivery_eta_minutes), endsAt: null,
+    storeIdVerified: !!l.store?.id_verified, ownershipVerified: !!l.ownership_verified,
+    account: accountSummary(Array.isArray(l.specs) ? l.specs[0] : l.specs),
+  };
+}
+
+/** Search across every category by words in the title and description. */
+export async function searchAll(q: string, offset = 0, limit = 20): Promise<ListingCardData[]> {
+  const term = q.trim();
+  if (!term || !isLive) return [];
+  const { data, error } = await db().from('listings').select(CARD_COLS)
+    .eq('status', 'active').eq('store.status', 'active')
+    .textSearch('search_text', term, { type: 'plain', config: 'simple' })
+    .order('ownership_verified', { ascending: false }).order('published_at', { ascending: false })
+    .range(offset, offset + limit - 1);
+  if (error) throw error;
+  return (data ?? []).map(toCard);
+}
+
+export async function fetchStoreListings(storeId: string, offset = 0, limit = 20): Promise<ListingCardData[]> {
+  if (!isLive) return [];
+  const { data, error } = await db().from('listings').select(CARD_COLS)
+    .eq('store_id', storeId).eq('status', 'active').order('published_at', { ascending: false }).range(offset, offset + limit - 1);
+  if (error) throw error;
+  return (data ?? []).map(toCard);
+}
+
+export async function fetchFavorites(userId: string | undefined, offset = 0, limit = 20): Promise<ListingCardData[]> {
+  if (!userId || !isLive) return [];
+  const { data, error } = await db().from('favorites').select(`created_at, listing:listings!inner(${CARD_COLS})`)
+    .eq('user_id', userId).order('created_at', { ascending: false }).range(offset, offset + limit - 1);
+  if (error) throw error;
+  return (data ?? []).map((f: Record<string, any>) => toCard(f.listing));
+}
+export async function isFavorite(userId: string | undefined, listingId: string): Promise<boolean> {
+  if (!userId || !isLive) return false;
+  const { count } = await db().from('favorites').select('listing_id', { count: 'exact', head: true }).eq('user_id', userId).eq('listing_id', listingId);
+  return (count ?? 0) > 0;
+}
+export async function toggleFavorite(listingId: string): Promise<boolean> {
+  const { data, error } = await db().rpc('toggle_favorite', { p_listing_id: listingId });
+  if (error) throw error;
+  return !!data;
+}
+
+/** Marks the signed-in seller's store as active (the server keeps at most one write per 5 minutes). */
+export const touchActivity = () => (isLive ? db().rpc('touch_activity').then(() => undefined, () => undefined) : Promise.resolve());
+
+/** «نشط الآن» within 10 minutes, otherwise «آخر ظهور قبل …»; null when never seen. */
+export function lastSeenText(at: string | null | undefined): string | null {
+  if (!at) return null;
+  return Date.now() - new Date(at).getTime() < 10 * 60_000 ? 'نشط الآن' : `آخر ظهور ${ago(at)}`;
+}
+
+export type MyApplication = { status: string; reason: string | null; when: string } | null;
+export async function fetchMyApplication(userId: string | undefined): Promise<MyApplication> {
+  if (!userId || !isLive) return null;
+  const { data } = await db().from('store_applications').select('status, review_note, created_at')
+    .eq('applicant_id', userId).order('created_at', { ascending: false }).limit(1).maybeSingle();
+  return data ? { status: data.status, reason: data.review_note ?? null, when: ago(data.created_at) } : null;
+}
+export async function fetchMyVerificationStatus(): Promise<string | null> {
+  if (!isLive) return null;
+  const { data } = await db().rpc('my_verification_status');
+  return (data as string | null) ?? null;
+}

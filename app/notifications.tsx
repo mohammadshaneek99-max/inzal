@@ -10,7 +10,9 @@ import { colors, radius, space } from '../src/theme';
 const icons: Record<string, keyof typeof Ionicons.glyphMap> = {
   order_new: 'bag-add', order_update: 'cube', dispute_update: 'shield-half', new_message: 'chatbubble-ellipses',
   topup_update: 'arrow-down-circle', withdrawal_update: 'arrow-up-circle', ticket_reply: 'help-buoy', ticket_new: 'help-buoy',
-  topup_review: 'logo-usd', large_order: 'alert-circle', listing_moderated: 'create',
+  topup_review: 'logo-usd', large_order: 'alert-circle', listing_moderated: 'create', ownership_review: 'shield-outline',
+  ownership_update: 'shield-checkmark', player_id_conflict: 'warning', application_update: 'storefront', store_status: 'storefront',
+  new_review: 'star', report_update: 'flag',
 };
 
 function NotificationsScreen() {

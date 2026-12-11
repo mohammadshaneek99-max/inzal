@@ -1,9 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useState } from 'react';
+import { router } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Chip, Field, requireAuth } from '../src/components/kit';
 import { Button, Card, Label, Screen, ScreenHeader } from '../src/components/ui';
 import { errorText } from '../src/lib/errors';
+import { useAuth } from '../src/lib/auth';
+import { useQuery } from '../src/lib/useQuery';
+import { fetchMyApplication, type MyApplication } from '../src/data/api';
 import { isLive, supabase } from '../src/lib/supabase';
 import { colors, space } from '../src/theme';
 import { countries, INTERNATIONAL_PRICE_CAP, LOCAL_COUNTRY } from '../src/data/countries';
@@ -25,6 +29,10 @@ function ApplyScreen() {
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const { session, profile, refreshProfile } = useAuth();
+  const { data: app, loading: appLoading } = useQuery(() => fetchMyApplication(session?.user.id), null as MyApplication, [session?.user.id]);
+  // An approval may have happened since this session loaded the profile.
+  useEffect(() => { if (app?.status === 'approved' && !profile?.store_id) refreshProfile(); }, [app?.status, profile?.store_id, refreshProfile]);
   const toggle = (k: string) => setPicked((p) => (p.includes(k) ? p.filter((x) => x !== k) : [...p, k]));
 
   const submit = async () => {
@@ -40,6 +48,32 @@ function ApplyScreen() {
       setDone(true);
     } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
   };
+
+  if (profile?.store_id) {
+    return (
+      <Screen>
+        <ScreenHeader title="افتح متجرك" />
+        <Card style={{ alignItems: 'center', gap: space(3), marginTop: space(6) }}>
+          <Ionicons name="storefront" size={48} color={colors.success} />
+          <Label size={17} weight="heavy" align="center">عندك متجر مفعّل</Label>
+          <Button label="روح للوحة متجري" icon="speedometer" onPress={() => router.replace('/seller')} style={{ alignSelf: 'stretch' }} />
+        </Card>
+      </Screen>
+    );
+  }
+  if (!done && app?.status === 'pending') {
+    return (
+      <Screen>
+        <ScreenHeader title="افتح متجرك" />
+        <Card style={{ alignItems: 'center', gap: space(3), marginTop: space(6) }}>
+          <Ionicons name="time-outline" size={48} color={colors.gold} />
+          <Label size={17} weight="heavy" align="center">طلبك قيد المراجعة</Label>
+          <Label size={13} color={colors.textSoft} align="center">{`بعثته ${app.when}. بيوصلك إشعار أول ما الإدارة ترد.`}</Label>
+        </Card>
+      </Screen>
+    );
+  }
+  if (appLoading && !done) return <Screen><ScreenHeader title="افتح متجرك" /><Label color={colors.muted} align="center">...</Label></Screen>;
 
   if (done) {
     return (
@@ -58,6 +92,13 @@ function ApplyScreen() {
     <Screen>
       <ScreenHeader title="افتح متجرك" />
       <Label size={14} color={colors.textSoft}>فتح المتجر مجاني. بتدفع عمولة بس على كل بيعة.</Label>
+      {app?.status === 'rejected' && (
+        <Card style={{ gap: space(1), marginTop: space(3), borderColor: colors.danger }}>
+          <Label size={14} weight="heavy" color={colors.danger}>انرفض طلبك السابق</Label>
+          {app.reason && <Label size={13} color={colors.textSoft}>{app.reason}</Label>}
+          <Label size={12} color={colors.muted}>عدّل اللي لازم وقدّم من جديد.</Label>
+        </Card>
+      )}
       <View style={{ gap: space(4), marginTop: space(4) }}>
         <Field label="اسم المتجر" icon="storefront-outline" value={name} onChangeText={setName} />
         <Field label="رابط المتجر (أحرف إنجليزية)" icon="link-outline" autoCapitalize="none" value={slug} onChangeText={setSlug} placeholder="nakhba" />

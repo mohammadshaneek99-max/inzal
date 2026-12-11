@@ -1,8 +1,9 @@
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Card, Label, Num, Screen, ScreenHeader } from '../../src/components/ui';
-import { EmptyState, SignInPrompt, useNeedsSignIn } from '../../src/components/kit';
+import { EmptyState, ErrorRetry, SignInPrompt, useNeedsSignIn } from '../../src/components/kit';
 import { fetchConversations } from '../../src/data/api';
 import { useAuth } from '../../src/lib/auth';
 import { useQuery } from '../../src/lib/useQuery';
@@ -12,12 +13,14 @@ import { colors, radius, space } from '../../src/theme';
 export default function ChatsScreen() {
   const { session } = useAuth();
   const needsSignIn = useNeedsSignIn();
-  const { data: conversations } = useQuery(() => fetchConversations(session?.user.id), [], [session?.user.id]);
+  const { data: conversations, reload, error, loading } = useQuery(() => fetchConversations(session?.user.id), [], [session?.user.id]);
+  useFocusEffect(useCallback(() => { reload(); }, [reload]));
   return (
-    <Screen>
+    <Screen onRefresh={needsSignIn ? undefined : reload}>
       <ScreenHeader title={ar.chats.title} back={false} />
       {needsSignIn ? <SignInPrompt text="سجّل دخولك عشان تشوف محادثاتك" /> : <>
-      {conversations.length === 0 && <EmptyState text="ما في محادثات لسا" icon="chatbubbles-outline" />}
+      <ErrorRetry error={error} onRetry={reload} />
+      {!error && !loading && conversations.length === 0 && <EmptyState text="ما في محادثات لسا. بتقدر تسأل أي بائع من صفحة المنتج." icon="chatbubbles-outline" />}
       <View style={{ gap: space(2) }}>
         {conversations.map((c) => (
           <Pressable key={c.id} accessibilityRole="button" accessibilityLabel={`${c.name}: ${c.last}`} onPress={() => router.push(`/chat/${c.id}`)}>
@@ -25,7 +28,6 @@ export default function ChatsScreen() {
               <Card style={[styles.row, pressed && { opacity: 0.85 }]}>
                 <View>
                   <Image source={c.image} style={styles.avatar} contentFit="contain" />
-                  {c.online && <View style={styles.dot} />}
                 </View>
                 <View style={{ flex: 1, gap: 2 }}>
                   <View style={styles.top}>

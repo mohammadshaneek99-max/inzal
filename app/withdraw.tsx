@@ -10,6 +10,7 @@ import {
 } from '../src/data/api';
 import { ar } from '../src/i18n/ar';
 import { useAuth } from '../src/lib/auth';
+import { useCurrency } from '../src/lib/currency';
 import { errorText } from '../src/lib/errors';
 import { isLive } from '../src/lib/supabase';
 import { useIdempotencyKey } from '../src/lib/useIdempotencyKey';
@@ -28,6 +29,8 @@ function feeText(m: PaymentMethod) {
 
 function WithdrawScreen() {
   const { session } = useAuth();
+  const { rates } = useCurrency();
+  const jodRate = rates.JOD ?? null;
   const uid = session?.user.id;
   const { data: wallet, reload: reloadWallet } = useQuery(() => fetchWallet(uid), emptyWallet, [uid]);
   const { data: dest, reload: reloadDest } = useQuery(() => fetchPayoutDestination(uid), null as Awaited<ReturnType<typeof fetchPayoutDestination>>, [uid]);
@@ -37,7 +40,7 @@ function WithdrawScreen() {
   const [editing, setEditing] = useState(false);
   const [provider, setProvider] = useState<string | null>(null);
   const [address, setAddress] = useState('');
-  const [amount, setAmount] = useState('100');
+  const [amount, setAmount] = useState('');
   const [quote, setQuote] = useState<WithdrawalQuote | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
@@ -62,6 +65,8 @@ function WithdrawScreen() {
   const showForm = !dest || editing;
   const min = quote?.min ?? 20;
   const tooLow = value > 0 && value < min;
+  const tooHigh = value > wallet.available;
+  const blocked = value <= 0 || tooLow || tooHigh;
 
   return (
     <Screen>
@@ -69,6 +74,21 @@ function WithdrawScreen() {
       <Card glow style={styles.balance}>
         <Label size={13} color={colors.muted}>{ar.withdraw.available}</Label>
         <Num size={34} color={colors.gold}>{usd(wallet.available)}</Num>
+      </Card>
+      <Card style={{ gap: 6, marginTop: space(3) }}>
+        <Label size={14} weight="heavy">شروط السحب</Label>
+        {[
+          `الحد الأدنى $${min}، وطلب سحب واحد مفتوح بنفس الوقت.`,
+          'اللي ما إلهم متجر: لازم يكون عندك طلب شراء مكتمل، وتسحب بنفس الطريقة اللي شحنت فيها.',
+          'ما بتقدر تسحب وعندك نزاع مفتوح على متجرك.',
+          'أي وجهة سحب جديدة أو معدّلة بتتفعّل بعد 48 ساعة، للحماية من سرقة الحساب.',
+          'الرصيد المحجوز بالوسيط والأرباح المعلّقة ما بتنسحب لحد ما تتحرر.',
+        ].map((t) => (
+          <View key={t} style={{ flexDirection: 'row', gap: 6 }}>
+            <Label size={12} color={colors.gold}>•</Label>
+            <Label size={12} color={colors.textSoft} style={{ flex: 1 }}>{t}</Label>
+          </View>
+        ))}
       </Card>
 
       {showForm ? (
@@ -128,8 +148,15 @@ function WithdrawScreen() {
           )}
 
           <View style={{ gap: space(2), marginTop: space(4) }}>
-            <Field label={ar.withdraw.amount} icon="cash-outline" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
-            <Label size={12} color={tooLow ? colors.danger : colors.muted}>{`الحد الأدنى للسحب $${min}`}</Label>
+            <Field label={ar.withdraw.amount} icon="cash-outline" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="0.00" />
+            <View style={styles.line}>
+              <Label size={12} color={tooLow ? colors.danger : colors.muted}>{tooHigh ? 'المبلغ أكبر من رصيدك المتاح' : `الحد الأدنى للسحب $${min}`}</Label>
+              {wallet.available >= min && (
+                <Pressable accessibilityRole="button" onPress={() => setAmount(String(Math.floor(wallet.available * 100) / 100))} hitSlop={6}>
+                  <Label size={13} weight="bold" color={colors.primaryBright}>اسحب الكل</Label>
+                </Pressable>
+              )}
+            </View>
           </View>
 
           <Card style={styles.summary}>
@@ -140,11 +167,14 @@ function WithdrawScreen() {
               <Label weight="heavy">{ar.withdraw.receive}</Label>
               <Num size={20} color={colors.gold}>{usd(quote?.net ?? Math.max(0, value))}</Num>
             </View>
+            {dest?.provider === 'cliq' && jodRate && (
+              <Label size={12} color={colors.textSoft}>{`بيوصلك تقريباً ${((quote?.net ?? Math.max(0, value)) * jodRate).toFixed(2)} دينار على كليك`}</Label>
+            )}
             <Label size={11} color={colors.muted}>الرسوم محسوبة من السيرفر، وهي نفسها اللي رح تنخصم فعلياً.</Label>
           </Card>
 
           <Button label={busy ? '...' : ar.withdraw.submit} icon="arrow-up-circle" style={{ marginTop: space(5) }}
-            onPress={busy || tooLow || !dest!.ready ? undefined : () => run(async () => {
+            onPress={busy || blocked || !dest!.ready ? undefined : () => run(async () => {
               const r = await requestWithdrawal(value, key);
               renewKey(); await reloadWallet();
               return r;

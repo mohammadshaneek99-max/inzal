@@ -3,9 +3,11 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
-import { AccountCard } from '../../src/components/kit';
+import { EmptyState, LoadMore } from '../../src/components/kit';
+import { ListingCard } from '../../src/components/ListingCard';
+import { usePaged } from '../../src/lib/usePaged';
 import { Button, Card, Label, Num, Pill, Screen, ScreenHeader, SectionTitle, VerifiedBadge } from '../../src/components/ui';
-import { fetchStore, startConversation } from '../../src/data/api';
+import { fetchStore, fetchStoreListings, lastSeenText, startConversation, type ListingCardData } from '../../src/data/api';
 import { ReportButton } from '../../src/components/ReportButton';
 import { errorText } from '../../src/lib/errors';
 import { isLive } from '../../src/lib/supabase';
@@ -29,15 +31,15 @@ function Stat({ value, label, icon }: { value: string; label: string; icon: Reac
 export default function StoreScreen() {
   useCurrency();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data } = useQuery(() => fetchStore(id), { store: null, listings: [] } as Awaited<ReturnType<typeof fetchStore>>, [id]);
+  const { data, loading: storeLoading } = useQuery(() => fetchStore(id), { store: null, listings: [] } as Awaited<ReturnType<typeof fetchStore>>, [id]);
   const [error, setError] = useState<string | null>(null);
   const store = data.store;
-  const items = data.listings;
+  const { items, loading, hasMore, loadMore } = usePaged<ListingCardData>((offset, limit) => fetchStoreListings(id, offset, limit), [id], (l) => l.id, 20);
   const chat = async () => {
     if (!isLive) { router.push('/chat/c1'); return; }
     try { router.push(`/chat/${await startConversation(id)}`); } catch (e) { setError(errorText(e)); }
   };
-  if (!store) return <Screen><ScreenHeader title="" /><Label color={colors.muted} align="center">...</Label></Screen>;
+  if (!store) return <Screen><ScreenHeader title="" />{storeLoading ? <Label color={colors.muted} align="center">...</Label> : <EmptyState text="المتجر مش موجود" icon="storefront-outline" />}</Screen>;
   return (
     <Screen>
       <ScreenHeader title={store.name} />
@@ -53,7 +55,7 @@ export default function StoreScreen() {
             {store.verified && <VerifiedBadge size={18} />}
           </View>
           <View style={[styles.row, { flexWrap: 'wrap' }]}>
-            <Pill tone="success">{ar.seller.online}</Pill>
+            {lastSeenText(store.lastActive) && <Pill tone={lastSeenText(store.lastActive) === 'نشط الآن' ? 'success' : undefined} icon="time-outline">{lastSeenText(store.lastActive)!}</Pill>}
             {store.idVerified && <Pill tone="success" icon="finger-print">موثق بالهوية</Pill>}
             {store.country && store.country !== 'JO' && <Pill tone="gold" icon="earth">{`تاجر دولي • ${countryName(store.country)}`}</Pill>}
           </View>
@@ -63,17 +65,20 @@ export default function StoreScreen() {
       <Card style={styles.stats}>
         <Stat icon="star" value={store.rating ? store.rating.toFixed(1) : '—'} label={ar.store.rating} />
         <Stat icon="bag-check" value={store.deals.toLocaleString('en-US')} label={ar.store.deals} />
-        <Stat icon="pricetags" value={String(items.length)} label={ar.store.listings} />
+        <Stat icon="pricetags" value={hasMore ? `${items.length}+` : String(items.length)} label={ar.store.listings} />
       </Card>
 
       <View style={styles.actions}>
         <Button label={ar.store.chat} icon="chatbubble-ellipses" variant="outline" style={{ flex: 1 }} onPress={chat} />
-        <Button label={ar.store.follow} icon="add" style={{ flex: 1 }} />
       </View>
 
       {error && <Label size={14} color={colors.danger} align="center" style={{ marginTop: space(3) }}>{error}</Label>}
       <SectionTitle title={ar.store.listings} />
-      <View style={styles.grid}>{items.map((a) => <AccountCard key={a.id} a={a} />)}</View>
+      <View style={styles.grid}>
+        {items.map((item) => <View key={item.id} style={styles.cell}><ListingCard item={item} width="100%" /></View>)}
+      </View>
+      <LoadMore hasMore={hasMore} loading={loading && items.length > 0} onPress={loadMore} />
+      {!loading && items.length === 0 && <EmptyState text="ما في منتجات معروضة هسه" icon="cube-outline" />}
       {isLive && <ReportButton storeId={id} label="بلّغ عن هالمتجر" />}
     </Screen>
   );
@@ -87,5 +92,6 @@ const styles = StyleSheet.create({
   stats: { flexDirection: 'row', justifyContent: 'space-around', marginTop: space(4) },
   stat: { alignItems: 'center', gap: 2, flex: 1 },
   actions: { flexDirection: 'row', gap: space(3), marginTop: space(4) },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: space(3) },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -space(1.5) },
+  cell: { width: '50%', padding: space(1.5) },
 });

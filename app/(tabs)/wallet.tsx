@@ -68,7 +68,7 @@ export default function WalletScreen() {
   }
   const total = sum.available + sum.escrow + sum.pending + sum.withdrawing;
   return (
-    <Screen>
+    <Screen onRefresh={() => Promise.all([reloadLedger(), reloadSummary()])}>
       <ScreenHeader title={ar.wallet.title} back={false} />
       <Card glow style={styles.balance}>
         <Image source={require('../../assets/x/wallet.png')} style={styles.walletIcon} contentFit="contain" />

@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Field, OrderCard, requireAuth } from '../../src/components/kit';
 import { Button, Card, Label, Num, Screen, ScreenHeader, SectionTitle, money } from '../../src/components/ui';
@@ -59,8 +59,9 @@ function SellerDashboard() {
     try { await fn(); await Promise.all([reload(), reloadStats()]); } catch (e) { setError(errorText(e)); }
   };
 
+  useFocusEffect(useCallback(() => { reload(); reloadStats(); }, [reload, reloadStats]));
   return (
-    <Screen>
+    <Screen onRefresh={() => Promise.all([reload(), reloadStats(), reloadBan()])}>
       <ScreenHeader title={ar.seller.title} />
       {ban && <BanCard ban={ban} onDone={reloadBan} />}
 

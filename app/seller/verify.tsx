@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Field, requireAuth } from '../../src/components/kit';
 import { Button, Card, Label, Screen, ScreenHeader } from '../../src/components/ui';
-import { fetchMyStoreIdentity, submitVerification } from '../../src/data/api';
+import { fetchMyStoreIdentity, fetchMyVerificationStatus, submitVerification } from '../../src/data/api';
 import { countryName, INTERNATIONAL_PRICE_CAP, LOCAL_COUNTRY } from '../../src/data/countries';
 import { useAuth } from '../../src/lib/auth';
 import { errorText } from '../../src/lib/errors';
@@ -37,6 +37,7 @@ function Slot({ label, hint, done, preview, icon, onPick }: {
 function VerifyScreen() {
   const { profile } = useAuth();
   const { data: store } = useQuery(() => fetchMyStoreIdentity(profile?.store_id), null, [profile?.store_id]);
+  const { data: vStatus } = useQuery(fetchMyVerificationStatus, null as string | null);
   const [legalName, setLegalName] = useState('');
   const [nid, setNid] = useState('');
   const [doc, setDoc] = useState<Picked | null>(null);
@@ -83,10 +84,28 @@ function VerifyScreen() {
     );
   }
 
+  if (vStatus === 'pending' && !msg?.ok) {
+    return (
+      <Screen>
+        <ScreenHeader title="توثيق المتجر" />
+        <Card style={[styles.intro, { borderColor: colors.gold }]}>
+          <Ionicons name="time-outline" size={30} color={colors.gold} />
+          <Label size={15} weight="heavy" style={{ flex: 1 }}>طلب التوثيق عند الإدارة. بيوصلك إشعار بالنتيجة.</Label>
+        </Card>
+      </Screen>
+    );
+  }
+
   const international = store && store.country !== LOCAL_COUNTRY;
   return (
     <Screen>
       <ScreenHeader title="توثيق المتجر" />
+      {vStatus === 'rejected' && (
+        <Card style={{ borderColor: colors.danger, gap: space(1), marginBottom: space(3) }}>
+          <Label size={14} weight="heavy" color={colors.danger}>انرفض طلب التوثيق السابق</Label>
+          <Label size={12} color={colors.textSoft}>تأكد إنه الصورة واضحة، والاسم والرقم مطابقين للهوية، وإنك قرأت التعهد كامل بالفيديو.</Label>
+        </Card>
+      )}
       <Card style={styles.intro}>
         <Ionicons name="shield-checkmark" size={28} color={colors.gold} />
         <Label size={13} color={colors.textSoft} style={{ flex: 1 }}>

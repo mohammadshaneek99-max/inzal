@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useAuth } from './auth';
 
 // The cart lives on the phone. It only remembers what the buyer picked; prices, stock and the
 // balance are re-checked by the server at checkout (checkout_cart), which is the only place money moves.
@@ -51,6 +52,15 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setLines(next);
     AsyncStorage.setItem(KEY, JSON.stringify(next)).catch(() => {});
   }, []);
+
+  // Signing out empties the cart, so the next person on a shared phone starts clean.
+  const { session } = useAuth();
+  const uid = session?.user.id ?? null;
+  const lastUid = useRef<string | null>(null);
+  useEffect(() => {
+    if (lastUid.current && !uid) save([]);
+    lastUid.current = uid;
+  }, [uid, save]);
 
   const value = useMemo<State>(() => ({
     lines,

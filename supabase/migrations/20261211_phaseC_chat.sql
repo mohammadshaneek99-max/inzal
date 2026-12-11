@@ -57,3 +57,38 @@ begin
   return null;
 end;
 $$;
+
+-- «آخر ظهور» instead of a fake «متصل الآن»: the app touches the owner's store at most every 5 minutes.
+alter table public.stores add column if not exists last_active_at timestamptz;
+create or replace function public.touch_activity()
+returns void language sql security definer set search_path to '' as $$
+  update public.stores set last_active_at = now()
+  where owner_id = (select auth.uid()) and (last_active_at is null or last_active_at < now() - interval '5 minutes');
+$$;
+revoke all on function public.touch_activity() from public, anon;
+grant execute on function public.touch_activity() to authenticated;
+
+-- Favorites: one toggle (the table only allows read/delete directly).
+create or replace function public.toggle_favorite(p_listing_id uuid)
+returns boolean language plpgsql security definer set search_path to '' as $$
+declare uid uuid := private.require_user();
+begin
+  if exists (select 1 from public.favorites where user_id = uid and listing_id = p_listing_id) then
+    delete from public.favorites where user_id = uid and listing_id = p_listing_id;
+    return false;
+  end if;
+  insert into public.favorites (user_id, listing_id) values (uid, p_listing_id);
+  return true;
+end $$;
+revoke all on function public.toggle_favorite(uuid) from public, anon;
+grant execute on function public.toggle_favorite(uuid) to authenticated;
+
+-- The seller sees where their identity check stands (pending / approved / rejected).
+create or replace function public.my_verification_status()
+returns text language sql stable security definer set search_path to '' as $$
+  select v.status::text from private.store_verifications v
+  join public.stores s on s.id = v.store_id
+  where s.owner_id = (select auth.uid());
+$$;
+revoke all on function public.my_verification_status() from public, anon;
+grant execute on function public.my_verification_status() to authenticated;

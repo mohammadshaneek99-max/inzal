@@ -48,7 +48,7 @@ export default function MoreScreen() {
           {hasStore
             ? <MenuRow icon="storefront" label={ar.more.myStore} tone="gold" onPress={() => router.push('/seller')} />
             : <MenuRow icon="storefront" label={ar.more.openStore} tone="gold" onPress={() => router.push('/apply')} />}
-          <MenuRow icon="heart" label={ar.more.favorites} />
+          <MenuRow icon="heart" label={ar.more.favorites} onPress={() => router.push(session ? '/favorites' : '/login')} />
         </Card>
       )}
       {isAdmin && !needsSignIn && (

@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Card, IconButton, Label, Num, Pill, Rating, Screen, SectionTitle, VerifiedBadge, money } from '../../src/components/ui';
-import { emptyWallet, fetchOffers, fetchTopStores, fetchWallet, type ListingCardData } from '../../src/data/api';
+import { emptyWallet, fetchOffers, fetchTopStores, lastSeenText, fetchWallet, type ListingCardData } from '../../src/data/api';
 import { Countdown, ListingCard } from '../../src/components/ListingCard';
 import { categoryIcons, categoryOrder, type CategoryKey } from '../../src/data/mock';
 import { useAuth } from '../../src/lib/auth';
@@ -35,13 +36,14 @@ export default function Home() {
   const { session } = useAuth();
   const { unread } = useNotifications();
   const cart = useCart();
-  const { data: wallet } = useQuery(() => fetchWallet(session?.user.id), emptyWallet, [session?.user.id]);
-  const { data: stores } = useQuery(fetchTopStores, []);
-  const { data: offers } = useQuery(fetchOffers, [] as ListingCardData[]);
-  const store = stores[0];
+  const { data: wallet, reload: reloadWallet } = useQuery(() => fetchWallet(session?.user.id), emptyWallet, [session?.user.id]);
+  const { data: stores, reload: reloadStores } = useQuery(fetchTopStores, []);
+  const { data: offers, reload: reloadOffers } = useQuery(fetchOffers, [] as ListingCardData[]);
+  useFocusEffect(useCallback(() => { if (session) reloadWallet(); }, [session, reloadWallet]));
+  const [search, setSearch] = useState('');
   const showBalance = !isLive || !!session;
   return (
-    <Screen>
+    <Screen onRefresh={() => Promise.all([reloadWallet(), reloadStores(), reloadOffers()])}>
       <View style={styles.top}>
         {/* Cart on one side, notifications on the other, logo in the middle. */}
         <View>
@@ -59,7 +61,9 @@ export default function Home() {
 
       <View style={styles.search}>
         <Ionicons name="search" size={20} color={colors.muted} />
-        <TextInput placeholder={ar.searchPlaceholder} placeholderTextColor={colors.muted}
+        <TextInput placeholder={ar.searchPlaceholder} placeholderTextColor={colors.muted} returnKeyType="search"
+          value={search} onChangeText={setSearch}
+          onSubmitEditing={() => { if (search.trim()) router.push({ pathname: '/search', params: { q: search.trim() } }); }}
           style={styles.searchInput} accessibilityLabel={ar.searchPlaceholder} />
       </View>
 
@@ -79,22 +83,29 @@ export default function Home() {
         {categoryOrder.map((k) => <CategoryTile key={k} k={k} />)}
       </View>
 
-      {store && <>
-      <SectionTitle title={ar.home.onlineStores} leading={<View style={styles.liveDot} />} />
-      <Pressable accessibilityRole="button" accessibilityLabel={store.name} onPress={() => router.push(`/store/${store.id}`)}>
-        <Card style={styles.store}>
-          <Image source={store.image} style={styles.storeImage} contentFit="contain" />
-          <View style={{ flex: 1, gap: 4 }}>
-            <View style={styles.row}>
-              <Label size={16} weight="heavy">{store.name}</Label>
-              {store.verified && <VerifiedBadge />}
-            </View>
-            {store.rating > 0 ? <Rating value={store.rating} count={store.reviews} /> : <Label size={12} color={colors.muted}>متجر جديد</Label>}
-          </View>
-          <Pill tone="success">{ar.home.online}</Pill>
-          <Ionicons name="chevron-back" size={20} color={colors.muted} />
-        </Card>
-      </Pressable>
+      {stores.length > 0 && <>
+      <SectionTitle title="أبرز المتاجر" />
+      <View style={{ gap: space(2) }}>
+        {stores.slice(0, 4).map((store) => {
+          const seen = lastSeenText(store.lastActive);
+          return (
+            <Pressable key={store.id} accessibilityRole="button" accessibilityLabel={store.name} onPress={() => router.push(`/store/${store.id}`)}>
+              <Card style={styles.store}>
+                <Image source={store.image} style={styles.storeImage} contentFit="contain" />
+                <View style={{ flex: 1, gap: 4 }}>
+                  <View style={styles.row}>
+                    <Label size={16} weight="heavy">{store.name}</Label>
+                    {store.verified && <VerifiedBadge />}
+                  </View>
+                  {store.rating > 0 ? <Rating value={store.rating} count={store.reviews} /> : <Label size={12} color={colors.muted}>متجر جديد</Label>}
+                </View>
+                {seen && <Pill tone={seen === 'نشط الآن' ? 'success' : undefined}>{seen}</Pill>}
+                <Ionicons name="chevron-back" size={20} color={colors.muted} />
+              </Card>
+            </Pressable>
+          );
+        })}
+      </View>
       </>}
 
       {offers.length > 0 && <>

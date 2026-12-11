@@ -11,7 +11,7 @@ import { Button, Card, Label, Num, Pill, Screen, ScreenHeader, usd, VerifiedBadg
 import { ReportButton } from '../../src/components/ReportButton';
 import { askPushOnce } from '../../src/lib/push';
 import {
-  emptyWallet, fetchAdminListingHistory, firstLinkNames, startConversation, type FirstLink, fetchListing, fetchListingHistory, fetchRareItems, fetchWallet, placeOrder,
+  emptyWallet, fetchAdminListingHistory, firstLinkNames, isFavorite, lastSeenText, startConversation, toggleFavorite, type FirstLink, fetchListing, fetchListingHistory, fetchRareItems, fetchWallet, placeOrder,
   type AdminListingHistory, type ListingDetail, type RareItem,
 } from '../../src/data/api';
 import { gunLabel, linkLabels, type LinkKind } from '../../src/data/filters';
@@ -162,6 +162,13 @@ function ListingScreen() {
   const [playerUid, setPlayerUid] = useState('');
   const [qty, setQty] = useState(1);
   const [asking, setAsking] = useState(false);
+  const { data: favInit } = useQuery(() => isFavorite(uid, id), false, [uid, id]);
+  const [fav, setFav] = useState<boolean | null>(null);
+  const faved = fav ?? favInit;
+  const flipFav = async () => {
+    if (!session) { router.push({ pathname: '/login', params: { returnTo: `/listing/${id}` } }); return; }
+    try { setFav(await toggleFavorite(id)); } catch (e) { setError(errorText(e)); }
+  };
   const [popOpen, setPopOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -294,7 +301,12 @@ function ListingScreen() {
       )}
 
       <View style={{ gap: space(2), marginTop: space(4) }}>
-        <Label size={20} weight="heavy">{l.title}</Label>
+        <View style={styles.row}>
+          <Label size={20} weight="heavy" style={{ flex: 1 }}>{l.title}</Label>
+          <Pressable accessibilityRole="button" accessibilityLabel={faved ? 'شيل من المفضلة' : 'أضف للمفضلة'} onPress={flipFav} hitSlop={8}>
+            <Ionicons name={faved ? 'heart' : 'heart-outline'} size={26} color={faved ? colors.danger : colors.textSoft} />
+          </Pressable>
+        </View>
         <Num size={26} color={colors.gold}>{money(l.price)}</Num>
         <View style={styles.tags}>
           {l.ownershipVerified && <Pill tone="gold" icon="shield-checkmark">ملكية موثّقة</Pill>}
@@ -410,6 +422,7 @@ function ListingScreen() {
                 <Label size={16} weight="heavy">{l.storeName}</Label>
                 {l.storeVerified && <VerifiedBadge />}
               </View>
+              {lastSeenText(l.storeLastActive) && <Label size={12} color={lastSeenText(l.storeLastActive) === 'نشط الآن' ? colors.success : colors.muted}>{lastSeenText(l.storeLastActive)}</Label>}
               {(l.storeIdVerified || l.storeCountry !== 'JO') && (
                 <View style={styles.row}>
                   {l.storeIdVerified && <IdVerifiedTag />}
