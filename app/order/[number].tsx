@@ -7,7 +7,8 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { ConfirmDialog, EmptyState, Field, requireAuth, StatusPill } from '../../src/components/kit';
 import { Button, Card, Label, Num, Screen, ScreenHeader, money } from '../../src/components/ui';
 import {
-  acceptOrder, cancelOrder, confirmOrder, declineOrder, fetchOrder, fetchOrderAccountPlayerId, markDelivered, respondDispute, submitOrderReview, subscribeOrder,
+  acceptOrder, cancelOrder, confirmOrder, declineOrder, fetchOrder, fetchOrderAccountPlayerId, fetchOrderCounterparty, markDelivered, reportFraud, respondDispute, submitOrderReview, subscribeOrder,
+  type Counterparty,
   type OrderDetail,
 } from '../../src/data/api';
 import { checklistFor, stagesFor, type ChecklistItem, type Stage } from '../../src/data/escrow';
@@ -121,6 +122,66 @@ function DeliveryInfo({ o, accountId }: { o: OrderDetail; accountId: string | nu
 const REVIEW_TAGS = ['سريع بالتسليم', 'مطابق للوصف', 'تعامل محترم', 'بنصح فيه'];
 
 /** Shown to the buyer once the order is completed: stars, quick tags and an optional comment. */
+/** The other side's locked PUBG identity: match it in the game before delivering or confirming. */
+function CounterpartyCard({ orderId }: { orderId: string }) {
+  const { data: c } = useQuery(() => fetchOrderCounterparty(orderId), null as Counterparty | null, [orderId]);
+  const [copied, setCopied] = useState(false);
+  if (!c) return null;
+  const seller = c.role === 'seller';
+  return (
+    <Card style={{ gap: space(2), marginTop: space(4), borderColor: c.onHold ? colors.danger : colors.line }}>
+      <View style={styles.rowCenter}>
+        <Ionicons name="game-controller" size={18} color={colors.primary} />
+        <Label size={15} weight="heavy">{seller ? 'هوية البائع باللعبة' : 'هوية المشتري باللعبة'}</Label>
+        <View style={{ flex: 1 }} />
+        {c.verified && <View style={styles.rowCenter}><Ionicons name="shield-checkmark" size={14} color={colors.success} /><Label size={11} color={colors.success}>موثّق بالهوية</Label></View>}
+      </View>
+      <View style={styles.rowCenter}>
+        <Label size={13} color={colors.muted}>الـ ID</Label>
+        <View style={{ flex: 1 }} />
+        <Num size={16}>{c.playerId}</Num>
+        <Ionicons name="lock-closed" size={13} color={colors.gold} />
+        <Pressable accessibilityRole="button" accessibilityLabel="انسخ الـ ID" hitSlop={8}
+          onPress={() => { Clipboard.setStringAsync(c.playerId).catch(() => {}); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>
+          <Ionicons name={copied ? 'checkmark' : 'copy-outline'} size={16} color={copied ? colors.success : colors.icon} />
+        </Pressable>
+      </View>
+      <View style={styles.rowCenter}>
+        <Label size={13} color={colors.muted}>الاسم باللعبة</Label>
+        <View style={{ flex: 1 }} />
+        <Label size={15} weight="bold">{c.gameName}</Label>
+      </View>
+      <View style={styles.rowCenter}>
+        <Label size={13} color={colors.muted}>الليفل</Label>
+        <View style={{ flex: 1 }} />
+        <Num size={15} color={colors.gold}>{String(c.level)}</Num>
+      </View>
+      {c.names.length > 0 && <Label size={12} color={colors.warn}>{`أسماء قديمة: ${c.names.map((n) => n.name).join('، ')}`}</Label>}
+      {c.onHold && <Label size={12} weight="bold" color={colors.danger}>عليه بلاغ نصب مفتوح، الدعم بيراجعه.</Label>}
+      <Label size={12} color={colors.textSoft}>
+        {seller ? 'قبل ما تأكد الاستلام، تأكد باللعبة إنه نفس الـ ID والاسم.' : 'سلّم بس لهاد الـ ID باللعبة، وصوّر شاشة التسليم.'}
+      </Label>
+    </Card>
+  );
+}
+
+/** «بلّغ عن نصب» on a disputed order: the other side is held until support decides. */
+function FraudReport({ onSend, busy }: { onSend: (details: string) => void; busy: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [details, setDetails] = useState('');
+  if (!open) return <Button label="بلّغ عن نصب" icon="warning" variant="outline" onPress={() => setOpen(true)} />;
+  return (
+    <View style={{ gap: space(2) }}>
+      <Field label="شو صار؟" multiline value={details} onChangeText={setDetails} placeholder="مثلاً: دفعت وما سلّمني، وصار يحظرني باللعبة" />
+      <Label size={12} color={colors.muted}>الطرف الثاني بيتوقف مؤقتاً (ما بيسحب وما بيبيع) لحد قرار الدعم. البلاغ الكاذب بيأثر على حسابك.</Label>
+      <View style={{ flexDirection: 'row', gap: space(2) }}>
+        <Button label={busy ? '...' : 'أرسل البلاغ'} icon="send" style={{ flex: 2 }} onPress={busy || details.trim().length < 10 ? undefined : () => onSend(details.trim())} />
+        <Button label="تراجع" variant="outline" style={{ flex: 1 }} onPress={() => setOpen(false)} />
+      </View>
+    </View>
+  );
+}
+
 function ReviewCard({ orderId, onDone }: { orderId: string; onDone: () => void }) {
   const [rating, setRating] = useState(0);
   const [tags, setTags] = useState<string[]>([]);
@@ -261,6 +322,9 @@ function OrderScreen() {
           {o.conversationId && (
             <Button label="افتح محادثة النزاع" icon="chatbubbles" variant="outline" onPress={() => router.push(`/chat/${o.conversationId}`)} />
           )}
+          {(o.isBuyer || o.isSeller) && (o.fraudReported
+            ? <Label size={12} color={colors.warn}>في بلاغ نصب على هالطلب، والطرف الثاني موقوف مؤقتاً لحد قرار الدعم.</Label>
+            : <FraudReport onSend={(d) => act(() => reportFraud(o.id, d))} busy={busy} />)}
           {o.isSeller && !o.sellerResponse && (
             <View style={{ gap: space(2) }}>
               <Field label="ردّك على النزاع" multiline value={response} onChangeText={setResponse} placeholder="اشرح شو صار ومتى سلّمت" />
@@ -291,6 +355,8 @@ function OrderScreen() {
       </Card>
 
       <DeliveryInfo o={o} accountId={accountId} />
+
+      {(o.isBuyer || o.isSeller) && ['paid', 'accepted', 'delivered', 'disputed'].includes(o.status) && <CounterpartyCard orderId={o.id} />}
 
       <View style={{ marginTop: space(5) }}><Stepper stages={stages} /></View>
 
@@ -389,20 +455,20 @@ function OrderScreen() {
           <Card style={{ gap: space(3) }}>
             <Field label="ملاحظة التسليم للمشتري" multiline value={deliveryNote} onChangeText={setDeliveryNote}
               placeholder="شو سلّمت وكيف؟ مثال: بعتلك بيانات الحساب بالمحادثة، الإيميل الأساسي انفك." />
-            <Label size={12} color={colors.muted}>بتظهر للمشتري بشاشة الطلب، وبتنحسب إثبات تسليم إذا صار نزاع.</Label>
+            <Label size={12} color={colors.muted}>صوّر شاشة التسليم من الكاميرا (مثلاً شاشة الإرسال باللعبة). الصورة إلزامية وبتنحسب إثبات إذا صار نزاع.</Label>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
               {proofs.map((p) => <Image key={p.uri} source={{ uri: p.uri }} style={styles.proof} contentFit="cover" />)}
               {proofs.length < 4 && (
-                <Pressable accessibilityRole="button" accessibilityLabel="أرفق صور إثبات" style={styles.addProof}
-                  onPress={async () => { const picked = await pickMedia({ max: 4 - proofs.length }); setProofs((p) => [...p, ...picked].slice(0, 4)); }}>
-                  <Ionicons name="camera-outline" size={22} color={colors.icon} />
-                  <Label size={11} color={colors.textSoft} align="center">صور إثبات</Label>
+                <Pressable accessibilityRole="button" accessibilityLabel="صوّر التسليم" style={[styles.addProof, proofs.length === 0 && { borderColor: colors.primary }]}
+                  onPress={async () => { const picked = await pickMedia({ camera: true }); setProofs((p) => [...p, ...picked].slice(0, 4)); }}>
+                  <Ionicons name="camera" size={22} color={proofs.length === 0 ? colors.primary : colors.icon} />
+                  <Label size={11} color={colors.textSoft} align="center">صوّر التسليم</Label>
                 </Pressable>
               )}
             </View>
             <View style={{ flexDirection: 'row', gap: space(3) }}>
               <Button label={busy ? '...' : 'أكّد التسليم'} icon="checkmark" variant="gold" style={{ flex: 2 }}
-                onPress={busy || (deliveryNote.trim().length < 5 && proofs.length === 0) ? undefined : () => act(async () => {
+                onPress={busy || proofs.length === 0 ? undefined : () => act(async () => {
                   const paths: string[] = [];
                   for (const p of proofs) paths.push(await uploadFile('chat-media', o.conversationId ?? o.id, p));
                   await markDelivered(o.id, deliveryNote.trim(), paths);

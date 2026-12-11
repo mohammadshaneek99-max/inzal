@@ -606,10 +606,11 @@ export type OrderDetail = {
   /** The store owner viewing; admins and anyone else get a read-only screen. */
   isSeller: boolean;
   playerUid: string | null; quantity: number; deliverDeadline: string | null; reviewed: boolean;
+  /** A fraud report was filed on this disputed order (the other side is on hold). */
+  fraudReported?: boolean;
 };
 
 export async function fetchOrder(number: string, userId: string | undefined): Promise<OrderDetail | null> {
-  if (!userId) return null;
   if (!isLive) {
     const o = mock.order;
     return {
@@ -621,10 +622,11 @@ export async function fetchOrder(number: string, userId: string | undefined): Pr
       timeline: [...o.timeline], isSeller: false, playerUid: null, quantity: 1, deliverDeadline: null, reviewed: false,
     };
   }
+  if (!userId) return null;
   const { data, error } = await db().from('orders').select('*, store:stores(owner_id)').eq('number', number).maybeSingle();
   if (error) throw error;
   if (!data) return null;
-  const o = data as OrderDb & { store?: { owner_id: string } | null; player_uid?: string | null; quantity?: number; deliver_deadline?: string | null };
+  const o = data as OrderDb & { store?: { owner_id: string } | null; player_uid?: string | null; quantity?: number; deliver_deadline?: string | null; fraud_reported_at?: string | null };
   const isBuyer = o.buyer_id === userId;
   let reviewed = false;
   if (isBuyer && o.status === 'completed') {
@@ -638,6 +640,7 @@ export async function fetchOrder(number: string, userId: string | undefined): Pr
     id: o.id, number: o.number, title: o.listing_snapshot?.title ?? 'طلب', subtitle: o.listing_snapshot?.store_name ?? '',
     total: Number(o.total), status: o.status, isBuyer, isSeller: !isBuyer && o.store?.owner_id === userId,
     playerUid: o.player_uid ?? null, quantity: Number(o.quantity ?? 1), deliverDeadline: o.deliver_deadline ?? null, reviewed,
+    fraudReported: !!o.fraud_reported_at,
     image: mediaUrl(o.listing_snapshot?.cover_path, o.listing_snapshot?.category), conversationId: o.conversation_id, listingId: o.listing_id,
     deliveryMethod: o.delivery_method, deadline, inspectionHours, accepted: !!o.accepted_at,
     disputeUntil: o.dispute_until, disputeReason: o.dispute_reason, sellerResponse: o.seller_response,
@@ -680,6 +683,18 @@ async function uploadEvidence(files: Picked[]) {
 }
 export const openDispute = async (id: string, reason: string, files: Picked[] = []) =>
   rpc('open_dispute', { p_order_id: id, p_reason: reason, p_evidence_paths: await uploadEvidence(files) });
+/** Fraud report on a disputed order: the other side is put on hold until the dispute is decided. */
+export const reportFraud = (orderId: string, details: string) => rpc('report_fraud', { p_order: orderId, p_details: details });
+
+export type Counterparty = PlayerIdentity & { role: 'buyer' | 'seller'; verified: boolean; onHold: boolean };
+/** The other side of my order: their locked PUBG identity, to match in the game before delivering or confirming. */
+export async function fetchOrderCounterparty(orderId: string): Promise<Counterparty | null> {
+  if (!isLive) return { ...demoIdentity, role: 'seller', verified: true, onHold: false };
+  const { data, error } = await db().rpc('order_counterparty', { p_order: orderId });
+  if (error || !data) return null;
+  const d = data as Record<string, any>;
+  return { ...toIdentity(d)!, role: d.role, verified: !!d.verified, onHold: !!d.on_hold };
+}
 export const respondDispute = async (id: string, response: string, files: Picked[] = []) =>
   rpc('seller_respond_dispute', { p_order_id: id, p_response: response, p_evidence_paths: await uploadEvidence(files) });
 /** The game account's Player ID, shown to the buyer once the seller has accepted. */
@@ -1023,7 +1038,9 @@ function describeNotification(kind: string, p: Record<string, any>): { title: st
     case 'store_status': return { title: p.banned ? 'متجرك انحظر' : 'تحديث على متجرك', body: p.banned ? 'بتقدر تعترض خلال 3 أيام.' : '', href: '/seller' };
     case 'new_review': return { title: 'تقييم جديد على متجرك', body: p.rating ? `${p.rating} من 5` : '', href: '/seller' };
     case 'report_update': return { title: 'تحديث على بلاغك', body: p.reference_code ?? '', href: null };
-    case 'dispute_update': return { title: p.status === 'opened' ? 'انفتح نزاع' : 'تحديث على النزاع', body: `الطلب ${p.number ?? ''}`, href: order };
+    case 'dispute_update': return p.fraud_hold
+      ? { title: 'انفتح بلاغ نصب على طلب', body: `حسابك موقوف مؤقتاً (سحب وبيع جديد) لحد قرار الدعم بالطلب ${p.order_number ?? ''}. رد بالأدلة.`, href: p.order_number ? `/order/${p.order_number}` : order }
+      : { title: p.status === 'opened' ? 'انفتح نزاع' : 'تحديث على النزاع', body: `الطلب ${p.number ?? ''}`, href: order };
     case 'new_message': return { title: 'رسالة جديدة', body: 'عندك رسالة جديدة بالمحادثات.', href: p?.conversation_id ? `/chat/${p.conversation_id}` : null };
     case 'topup_update': return { title: p.status === 'confirmed' ? 'انضاف الرصيد' : p.status === 'rejected' ? 'انرفض طلب الشحن' : 'طلب شحن', body: p.reference ?? '', href: '/transactions' };
     case 'withdrawal_update': return { title: p.status === 'paid' ? 'انحوّل السحب' : 'تحديث على السحب', body: p.reference ?? '', href: '/transactions' };
