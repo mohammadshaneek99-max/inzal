@@ -92,7 +92,7 @@ function TelegramScreen() {
             <View style={styles.row}>
               <Pressable accessibilityRole="button" style={[styles.action, { backgroundColor: colors.primary }]}
                 onPress={() => router.push({ pathname: '/seller/new', params: { draft: d.id } })}>
-                <Ionicons name="create-outline" size={16} color={colors.text} /><Label size={13} weight="bold">كمّل ونشر</Label>
+                <Ionicons name="create-outline" size={16} color={colors.onPrimary} /><Label size={13} weight="bold" color={colors.onPrimary}>كمّل ونشر</Label>
               </Pressable>
               <Pressable accessibilityRole="button" style={[styles.action, { borderWidth: 1, borderColor: colors.danger }]} onPress={() => setDiscarding(d)}>
                 <Ionicons name="trash-outline" size={16} color={colors.danger} /><Label size={13} weight="bold" color={colors.danger}>احذف</Label>

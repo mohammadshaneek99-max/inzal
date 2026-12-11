@@ -39,7 +39,7 @@ function SecurityScreen() {
     <Screen>
       <ScreenHeader title="الأمان" />
       <Card style={styles.row}>
-        <Ionicons name="finger-print" size={24} color="#A78BFA" />
+        <Ionicons name="finger-print" size={24} color={colors.icon} />
         <View style={{ flex: 1, gap: 2 }}>
           <Label size={15} weight="bold">قفل التطبيق بالبصمة أو Face ID</Label>
           <Label size={12} color={colors.muted}>{lock.available ? 'بيطلب البصمة لما تفتح التطبيق.' : 'جهازك ما فيه بصمة أو Face ID مفعّلة.'}</Label>
@@ -49,7 +49,7 @@ function SecurityScreen() {
       </Card>
 
       <Card style={[styles.row, { marginTop: space(3) }]}>
-        <Ionicons name="call-outline" size={22} color="#A78BFA" />
+        <Ionicons name="call-outline" size={22} color={colors.icon} />
         <View style={{ flex: 1, gap: 2 }}>
           <Label size={15} weight="bold">توثيق رقم الهاتف</Label>
           <Label size={12} color={colors.muted}>بيحمي حسابك وبيرفع ثقة المتجر.</Label>

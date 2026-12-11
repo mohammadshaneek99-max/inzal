@@ -145,13 +145,13 @@ const styles = StyleSheet.create({
   glow: { shadowColor: '#F7B731', shadowOpacity: 0.5, shadowRadius: 7, shadowOffset: { width: 0, height: 0 }, elevation: 5 },
   badgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, alignItems: 'center' },
   collection: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' },
-  emblemPlate: { flex: 1, backgroundColor: '#120C2A', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  emblemPlate: { flex: 1, backgroundColor: colors.surfaceRaised, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   emblemCentre: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   emblemNum: {
     fontFamily: fonts.number, includeFontPadding: false, textAlign: 'center', writingDirection: 'ltr',
-    textShadowColor: 'rgba(10,4,36,0.95)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4, letterSpacing: -0.3,
+    textShadowColor: 'rgba(14,15,17,0.95)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4, letterSpacing: -0.3,
   },
-  plate: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#120C2A', borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4 },
+  plate: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.surfaceRaised, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4 },
   plateCompact: { paddingHorizontal: 7, paddingVertical: 2 },
   sep: { width: 1, height: 12, backgroundColor: colors.lineStrong, marginHorizontal: 2 },
   rare: {

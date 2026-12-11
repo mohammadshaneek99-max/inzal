@@ -63,8 +63,8 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
           <Ionicons name="lock-closed" size={48} color={colors.gold} />
           <Label size={18} weight="heavy" align="center">إنزال مقفول</Label>
           <Pressable accessibilityRole="button" onPress={unlock} style={styles.btn}>
-            <Ionicons name="finger-print" size={22} color={colors.text} />
-            <Label size={16} weight="heavy">افتح</Label>
+            <Ionicons name="finger-print" size={22} color={colors.onPrimary} />
+            <Label size={16} weight="heavy" color={colors.onPrimary}>افتح</Label>
           </Pressable>
         </View>
       )}

@@ -1,12 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { useState, type ComponentProps, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { Animated, Easing, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import * as Haptics from 'expo-haptics';
 import { useCurrency, formatMoney, formatUsd } from '../lib/currency';
 import { textAlignFor, type TextSide } from '../lib/rtl';
-import { colors, fonts, gradients, radius, shadow, space } from '../theme';
+import { colors, fonts, gradients, motion, radius, space } from '../theme';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -39,7 +40,7 @@ export function Price({ value, size = 18, color = colors.gold }: { value: number
   return <Num size={size} color={color}>{money(value)}</Num>;
 }
 
-/** Full-screen background with the soft purple glow at the top. */
+/** Full-screen flat background shared by every screen. */
 export function Screen({ children, scroll = true, footer, onRefresh }: {
   children: ReactNode; scroll?: boolean; footer?: ReactNode;
   /** Pull to refresh; the spinner stays until the promise settles. */
@@ -74,36 +75,38 @@ export function Card({ children, style, glow, active }: {
   children: ReactNode; style?: StyleProp<ViewStyle>; glow?: boolean; active?: boolean;
 }) {
   return (
-    <LinearGradient colors={gradients.card} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}
-      style={[styles.card, glow && shadow.glow, active && styles.cardActive, style]}>
+    // Flat surface; `glow` is kept for callers but no longer draws anything.
+    <View style={[styles.card, active && styles.cardActive, style]}>
       {children}
-    </LinearGradient>
+    </View>
   );
 }
 
 export function Button({ label, icon, onPress, style, variant = 'primary' }: {
   label: string; icon?: IconName; onPress?: () => void; style?: StyleProp<ViewStyle>; variant?: 'primary' | 'outline' | 'gold';
 }) {
-  const fg = variant === 'gold' ? '#1E1400' : variant === 'outline' ? '#C4B5FD' : colors.text;
-  const content = (
-    <View style={styles.btnRow}>
-      {icon && <Ionicons name={icon} size={20} color={fg} />}
-      <Label weight="heavy" size={17} color={fg}>{label}</Label>
-    </View>
-  );
+  const filled = variant !== 'outline';
+  const fg = filled ? colors.onPrimary : colors.text;
+  const scale = useRef(new Animated.Value(1)).current;
+  const to = (v: number, ms: number) =>
+    Animated.timing(scale, { toValue: v, duration: ms, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' }).start();
+  const press = onPress ? () => {
+    // A light tap on the main action, like the system buttons; nothing on the web.
+    if (filled && Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    onPress();
+  } : undefined;
   return (
     // A button without onPress is disabled: it says so to VoiceOver and looks faded.
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} disabled={!onPress}
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={press} disabled={!onPress}
       accessibilityState={{ disabled: !onPress }}
-      style={({ pressed }) => [{ opacity: !onPress ? 0.45 : pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.985 : 1 }] }, style]}>
-      {variant === 'outline' ? (
-        <View style={[styles.btn, styles.btnOutline]}>{content}</View>
-      ) : (
-        <LinearGradient colors={variant === 'gold' ? gradients.gold : gradients.primary} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-          style={[styles.btn, variant === 'gold' ? shadow.gold : shadow.glow]}>
-          {content}
-        </LinearGradient>
-      )}
+      onPressIn={() => to(motion.pressScale, motion.pressIn)} onPressOut={() => to(1, motion.pressOut)} style={style}>
+      <Animated.View style={[styles.btn, filled ? styles.btnFilled : styles.btnOutline,
+        { opacity: onPress ? 1 : 0.45, transform: [{ scale }] }]}>
+        <View style={styles.btnRow}>
+          {icon && <Ionicons name={icon} size={20} color={fg} />}
+          <Label weight="heavy" size={17} color={fg}>{label}</Label>
+        </View>
+      </Animated.View>
     </Pressable>
   );
 }
@@ -148,7 +151,7 @@ export function Pill({ children, tone = 'primary', icon, center }: {
   children: string; tone?: 'primary' | 'success' | 'gold'; icon?: IconName; center?: boolean;
 }) {
   const bg = tone === 'success' ? colors.successSoft : tone === 'gold' ? colors.goldSoft : colors.primarySoft;
-  const fg = tone === 'success' ? colors.success : tone === 'gold' ? colors.gold : '#C4B5FD';
+  const fg = tone === 'success' ? colors.success : tone === 'gold' ? colors.gold : colors.icon;
   const border = tone === 'success' ? 'rgba(34,197,94,0.5)' : tone === 'gold' ? 'rgba(247,183,49,0.5)' : colors.lineStrong;
   return (
     <View style={[styles.pill, { backgroundColor: bg, borderColor: border }, center && { alignSelf: 'center' }]}>
@@ -173,10 +176,11 @@ export function Rating({ value, count }: { value: number; count: string }) {
 }
 
 export const styles = StyleSheet.create({
-  card: { borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line, padding: space(4) },
+  card: { borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, padding: space(4) },
   cardActive: { borderColor: colors.primaryBright, borderWidth: 1.5 },
   btn: { minHeight: 54, borderRadius: radius.md, paddingHorizontal: space(5), alignItems: 'center', justifyContent: 'center' },
-  btnOutline: { borderWidth: 1.5, borderColor: colors.primaryBright, backgroundColor: 'rgba(124,58,237,0.08)' },
+  btnOutline: { borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface },
+  btnFilled: { backgroundColor: colors.primary },
   btnRow: { flexDirection: 'row', alignItems: 'center', gap: space(2) },
   iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', gap: space(1), height: 56, marginHorizontal: -space(2) },

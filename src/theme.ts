@@ -1,36 +1,45 @@
-// Design tokens taken from the approved mock-up (ChatGPT round, 2026-12-10).
+// Design tokens: graphite + PUBG yellow (research round, 2026-12-11).
+// Flat surfaces, one accent, no glow and no gradients in the interface; depth comes from a
+// slightly lighter surface. Yellow fills only the main action and the active tab.
 export const colors = {
-  bg: '#0D0920',
-  bgTop: '#1A1040',
-  surface: '#161130',
-  surfaceRaised: '#1E1740',
-  surfaceHigh: '#2A2150',
-  line: 'rgba(150, 120, 255, 0.14)',
-  lineStrong: 'rgba(150, 120, 255, 0.34)',
-  primary: '#7C3AED',
-  primaryBright: '#8B5CF6',
-  primarySoft: 'rgba(124, 58, 237, 0.20)',
-  gold: '#F7B731',
-  goldSoft: 'rgba(247, 183, 49, 0.14)',
-  success: '#22C55E',
-  successSoft: 'rgba(34, 197, 94, 0.14)',
-  danger: '#F04B5B',
-  dangerSoft: 'rgba(240, 75, 91, 0.14)',
-  warn: '#F5A524',
-  warnSoft: 'rgba(245, 165, 36, 0.10)',
-  text: '#FFFFFF',
-  textSoft: '#D9D3F5',
-  muted: '#8F87B5',
+  bg: '#0E0F11',
+  bgTop: '#0E0F11',
+  surface: '#17191C',
+  surfaceRaised: '#202327',
+  surfaceHigh: '#2A2E33',
+  line: '#2B2F34',
+  lineStrong: '#3A3F46',
+  primary: '#F5B31B',
+  primaryBright: '#F5B31B',
+  primaryPressed: '#D9990F',
+  primarySoft: 'rgba(245, 179, 27, 0.14)',
+  onPrimary: '#14110A',
+  gold: '#F3D08A',
+  goldSoft: 'rgba(243, 208, 138, 0.12)',
+  success: '#34C77B',
+  successSoft: 'rgba(52, 199, 123, 0.14)',
+  danger: '#FF5A52',
+  dangerSoft: 'rgba(255, 90, 82, 0.14)',
+  warn: '#FF8A3D',
+  warnSoft: 'rgba(255, 138, 61, 0.10)',
+  text: '#F5F5F2',
+  textSoft: '#A9ADB3',
+  muted: '#7D838B',
+  /** Line icons that decorate a row or a field. */
+  icon: '#C7CBD1',
+  tabBar: '#121416',
+  /** Dark veil over photos (offer timers, sold items). */
+  scrim: 'rgba(14, 15, 17, 0.6)',
 } as const;
 
 export const gradients = {
-  primary: ['#8B5CF6', '#6D28D9'] as const,
-  screen: ['#1A1040', '#0D0920'] as const,
-  card: ['#1F1744', '#151030'] as const,
-  gold: ['#FFD25E', '#F2A516'] as const,
+  primary: [colors.primary, colors.primary] as const,
+  screen: [colors.bg, colors.bg] as const,
+  card: [colors.surface, colors.surface] as const,
+  gold: [colors.primary, colors.primary] as const,
 };
 
-export const radius = { sm: 10, md: 14, lg: 18, xl: 22, pill: 999 } as const;
+export const radius = { sm: 10, md: 12, lg: 16, xl: 24, pill: 999 } as const;
 export const space = (n: number) => n * 4;
 
 export const fonts = {
@@ -40,19 +49,8 @@ export const fonts = {
   number: 'Inter_700Bold',
 } as const;
 
-export const shadow = {
-  glow: {
-    shadowColor: '#7C3AED',
-    shadowOpacity: 0.5,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 8,
-  },
-  gold: {
-    shadowColor: '#F7B731',
-    shadowOpacity: 0.35,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 8,
-  },
-} as const;
+const none = { shadowColor: 'transparent', shadowOpacity: 0, shadowRadius: 0, shadowOffset: { width: 0, height: 0 }, elevation: 0 };
+export const shadow = { glow: none, gold: none } as const;
+
+/** Motion, in milliseconds: short presses, native-length screen moves. */
+export const motion = { pressScale: 0.97, pressIn: 120, pressOut: 200, fade: 200 } as const;

@@ -10,7 +10,7 @@ export function Act({ label, tone, onPress }: { label: string; tone: 'ok' | 'no'
   const bg = tone === 'ok' ? colors.success : tone === 'no' ? 'transparent' : colors.primary;
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={[adminStyles.act, { backgroundColor: bg }, tone === 'no' && { borderWidth: 1, borderColor: colors.danger }]}>
-      <Label size={13} weight="bold" color={tone === 'no' ? colors.danger : colors.text} align="center">{label}</Label>
+      <Label size={13} weight="bold" color={tone === 'no' ? colors.danger : tone === 'ok' ? colors.text : colors.onPrimary} align="center">{label}</Label>
     </Pressable>
   );
 }

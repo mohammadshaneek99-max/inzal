@@ -98,7 +98,7 @@ function WithdrawScreen() {
             {withdrawMethods.map((m) => (
               <Pressable key={m.key} accessibilityRole="radio" accessibilityState={{ selected: provider === m.key }} onPress={() => setProvider(m.key)}>
                 <Card active={provider === m.key} style={styles.method}>
-                  <Ionicons name={m.channel === 'usdt' ? 'logo-usd' : 'phone-portrait-outline'} size={22} color="#A78BFA" />
+                  <Ionicons name={m.channel === 'usdt' ? 'logo-usd' : 'phone-portrait-outline'} size={22} color={colors.icon} />
                   <View style={{ flex: 1, gap: 2 }}>
                     <Label size={15} weight="bold">{m.name}</Label>
                     <Label size={12} color={colors.muted}>{`${feeText(m)} • أقل سحب $${m.withdrawMin}${m.eta ? ` • ${m.eta}` : ''}`}</Label>
@@ -131,7 +131,7 @@ function WithdrawScreen() {
       ) : (
         <>
           <Card style={[styles.method, { marginTop: space(5) }]}>
-            <Ionicons name={current?.channel === 'usdt' ? 'logo-usd' : 'phone-portrait-outline'} size={22} color="#A78BFA" />
+            <Ionicons name={current?.channel === 'usdt' ? 'logo-usd' : 'phone-portrait-outline'} size={22} color={colors.icon} />
             <View style={{ flex: 1, gap: 2 }}>
               <Label size={14} weight="bold">{current?.name ?? 'وجهة السحب'}</Label>
               <Num size={13} color={colors.textSoft}>{dest!.destination}</Num>

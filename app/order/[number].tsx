@@ -109,7 +109,7 @@ function DeliveryInfo({ o, accountId }: { o: OrderDetail; accountId: string | nu
           <Num size={18} color={colors.gold} style={{ flex: 1 }}>{o.playerUid}</Num>
           <Pressable accessibilityRole="button" accessibilityLabel="انسخ الـ Player ID" style={styles.copyBtn}
             onPress={async () => { await Clipboard.setStringAsync(o.playerUid ?? ''); setCopied(true); setTimeout(() => setCopied(false), 1800); }}>
-            <Ionicons name={copied ? 'checkmark' : 'copy-outline'} size={20} color="#C4B5FD" />
+            <Ionicons name={copied ? 'checkmark' : 'copy-outline'} size={20} color={colors.icon} />
           </Pressable>
         </View>
       )}
@@ -235,7 +235,7 @@ function OrderScreen() {
         </View>
         <StatusPill status={o.status} />
         <Pressable accessibilityRole="button" accessibilityLabel={ar.order.copy} onPress={copy} style={styles.copyBtn}>
-          <Ionicons name={copied ? 'checkmark' : 'copy-outline'} size={20} color="#C4B5FD" />
+          <Ionicons name={copied ? 'checkmark' : 'copy-outline'} size={20} color={colors.icon} />
         </Pressable>
       </Card>
 
@@ -268,7 +268,7 @@ function OrderScreen() {
                 {evidence.length < 6 && (
                   <Pressable accessibilityRole="button" accessibilityLabel="أرفق صور دليل" style={styles.addProof}
                     onPress={async () => { const picked = await pickMedia({ max: 6 - evidence.length }); setEvidence((p) => [...p, ...picked].slice(0, 6)); }}>
-                    <Ionicons name="images-outline" size={22} color="#A78BFA" />
+                    <Ionicons name="images-outline" size={22} color={colors.icon} />
                     <Label size={11} color={colors.textSoft} align="center">صور دليل</Label>
                   </Pressable>
                 )}
@@ -394,7 +394,7 @@ function OrderScreen() {
               {proofs.length < 4 && (
                 <Pressable accessibilityRole="button" accessibilityLabel="أرفق صور إثبات" style={styles.addProof}
                   onPress={async () => { const picked = await pickMedia({ max: 4 - proofs.length }); setProofs((p) => [...p, ...picked].slice(0, 4)); }}>
-                  <Ionicons name="camera-outline" size={22} color="#A78BFA" />
+                  <Ionicons name="camera-outline" size={22} color={colors.icon} />
                   <Label size={11} color={colors.textSoft} align="center">صور إثبات</Label>
                 </Pressable>
               )}
@@ -452,7 +452,7 @@ const styles = StyleSheet.create({
   delivery: { gap: space(2), marginTop: space(4), borderColor: colors.success + '55' },
   info: { gap: space(2), marginTop: space(3) },
   tag: { paddingHorizontal: space(3), paddingVertical: space(2), borderRadius: radius.pill, borderWidth: 1, borderColor: colors.line },
-  tagOn: { backgroundColor: colors.primary, borderColor: colors.primaryBright },
+  tagOn: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
   item: { flexDirection: 'row', alignItems: 'center', gap: space(3), marginTop: space(3) },
   itemImage: { width: 84, height: 84, borderRadius: radius.md },
 });

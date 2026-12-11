@@ -26,7 +26,7 @@ function TxRow({ t, methods }: { t: Transaction; methods: PaymentMethod[] }) {
     <Card style={{ gap: space(2) }}>
       <View style={styles.row}>
         <View style={[styles.icon, { backgroundColor: topup ? colors.successSoft : colors.primarySoft }]}>
-          <Ionicons name={topup ? 'arrow-down' : 'arrow-up'} size={18} color={topup ? colors.success : '#A78BFA'} />
+          <Ionicons name={topup ? 'arrow-down' : 'arrow-up'} size={18} color={topup ? colors.success : colors.icon} />
         </View>
         <View style={{ flex: 1, gap: 2 }}>
           <Label size={15} weight="bold">{`${topup ? 'شحن' : 'سحب'} • ${method}`}</Label>

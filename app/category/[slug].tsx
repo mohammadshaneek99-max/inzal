@@ -86,8 +86,8 @@ function CategoryBrowse({ k }: { k: CategoryKey }) {
           placeholderTextColor={colors.muted} style={styles.input} accessibilityLabel={ar.searchPlaceholder} returnKeyType="search" />
         <Pressable accessibilityRole="button" accessibilityLabel={`الفلاتر${active ? `، ${active} مفعّلة` : ''}`}
           onPress={() => setSheet(true)} hitSlop={8} style={styles.filterBtn}>
-          <Ionicons name="options-outline" size={22} color="#A78BFA" />
-          {active > 0 && <View style={styles.badge}><Num size={10}>{active}</Num></View>}
+          <Ionicons name="options-outline" size={22} color={colors.icon} />
+          {active > 0 && <View style={styles.badge}><Num size={10} color={colors.onPrimary}>{active}</Num></View>}
         </Pressable>
       </View>
 

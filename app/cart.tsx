@@ -111,7 +111,7 @@ export default function CartScreen() {
               <Ionicons name="wallet-outline" size={22} color={colors.warn} />
               <Label size={13} color={colors.textSoft} style={{ flex: 1 }}>{`رصيدك ${money(wallet.available)}، وناقصك ${money(shortBy)}.`}</Label>
               <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/topup', params: { returnTo: '/cart', need: shortBy.toFixed(2) } })} style={styles.topup}>
-                <Label size={13} weight="heavy" color="#1E1400">اشحن</Label>
+                <Label size={13} weight="heavy" color={colors.onPrimary}>اشحن</Label>
               </Pressable>
             </Card>
           )}
@@ -127,7 +127,7 @@ export default function CartScreen() {
       {groups.map((g) => (
         <View key={g.storeId} style={{ gap: space(2), marginBottom: space(4) }}>
           <View style={styles.storeRow}>
-            <Ionicons name="storefront-outline" size={18} color="#A78BFA" />
+            <Ionicons name="storefront-outline" size={18} color={colors.icon} />
             <Label size={15} weight="heavy" style={{ flex: 1 }} numberOfLines={1}>{g.storeName}</Label>
           </View>
           {g.lines.map((l) => {

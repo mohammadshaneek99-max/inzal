@@ -100,7 +100,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: space(2), height: 60, paddingHorizontal: space(2),
     borderRadius: radius.md, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.gold + '55',
   },
-  copyBtn: { width: 40, height: 40, borderRadius: radius.sm, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  copyBtn: { width: 40, height: 40, borderRadius: radius.sm, backgroundColor: colors.surfaceHigh, alignItems: 'center', justifyContent: 'center' },
   proofBox: {
     alignItems: 'center', justifyContent: 'center', gap: space(2), minHeight: 110, padding: space(3), borderRadius: radius.md,
     borderWidth: 1, borderStyle: 'dashed', borderColor: colors.line, backgroundColor: colors.bg,

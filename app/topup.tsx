@@ -86,7 +86,7 @@ function AgentForm({ agent, onDone, methodName }: { agent: Agent; onDone: (ref: 
     <Card style={{ gap: space(4), marginTop: space(3) }}>
       {agent.instructions && (
         <View style={styles.instructions}>
-          <Ionicons name="information-circle" size={20} color="#A78BFA" />
+          <Ionicons name="information-circle" size={20} color={colors.icon} />
           <Label size={13} color={colors.textSoft} style={{ flex: 1 }}>{agent.instructions}</Label>
         </View>
       )}
@@ -318,17 +318,17 @@ function Topup() {
             <Label size={12} color={colors.textSoft}>المنتج مش محجوز. لما يوصل الرصيد ارجع واضغط شراء.</Label>
           </View>
           <Pressable accessibilityRole="button" onPress={goBack} style={styles.returnBtn}>
-            <Label size={13} weight="heavy" color={colors.text}>رجوع للمنتج</Label>
+            <Label size={13} weight="heavy" color={colors.onPrimary}>رجوع للمنتج</Label>
           </Pressable>
         </Card>
       )}
       <View style={styles.methods}>
         <MethodCard active={method === 'cliq'} onPress={() => setMethod('cliq')} title="كليك" sub="(بنوك، زين كاش، أورنج موني)"
-          icon={<Ionicons name="phone-portrait-outline" size={38} color="#A78BFA" />} />
+          icon={<Ionicons name="phone-portrait-outline" size={38} color={colors.icon} />} />
         <MethodCard active={method === 'usdt'} onPress={() => setMethod('usdt')} title={ar.topup.usdt} sub={ar.topup.usdtSub}
           icon={<View style={styles.tether}><Label size={22} weight="heavy" align="center">₮</Label></View>} />
         {agentsEnabled && <MethodCard active={method === 'agents'} onPress={() => setMethod('agents')} title={ar.topup.agents} sub={ar.topup.agentsSub}
-          icon={<Ionicons name="people" size={38} color="#A78BFA" />} />}
+          icon={<Ionicons name="people" size={38} color={colors.icon} />} />}
       </View>
 
       {method === 'cliq' && (cliq ? <CliqForm deposit={cliq} /> : !cliqLoading && (
@@ -386,7 +386,7 @@ function Topup() {
               <Label size={14} weight="bold">{m.name}</Label>
               <Label size={12} color={colors.muted}>
                 {m.active && m.topup
-                  ? `${m.topupFeePercent > 0 ? `عمولة ${m.topupFeePercent}%` : 'بدون عمولة'} • أقل شحن $${m.topupMin}${m.eta ? ` • ${m.eta}` : ''}`
+                  ? `${m.topupFeePercent > 0 ? `عمولة ${m.topupFeePercent}%` : 'عمولة نص دولار تحت $10، ودولار على كل $100'} • أقل شحن $${m.topupMin}${m.eta ? ` • ${m.eta}` : ''}`
                   : m.note ?? 'قريباً'}
               </Label>
             </View>
@@ -417,7 +417,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: space(2), paddingStart: space(3), paddingEnd: space(1), height: 50,
     borderRadius: radius.md, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line,
   },
-  copyBtn: { width: 40, height: 40, borderRadius: radius.sm, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  copyBtn: { width: 40, height: 40, borderRadius: radius.sm, backgroundColor: colors.surfaceHigh, alignItems: 'center', justifyContent: 'center' },
   proofBox: {
     alignItems: 'center', justifyContent: 'center', gap: space(2), minHeight: 110, padding: space(3), borderRadius: radius.md,
     borderWidth: 1, borderStyle: 'dashed', borderColor: colors.line, backgroundColor: colors.bg,

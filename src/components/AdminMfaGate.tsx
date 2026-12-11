@@ -77,7 +77,7 @@ export function AdminMfaGate({ title, children }: { title: string; children: Rea
       {stage.kind === 'loading' ? <ActivityIndicator color={colors.primary} style={{ marginTop: space(10) }} /> : (
         <Card style={styles.card}>
           <View style={styles.head}>
-            <Ionicons name="shield-checkmark" size={28} color="#A78BFA" />
+            <Ionicons name="shield-checkmark" size={28} color={colors.icon} />
             <Label size={17} weight="heavy">التحقق بخطوتين للإدارة</Label>
           </View>
           {stage.kind === 'enroll' ? (

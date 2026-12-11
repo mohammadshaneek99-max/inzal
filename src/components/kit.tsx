@@ -15,12 +15,12 @@ import { errorText } from '../lib/errors';
 
 const statusTone: Record<OrderStatus, { fg: string; bg: string; icon: IconName }> = {
   paid: { fg: colors.warn, bg: colors.warnSoft, icon: 'hourglass-outline' },
-  accepted: { fg: '#A78BFA', bg: colors.primarySoft, icon: 'sync-outline' },
+  accepted: { fg: colors.icon, bg: colors.primarySoft, icon: 'sync-outline' },
   delivered: { fg: colors.success, bg: colors.successSoft, icon: 'checkmark' },
   completed: { fg: colors.success, bg: colors.successSoft, icon: 'checkmark-done' },
   disputed: { fg: colors.danger, bg: colors.dangerSoft, icon: 'alert-circle-outline' },
-  refunded: { fg: colors.muted, bg: 'rgba(143,135,181,0.14)', icon: 'return-down-back' },
-  cancelled: { fg: colors.muted, bg: 'rgba(143,135,181,0.14)', icon: 'close' },
+  refunded: { fg: colors.muted, bg: 'rgba(125,131,139,0.14)', icon: 'return-down-back' },
+  cancelled: { fg: colors.muted, bg: 'rgba(125,131,139,0.14)', icon: 'close' },
 };
 
 export function StatusPill({ status }: { status: OrderStatus }) {
@@ -138,7 +138,7 @@ export function Chip({ label, active, onPress, icon }: { label: string; active?:
 export function MenuRow({ icon, label, onPress, tone, trailing }: {
   icon: IconName; label: string; onPress?: () => void; tone?: 'danger' | 'gold'; trailing?: string;
 }) {
-  const c = tone === 'danger' ? colors.danger : tone === 'gold' ? colors.gold : '#A78BFA';
+  const c = tone === 'danger' ? colors.danger : tone === 'gold' ? colors.gold : colors.icon;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.menuRow}>
       <View style={[styles.menuIcon, { backgroundColor: c + '22' }]}><Ionicons name={icon} size={20} color={c} /></View>
@@ -165,7 +165,7 @@ const styles = StyleSheet.create({
   input: { flex: 1, minWidth: 0, color: colors.text, fontFamily: fonts.regular, fontSize: 15, textAlign: textStart, outlineStyle: 'none' } as never,
   seg: { flexDirection: 'row', backgroundColor: colors.surface, borderRadius: radius.md, padding: 4, borderWidth: 1, borderColor: colors.line },
   segItem: { flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, height: 42, borderRadius: radius.sm },
-  segOn: { backgroundColor: colors.primary },
+  segOn: { backgroundColor: colors.surfaceHigh },
   badge: { minWidth: 20, height: 20, borderRadius: 10, backgroundColor: colors.danger, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   order: { flexDirection: 'row', alignItems: 'center', gap: space(3), padding: space(3) },
@@ -174,13 +174,13 @@ const styles = StyleSheet.create({
   accImageWrap: { height: 120, backgroundColor: colors.surfaceRaised },
   rankTag: {
     position: 'absolute', top: space(2), start: space(2), paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill,
-    backgroundColor: 'rgba(13,9,32,0.8)', borderWidth: 1, borderColor: 'rgba(247,183,49,0.5)',
+    backgroundColor: 'rgba(14,15,17,0.85)', borderWidth: 1, borderColor: 'rgba(247,183,49,0.5)',
   },
   chip: {
     flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: space(3), borderRadius: radius.pill,
     backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line,
   },
-  chipOn: { backgroundColor: colors.primary, borderColor: colors.primaryBright },
+  chipOn: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
   menuRow: { flexDirection: 'row', alignItems: 'center', gap: space(3), paddingVertical: space(3) },
   menuIcon: { width: 38, height: 38, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
 });
@@ -189,11 +189,11 @@ const styles = StyleSheet.create({
 export function SignInPrompt({ text }: { text: string }) {
   return (
     <View style={{ alignItems: 'center', gap: space(4), marginTop: space(16), paddingHorizontal: space(6) }}>
-      <Ionicons name="lock-closed" size={44} color="#A78BFA" />
+      <Ionicons name="lock-closed" size={44} color={colors.icon} />
       <Label size={16} weight="bold" align="center">{text}</Label>
       <Pressable accessibilityRole="button" onPress={() => router.push('/login')}
         style={{ backgroundColor: colors.primary, paddingHorizontal: space(8), height: 48, borderRadius: radius.md, justifyContent: 'center' }}>
-        <Label size={16} weight="heavy">{ar.auth.login}</Label>
+        <Label size={16} weight="heavy" color={colors.onPrimary}>{ar.auth.login}</Label>
       </Pressable>
     </View>
   );
@@ -256,7 +256,7 @@ export function ConfirmDialog({ visible, title, message, confirmLabel, cancelLab
           <View style={{ flexDirection: 'row', gap: space(3), marginTop: space(2) }}>
             <Pressable accessibilityRole="button" onPress={onConfirm}
               style={[styles.dialogBtn, { backgroundColor: danger ? colors.danger : colors.primary }]}>
-              <Label size={15} weight="heavy" align="center">{confirmLabel}</Label>
+              <Label size={15} weight="heavy" align="center" color={danger ? colors.text : colors.onPrimary}>{confirmLabel}</Label>
             </Pressable>
             <Pressable accessibilityRole="button" onPress={onCancel} style={[styles.dialogBtn, styles.dialogCancel]}>
               <Label size={15} weight="bold" color={colors.textSoft} align="center">{cancelLabel}</Label>

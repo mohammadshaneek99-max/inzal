@@ -36,9 +36,9 @@ export default function ChatsScreen() {
                   </View>
                   <View style={styles.top}>
                     <Label size={13} color={c.unread ? colors.textSoft : colors.muted} numberOfLines={1} style={{ flex: 1 }}>{c.last}</Label>
-                    {c.unread > 0 && <View style={styles.badge}><Num size={11}>{c.unread}</Num></View>}
+                    {c.unread > 0 && <View style={styles.badge}><Num size={11} color={colors.onPrimary}>{c.unread}</Num></View>}
                   </View>
-                  {c.order && <Num size={11} color="#A78BFA">{c.order}</Num>}
+                  {c.order && <Num size={11} color={colors.icon}>{c.order}</Num>}
                 </View>
               </Card>
             )}

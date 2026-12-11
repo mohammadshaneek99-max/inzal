@@ -23,7 +23,7 @@ export function Countdown({ endsAt, compact }: { endsAt: string | null; compact?
 }
 
 export function DeliveryTag({ instant }: { instant: boolean }) {
-  const c = instant ? colors.success : '#A78BFA';
+  const c = instant ? colors.success : colors.icon;
   return (
     <View style={[styles.tag, { backgroundColor: instant ? colors.successSoft : colors.primarySoft }]}>
       <Ionicons name={instant ? 'flash' : 'hand-left-outline'} size={11} color={c} />
@@ -114,8 +114,8 @@ export function ListingCard({ item, width = 172, subtitle, extra }: { item: List
 
 const styles = StyleSheet.create({
   card: { padding: 0, overflow: 'hidden' },
-  image: { width: '100%', aspectRatio: 4 / 3, backgroundColor: '#0E0A24', overflow: 'hidden' },
-  imageDim: { backgroundColor: 'rgba(10,7,28,0.55)' },
+  image: { width: '100%', aspectRatio: 4 / 3, backgroundColor: colors.surface, overflow: 'hidden' },
+  imageDim: { backgroundColor: colors.scrim },
   overlay: { position: 'absolute', top: space(2), start: space(2) },
   body: { padding: space(3), gap: 6 },
   // Two lines of 14pt text (line height 20) so every card keeps the same height.
@@ -124,7 +124,7 @@ const styles = StyleSheet.create({
   tag: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill },
   timer: {
     flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 4,
-    borderRadius: radius.pill, backgroundColor: 'rgba(16,12,34,0.82)', borderWidth: 1, borderColor: colors.warn + '55',
+    borderRadius: radius.pill, backgroundColor: 'rgba(14,15,17,0.82)', borderWidth: 1, borderColor: colors.warn + '55',
   },
   timerCompact: { paddingHorizontal: 7, paddingVertical: 2 },
 });

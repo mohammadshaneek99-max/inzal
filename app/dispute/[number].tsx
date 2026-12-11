@@ -57,7 +57,7 @@ function DisputeScreen() {
         <Field label={ar.dispute.details} multiline value={details} onChangeText={setDetails} />
         <Pressable accessibilityRole="button" accessibilityLabel={ar.dispute.proof} style={styles.upload}
           onPress={async () => { const picked = await pickMedia({ max: 6 - files.length }); setFiles((f) => [...f, ...picked].slice(0, 6)); }}>
-          <Ionicons name="cloud-upload-outline" size={28} color="#A78BFA" />
+          <Ionicons name="cloud-upload-outline" size={28} color={colors.icon} />
           <Label size={14} weight="bold" color={colors.textSoft}>{files.length ? `أضف صور (${files.length}/6)` : 'أرفق صور الدليل (لحد 6)'}</Label>
           <Label size={11} color={colors.muted}>لقطات شاشة للمحادثة، الحساب، أو رسالة اللعبة</Label>
         </Pressable>

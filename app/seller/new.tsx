@@ -278,7 +278,7 @@ function NewListing() {
                   <Pressable accessibilityRole="button" accessibilityLabel="شيل الصورة" onPress={() => setPhotos((p) => p.filter((_, j) => j !== i))} style={styles.remove}>
                     <Ionicons name="close" size={14} color={colors.text} />
                   </Pressable>
-                  {i === 0 && !existing.cover && <View style={styles.coverTag}><Label size={10} weight="bold">الغلاف</Label></View>}
+                  {i === 0 && !existing.cover && <View style={styles.coverTag}><Label size={10} weight="bold" color={colors.onPrimary}>الغلاف</Label></View>}
                 </View>
               ))}
             </ScrollView>
@@ -302,7 +302,7 @@ function NewListing() {
             : videoUrl.trim() ? <Label size={12} color={colors.success}>{`رابط ${parseVideoUrl(videoUrl)?.provider === 'tiktok' ? 'TikTok' : 'YouTube'} صحيح، رح يشتغل بصفحة المنتج.`}</Label> : null}
           <View style={{ flexDirection: 'row', gap: space(2) }}>
             <Pressable accessibilityRole="button" accessibilityLabel={ar.newListing.addPhotos} onPress={addPhotos} style={[styles.photos, { flex: 2 }]}>
-              <Ionicons name="images-outline" size={26} color="#A78BFA" />
+              <Ionicons name="images-outline" size={26} color={colors.icon} />
               <Label size={13} weight="bold" color={colors.textSoft}>{`أضف صور (${existing.photos + photos.length}/${MAX_LISTING_PHOTOS})`}</Label>
             </Pressable>
 

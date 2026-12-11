@@ -48,7 +48,7 @@ export default function Home() {
         {/* Cart on one side, notifications on the other, logo in the middle. */}
         <View>
           <IconButton icon="cart-outline" label={cart.count ? `السلة، ${cart.count} منتج` : 'السلة'} onPress={() => router.push('/cart')} />
-          {cart.count > 0 && <View style={[styles.bellBadge, { backgroundColor: colors.gold }]}><Num size={10} color="#1E1400">{cart.count}</Num></View>}
+          {cart.count > 0 && <View style={[styles.bellBadge, { backgroundColor: colors.gold }]}><Num size={10} color={colors.onPrimary}>{cart.count}</Num></View>}
         </View>
         <Image source={require('../../assets/x/logo.png')} style={styles.logo} contentFit="contain"
           accessibilityLabel={`${ar.appName} - ${ar.tagline}`} />

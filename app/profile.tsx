@@ -60,7 +60,7 @@ function ProfileScreen() {
         {current
           ? <Image source={{ uri: current }} style={styles.avatar} contentFit="cover" />
           : <View style={[styles.avatar, styles.placeholder]}><Ionicons name="person" size={44} color={colors.muted} /></View>}
-        <View style={styles.edit}><Ionicons name="camera" size={16} color={colors.text} /></View>
+        <View style={styles.edit}><Ionicons name="camera" size={16} color={colors.onPrimary} /></View>
       </Pressable>
       {current && (
         <Pressable accessibilityRole="button" onPress={() => { setAvatar(null); setRemoveAvatar(true); setMsg(null); }} hitSlop={8} style={{ alignSelf: 'center', marginTop: space(2) }}>
@@ -80,7 +80,7 @@ function ProfileScreen() {
 
         <Pressable accessibilityRole="button" onPress={() => router.push('/security')}>
           <Card style={styles.link}>
-            <Ionicons name="key-outline" size={20} color="#A78BFA" />
+            <Ionicons name="key-outline" size={20} color={colors.icon} />
             <Label size={14} weight="bold" style={{ flex: 1 }}>كلمة السر والأمان وحذف الحساب</Label>
             <Ionicons name="chevron-back" size={18} color={colors.muted} />
           </Card>

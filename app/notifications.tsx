@@ -27,7 +27,7 @@ function NotificationsScreen() {
         {items.map((n) => (
           <Pressable key={n.id} accessibilityRole="button" disabled={!n.href} onPress={() => n.href && router.push(n.href as never)}>
             <Card style={[styles.row, !n.read && styles.unread]}>
-              <View style={styles.icon}><Ionicons name={icons[n.kind] ?? 'notifications'} size={18} color="#C4B5FD" /></View>
+              <View style={styles.icon}><Ionicons name={icons[n.kind] ?? 'notifications'} size={18} color={colors.icon} /></View>
               <View style={{ flex: 1, gap: 2 }}>
                 <Label size={14} weight="bold">{n.title}</Label>
                 {n.body ? <Label size={12} color={colors.textSoft}>{n.body}</Label> : null}

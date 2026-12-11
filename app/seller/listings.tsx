@@ -59,11 +59,11 @@ function MyListingsScreen() {
               {l.status !== 'sold' && (
                 <View style={styles.row}>
                   <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/seller/new', params: { id: l.id } })} style={styles.action}>
-                    <Ionicons name="create-outline" size={16} color="#C4B5FD" /><Label size={13} weight="bold" color="#C4B5FD">تعديل</Label>
+                    <Ionicons name="create-outline" size={16} color={colors.icon} /><Label size={13} weight="bold" color={colors.icon}>تعديل</Label>
                   </Pressable>
                   {!l.isAccount && (
                     <Pressable accessibilityRole="button" accessibilityLabel="انسخ كمنتج جديد" onPress={() => router.push({ pathname: '/seller/new', params: { copy: l.id } })} style={styles.action}>
-                      <Ionicons name="copy-outline" size={16} color="#C4B5FD" /><Label size={13} weight="bold" color="#C4B5FD">نسخ</Label>
+                      <Ionicons name="copy-outline" size={16} color={colors.icon} /><Label size={13} weight="bold" color={colors.icon}>نسخ</Label>
                     </Pressable>
                   )}
                   {l.status === 'active' && (

@@ -21,7 +21,7 @@ function Slot({ label, hint, done, preview, icon, onPick }: {
     <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ checked: done }} onPress={onPick} style={styles.slot}>
       {preview ? <Image source={{ uri: preview }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
       <View style={styles.slotInner}>
-        <Ionicons name={done ? 'checkmark-circle' : icon} size={28} color={done ? colors.success : '#A78BFA'} />
+        <Ionicons name={done ? 'checkmark-circle' : icon} size={28} color={done ? colors.success : colors.icon} />
         <Label size={13} weight="bold" align="center">{label}</Label>
         <Label size={11} color={done ? colors.success : colors.muted} align="center">{done ? 'جاهز • اضغط للتغيير' : hint}</Label>
       </View>
@@ -158,7 +158,7 @@ const styles = StyleSheet.create({
   intro: { flexDirection: 'row', alignItems: 'center', gap: space(3) },
   pledge: { lineHeight: 26, padding: space(3), borderRadius: radius.md, backgroundColor: colors.primarySoft },
   slot: { flex: 1, height: 160, borderRadius: radius.lg, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.lineStrong, overflow: 'hidden', backgroundColor: colors.surface },
-  slotInner: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4, padding: space(2), backgroundColor: 'rgba(13,9,32,0.45)' },
+  slotInner: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4, padding: space(2), backgroundColor: 'rgba(14,15,17,0.45)' },
   note: { flexDirection: 'row', alignItems: 'center', gap: space(2), padding: space(3), borderRadius: radius.md, backgroundColor: colors.goldSoft },
 });
 

@@ -99,7 +99,7 @@ function Spec({ icon, label, value }: { icon: IconName; label: string; value: st
     <Card style={styles.spec}>
       <View style={styles.specTop}>
         <Label size={12} color={colors.textSoft} numberOfLines={1} style={{ flex: 1 }}>{label}</Label>
-        <Ionicons name={icon} size={18} color="#A78BFA" />
+        <Ionicons name={icon} size={18} color={colors.icon} />
       </View>
       <Label size={18} weight="heavy">{value}</Label>
     </Card>
@@ -127,9 +127,9 @@ function Gallery({ media }: { media: ListingDetail['media'] }) {
         <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={onScroll}>
           {media.map((m, i) => (
             // Whole photo, never cropped: contain, over a dimmed blur of the same photo.
-            <View key={`i${i}`} style={{ width, height, backgroundColor: '#0E0A24' }}>
+            <View key={`i${i}`} style={{ width, height, backgroundColor: colors.surface }}>
               <Image source={m.source as never} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={22} />
-              <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(10,7,28,0.55)' }]} />
+              <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]} />
               <Image source={m.source as never} style={StyleSheet.absoluteFill} contentFit="contain"
                 onLoad={(e) => {
                   const { width: w, height: h } = e.source;
@@ -261,7 +261,7 @@ function ListingScreen() {
                 </Label>
               </View>
               <Pressable accessibilityRole="button" onPress={goTopup} style={styles.topupBtn}>
-                <Label size={13} weight="heavy" color="#1E1400">اشحن</Label>
+                <Label size={13} weight="heavy" color={colors.onPrimary}>اشحن</Label>
               </Pressable>
             </Card>
           )}
@@ -519,7 +519,7 @@ const styles = StyleSheet.create({
   escrow: { flexDirection: 'row', alignItems: 'center', gap: space(3), marginTop: space(4) },
   short: { flexDirection: 'row', alignItems: 'center', gap: space(3), borderColor: colors.warn + '66' },
   topupBtn: { backgroundColor: colors.gold, paddingHorizontal: space(4), height: 38, borderRadius: radius.md, justifyContent: 'center' },
-  qtyBtn: { width: 38, height: 38, borderRadius: 19, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  qtyBtn: { width: 38, height: 38, borderRadius: 19, backgroundColor: colors.surfaceHigh, alignItems: 'center', justifyContent: 'center' },
   footer: { paddingHorizontal: space(4), paddingTop: space(3), paddingBottom: space(4), gap: space(2), backgroundColor: colors.bg },
   safe: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
 });

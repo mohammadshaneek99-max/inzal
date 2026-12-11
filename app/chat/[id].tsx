@@ -57,7 +57,7 @@ function Bubble({ m }: { m: ChatMessage }) {
     <View style={[styles.bubble, m.mine ? styles.mine : styles.theirs]}>
       {m.attachments && m.attachments.length > 0 && <Attachments paths={m.attachments} />}
       <Label size={15}>{m.body}</Label>
-      <Label size={11} color={m.mine ? '#DDD3FF' : colors.muted} align={m.mine ? 'end' : 'start'}>{m.at}</Label>
+      <Label size={11} color={colors.muted} align={m.mine ? 'end' : 'start'}>{m.at}</Label>
     </View>
   );
 }
@@ -160,7 +160,7 @@ function ChatScreen() {
       )}
       {convo?.order ? (
         <Pressable accessibilityRole="button" accessibilityLabel={ar.chats.open} onPress={() => router.push(`/order/${convo.order}`)} style={styles.orderBar}>
-          <Ionicons name="receipt-outline" size={18} color="#C4B5FD" />
+          <Ionicons name="receipt-outline" size={18} color={colors.icon} />
           <Label size={13} color={colors.textSoft}>{ar.chats.order}</Label>
           <Num size={13}>{convo.order}</Num>
           <View style={{ flex: 1 }} />
@@ -168,7 +168,7 @@ function ChatScreen() {
         </Pressable>
       ) : convo?.listingId ? (
         <Pressable accessibilityRole="button" onPress={() => router.push(`/listing/${convo.listingId}`)} style={styles.orderBar}>
-          <Ionicons name="pricetag-outline" size={18} color="#C4B5FD" />
+          <Ionicons name="pricetag-outline" size={18} color={colors.icon} />
           <Label size={13} color={colors.textSoft} numberOfLines={1} style={{ flex: 1 }}>{convo.listingTitle ?? 'المنتج'}</Label>
           <Label size={13} weight="bold" color={colors.primaryBright}>اعرض المنتج</Label>
         </Pressable>
@@ -209,7 +209,7 @@ function ChatScreen() {
             <TextInput value={text} onChangeText={setText} placeholder={ar.chats.placeholder} placeholderTextColor={colors.muted}
               style={[styles.input, { maxHeight: 120 }]} multiline accessibilityLabel={ar.chats.placeholder} />
             <Pressable accessibilityRole="button" accessibilityLabel={ar.chats.send} onPress={send} style={styles.sendBtn}>
-              <Ionicons name="send" size={18} color={colors.text} style={{ transform: [{ scaleX: -1 }] }} />
+              <Ionicons name="send" size={18} color={colors.onPrimary} style={{ transform: [{ scaleX: -1 }] }} />
             </Pressable>
           </View>
           </View>
@@ -238,12 +238,12 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill, backgroundColor: colors.surfaceRaised, marginVertical: space(1), maxWidth: '90%',
   },
   bubble: { maxWidth: '80%', paddingHorizontal: space(3), paddingVertical: space(2), borderRadius: radius.lg, gap: 2 },
-  mine: { alignSelf: 'flex-end', backgroundColor: colors.primary, borderBottomEndRadius: 4 },
+  mine: { alignSelf: 'flex-end', backgroundColor: colors.surfaceHigh, borderBottomEndRadius: 4 },
   theirs: { alignSelf: 'flex-start', backgroundColor: colors.surfaceRaised, borderBottomStartRadius: 4, borderWidth: 1, borderColor: colors.line },
   support: { borderColor: colors.gold + '88', backgroundColor: colors.goldSoft },
   composer: {
     flexDirection: 'row', alignItems: 'center', gap: space(2), paddingHorizontal: space(3), paddingVertical: space(2),
-    borderTopWidth: 1, borderColor: colors.line, backgroundColor: '#100B24',
+    borderTopWidth: 1, borderColor: colors.line, backgroundColor: colors.tabBar,
   },
   iconBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   input: {

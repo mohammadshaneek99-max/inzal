@@ -87,5 +87,5 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space(2) },
   chip: { paddingHorizontal: space(3), paddingVertical: space(2), borderRadius: radius.pill, borderWidth: 1, borderColor: colors.line },
-  chipOn: { backgroundColor: colors.primary, borderColor: colors.primaryBright },
+  chipOn: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
 });
