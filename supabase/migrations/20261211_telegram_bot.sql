@@ -411,8 +411,10 @@ $$;
 revoke all on function public.listing_tg_video(uuid) from public;
 grant execute on function public.listing_tg_video(uuid) to anon, authenticated, service_role;
 
--- relay_key_hash is inserted live (not in the repo).
-create or replace function public.relay_register(p_key text, p_host text)
+-- relay_key_hash is inserted live (not in the repo). Applied live as telegram_relay_register_v2.
+-- The edge function passes the host only once the bot token exists, and the size the relay can serve.
+drop function if exists public.relay_register(text, text);
+create or replace function public.relay_register(p_key text, p_host text, p_max_mb int)
 returns boolean language plpgsql security definer set search_path = '' as $$
 begin
   if p_key is null or encode(extensions.digest(p_key, 'sha256'), 'hex')
@@ -422,14 +424,14 @@ begin
   if p_host ~ '^[a-z0-9.-]{4,120}$' then
     insert into private.telegram_settings (key, value) values ('relay_url', 'https://' || p_host)
     on conflict (key) do update set value = excluded.value, updated_at = now();
-    insert into private.telegram_settings (key, value) values ('max_video_mb', '1900')
+    insert into private.telegram_settings (key, value) values ('max_video_mb', least(greatest(coalesce(p_max_mb, 20), 1), 1900)::text)
     on conflict (key) do update set value = excluded.value, updated_at = now();
   end if;
   return true;
 end;
 $$;
-revoke all on function public.relay_register(text, text) from public, anon, authenticated;
-grant execute on function public.relay_register(text, text) to service_role;
+revoke all on function public.relay_register(text, text, int) from public, anon, authenticated;
+grant execute on function public.relay_register(text, text, int) to service_role;
 
 create or replace function public.bot_max_video_mb()
 returns int language sql stable security definer set search_path = '' as $$

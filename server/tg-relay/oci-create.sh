@@ -31,6 +31,13 @@ else
 fi
 echo "network ready"
 
+# REPLACE=1 terminates the current relay VM first (a new one picks up the latest cloud-init).
+if [ "${REPLACE:-0}" = 1 ]; then
+  for OLD in $(oci compute instance list -c "$C" --display-name inzal-relay --lifecycle-state RUNNING --query 'data[].id' --raw-output 2>/dev/null | tr -d '[]", '); do
+    echo "terminating $OLD"; oci compute instance terminate --instance-id "$OLD" --force --wait-for-state TERMINATED >/dev/null
+  done
+fi
+
 curl -fsSL https://raw.githubusercontent.com/mohammadshaneek99-max/inzal/main/server/tg-relay/cloud-init.yaml.template \
   | sed -e "s|__ANON_KEY__|$ANON|" -e "s|__RELAY_KEY__|$RELAY_KEY|" > /tmp/ci.yaml
 

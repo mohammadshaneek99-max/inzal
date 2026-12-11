@@ -31,7 +31,7 @@ write_files:
 runcmd:
   - useradd --system --home /var/lib/inzal --create-home inzal || true
   - mkdir -p /opt/inzal /var/cache/inzal && chown inzal /var/cache/inzal /var/lib/inzal && chown inzal /etc/inzal/relay.env
-  - curl -fsSL https://raw.githubusercontent.com/mohammadshaneek99-max/inzal/main/server/tg-relay/relay.py -o /opt/inzal/relay.py
+  - curl -fsSL https://raw.githubusercontent.com/mohammadshaneek99-max/inzal/main/server/tg-relay/relay.py -o /opt/inzal/relay.py && chown inzal /opt/inzal/relay.py
   - python3 -m venv /opt/inzal/venv && /opt/inzal/venv/bin/pip install -q aiohttp==3.10.10 kurigram tgcrypto
   # Oracle's Ubuntu images block everything but SSH in iptables: open web ports.
   - iptables -I INPUT 5 -p tcp --dport 80 -j ACCEPT && iptables -I INPUT 5 -p tcp --dport 443 -j ACCEPT && netfilter-persistent save
