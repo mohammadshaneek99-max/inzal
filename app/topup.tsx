@@ -18,9 +18,34 @@ import { useQuery } from '../src/lib/useQuery';
 import { useIdempotencyKey } from '../src/lib/useIdempotencyKey';
 import { colors, radius, space } from '../src/theme';
 import { textEnd } from '../src/lib/rtl';
+import { creditForGross, feeForGross, grossForNet } from '../src/lib/fees';
 
 type Method = 'cliq' | 'usdt' | 'agents';
 const AGENTS_ENABLED = false;
+
+/** What lands in the wallet for the amount actually sent, and the top-up fee inside it. */
+function CreditLine({ gross }: { gross: number }) {
+  if (!(gross > 0)) return null;
+  return (
+    <Label size={13} color={colors.gold}>
+      {`رح يوصل محفظتك $${creditForGross(gross).toFixed(2)} • عمولة الشحن $${feeForGross(gross).toFixed(2)}`}
+    </Label>
+  );
+}
+
+/** «بدك كم بمحفظتك؟» → how much to send. The fee is the only commission: product prices stay exact. */
+function FeeCalculator() {
+  const [want, setWant] = useState('');
+  const n = Number(want.replace(',', '.'));
+  return (
+    <Card style={{ gap: space(2), borderColor: colors.gold, marginBottom: space(3) }}>
+      <Label size={15} weight="heavy">بدك كم يوصل محفظتك؟</Label>
+      <Field icon="wallet-outline" keyboardType="decimal-pad" placeholder="مثلاً 50" value={want} onChangeText={setWant} />
+      {n > 0 && <Label size={14} weight="bold">{`حوّل $${grossForNet(n).toFixed(2)} (منها $${(grossForNet(n) - n).toFixed(2)} عمولة شحن)`}</Label>}
+      <Label size={12} color={colors.muted}>عمولة الشحن: نص دولار تحت 10$، ودولار على كل 100$. أسعار المنتجات بتضل زي ما هي بالضبط.</Label>
+    </Card>
+  );
+}
 
 function MethodCard({ active, onPress, title, sub, icon }: {
   active: boolean; onPress: () => void; title: string; sub: string; icon: React.ReactNode;
@@ -67,6 +92,7 @@ function AgentForm({ agent, onDone, methodName }: { agent: Agent; onDone: (ref: 
       )}
       <View style={styles.wrap}>{agent.methods.map((m) => <Chip key={m} label={methodName(m)} active={method === m} onPress={() => setMethod(m)} />)}</View>
       <Field label="المبلغ بالدولار" icon="logo-usd" keyboardType="decimal-pad" value={amount} onChangeText={setAmount} />
+      <CreditLine gross={Number(amount)} />
       <Field label="رقم التحويل" icon="receipt-outline" value={ref} onChangeText={setRef} />
       <Field label="اسم المحوّل" icon="person-outline" value={sender} onChangeText={setSender} />
       {error && <Label size={13} color={colors.danger}>{error}</Label>}
@@ -152,7 +178,7 @@ function CliqForm({ deposit }: { deposit: CliqDeposit }) {
       <Card style={[styles.addressCard, { gap: space(4) }]}>
         <Label size={15} weight="heavy">2. عبّي معلومات التحويل</Label>
         <Field label="المبلغ اللي حوّلته (دينار)" icon="cash-outline" keyboardType="decimal-pad" value={jod} onChangeText={setJod} />
-        {usd > 0 && <Label size={13} color={colors.gold}>{`رح ينضافلك $${usd.toFixed(2)} بعد التأكيد`}</Label>}
+        <CreditLine gross={usd} />
         <Field label="رقم مرجع التحويل (من إشعار البنك)" icon="receipt-outline" autoCapitalize="characters" autoCorrect={false}
           value={ref} onChangeText={setRef} />
         <Field label="اسم المحوّل (اختياري)" icon="person-outline" value={sender} onChangeText={setSender} />
@@ -216,6 +242,7 @@ function UsdtForm({ address, min }: { address: string; min: number }) {
       <Card style={[styles.addressCard, { gap: space(4) }]}>
         <Label size={15} weight="heavy">2. اكتب المبلغ ورقم العملية (TXID)</Label>
         <Field label="المبلغ اللي حوّلته (USDT)" icon="logo-usd" keyboardType="decimal-pad" value={amount} onChangeText={setAmount} />
+        <CreditLine gross={Number(amount)} />
         <Field label="رقم العملية TXID (إجباري)" icon="receipt-outline" autoCapitalize="none" autoCorrect={false}
           value={txid} onChangeText={setTxid} placeholder="64 حرف ورقم من محفظتك" />
         {cleanTx.length > 0 && !validTx && <Label size={12} color={colors.danger}>رقم العملية لازم يكون 64 حرف ورقم (0-9 و a-f).</Label>}
@@ -250,6 +277,7 @@ function Topup() {
   return (
     <Screen>
       <ScreenHeader title={ar.topup.title} />
+      <FeeCalculator />
       {backTo && (
         <Card style={styles.returnCard}>
           <Ionicons name="cart-outline" size={22} color={colors.gold} />
