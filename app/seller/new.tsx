@@ -7,7 +7,7 @@ import { Button, Card, Label, Screen, ScreenHeader } from '../../src/components/
 import { categoryIcons, categoryOrder, rankNames, type CategoryKey, type Rank } from '../../src/data/mock';
 import {
   createListing, fetchListingForEdit, firstLinkNames, type FirstLink, fetchMyOwnership, fetchMyStoreIdentity, fetchRareItems, fetchMetroItems, MAX_LISTING_PHOTOS, metroKindNames, updateListing, type MetroItem, type MetroKind,
-  type RareItem,
+  type RareItem, attachListingDraft, fetchListingDraft, type ListingDraft,
 } from '../../src/data/api';
 import { parseVideoUrl, videoUrlProblem } from '../../src/lib/videoLinks';
 import { categoryKeyFor, subTypes, type PopularityType } from '../../src/data/filters';
@@ -89,7 +89,24 @@ function NewListing() {
 
   // ?id=… opens the same form to edit an existing listing.
   // ?copy=… fills the form from another listing (a new listing; photos and Player ID are not copied).
-  const { id: editId, copy: copyId } = useLocalSearchParams<{ id?: string; copy?: string }>();
+  // ?draft=… starts from an ad the seller sent to the Telegram bot (its photos and video attach on publish).
+  const { id: editId, copy: copyId, draft: draftId } = useLocalSearchParams<{ id?: string; copy?: string; draft?: string }>();
+  const [tgDraft, setTgDraft] = useState<ListingDraft | null>(null);
+  const [draftAttached, setDraftAttached] = useState(false);
+  useEffect(() => {
+    if (!draftId || !isLive || editId) return;
+    fetchListingDraft(draftId).then((d) => {
+      if (!d) { setError('المسودة مش موجودة أو انستعملت.'); return; }
+      setTgDraft(d);
+      const body = d.body.trim();
+      if (body) {
+        setDescription(body);
+        setPasted(body);
+        const first = body.split('\n').map((x) => x.trim()).find(Boolean) ?? '';
+        setTitle(first.slice(0, 80));
+      }
+    }).catch((e) => setError(errorText(e)));
+  }, [draftId, editId]);
   useEffect(() => {
     const source = editId ?? copyId;
     if (!source || !isLive) return;
@@ -139,10 +156,11 @@ function NewListing() {
   };
 
   const addPhotos = async () => {
-    const left = MAX_LISTING_PHOTOS - existing.photos - photos.length;
+    const fromTg = tgDraft?.photos.length ?? 0;
+    const left = MAX_LISTING_PHOTOS - existing.photos - fromTg - photos.length;
     if (left <= 0) return;
     const picked = await pickMedia({ max: left });
-    setPhotos((p) => [...p, ...picked].slice(0, MAX_LISTING_PHOTOS - existing.photos));
+    setPhotos((p) => [...p, ...picked].slice(0, MAX_LISTING_PHOTOS - existing.photos - fromTg));
   };
 
   // Home grid keys map to database category slugs.
@@ -154,7 +172,7 @@ function NewListing() {
   const publish = async () => {
     if (!isLive) return;
     if (!profile?.store_id) { setError('لازم يكون عندك متجر مفعّل أول.'); return; }
-    if (!editId && photos.length === 0) { setError('أضف صورة وحدة على الأقل للمنتج.'); return; }
+    if (!editId && photos.length === 0 && !tgDraft?.photos.length) { setError('أضف صورة وحدة على الأقل للمنتج.'); return; }
     if (videoProblem) { setError(videoProblem); return; }
     const priceN = Number(price);
     if (!(priceN > 0)) { setError('اكتب سعر صحيح أكبر من صفر.'); return; }
@@ -183,9 +201,10 @@ function NewListing() {
         playerId: cat === 'accounts' ? pid : undefined,
         metroItemKey: cat === 'metro' ? (metroGear ? metroItem : null) : undefined,
       };
-      const target = editId ?? createdId;
+      let target = editId ?? createdId;
       if (target) await updateListing(target, { ...fields, hasCover: target === editId ? existing.cover : false });
-      else await createListing({ storeId: profile.store_id, categorySlug: slugFor[cat], ...fields }, setCreatedId);
+      else target = await createListing({ storeId: profile.store_id, categorySlug: slugFor[cat], ...fields }, setCreatedId);
+      if (tgDraft && !draftAttached && target) { await attachListingDraft(tgDraft.id, target); setDraftAttached(true); }
       router.back();
     } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
   };
@@ -256,6 +275,16 @@ function NewListing() {
             </ScrollView>
           )}
           {existing.photos > 0 && <Label size={12} color={colors.muted}>{`موجود ${existing.photos} صور من قبل`}</Label>}
+          {tgDraft && (tgDraft.photos.length > 0 || tgDraft.videoSeconds != null) && (
+            <Card style={{ gap: space(2), borderColor: '#38BDF8' }}>
+              <Label size={13} weight="bold">{`من تليجرام: ${tgDraft.photos.length} صورة${tgDraft.videoSeconds != null ? ' + فيديو' : ''}. بتنضاف للمنتج لما تنشر${photos.length ? '، والغلاف أول صورة اخترتها هون' : ''}.`}</Label>
+              {tgDraft.photoUrls.length > 0 && (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space(2) }}>
+                  {tgDraft.photoUrls.map((u, i) => <Image key={i} source={u} style={styles.thumb} contentFit="cover" />)}
+                </ScrollView>
+              )}
+            </Card>
+          )}
           <Label size={11} color={colors.muted}>الصور بتنضغط تلقائياً قبل الرفع (أقصى 1080px).</Label>
           <Field label="رابط فيديو المخزن (YouTube أو TikTok، اختياري)" icon="logo-youtube" autoCapitalize="none" autoCorrect={false}
             keyboardType="url" value={videoUrl} onChangeText={setVideoUrl} placeholder="https://youtube.com/watch?v=..." />

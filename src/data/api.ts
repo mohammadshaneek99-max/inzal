@@ -193,6 +193,8 @@ export type ListingDetail = {
   subcategory: PopularityType | null;
   media: { kind: 'image'; source: Img }[];
   video: VideoLink | null;
+  /** A video sent through the Telegram bot, played via the relay. */
+  tgVideo: { url: string; seconds: number } | null;
   deliveryMethod: string; instant: boolean; etaMinutes: number | null; warrantyDays: number;
   storeId: string; storeName: string; storeRating: number; storeReviews: number; storeDeals: number;
   storeDisputed: number; storeVerified: boolean; storeResponseMinutes: number | null; storeSince: string | null;
@@ -211,7 +213,7 @@ export async function fetchListing(id: string): Promise<ListingDetail | null> {
     const a = mock.accountListings.find((x) => x.id === id) ?? mock.accountListings[0];
     return {
       id: a.id, title: a.title, price: a.price, description: null, categorySlug: 'accounts', subcategory: null,
-      media: [{ kind: 'image', source: a.image }], video: null, deliveryMethod: 'account_handover', instant: false, etaMinutes: 60, warrantyDays: 7,
+      media: [{ kind: 'image', source: a.image }], video: null, tgVideo: null, deliveryMethod: 'account_handover', instant: false, etaMinutes: 60, warrantyDays: 7,
       storeId: 'nakhba', storeName: a.store, storeRating: 4.9, storeReviews: 320, storeDeals: 1284, storeDisputed: 3,
       storeVerified: a.verified, storeResponseMinutes: 6, storeSince: '2026-01-01', reviews: [], storeIdVerified: false, storeCountry: 'JO',
       specs: {
@@ -222,7 +224,7 @@ export async function fetchListing(id: string): Promise<ListingDetail | null> {
     };
   }
   const { data, error } = await db().from('listings')
-    .select('id, title, price_usdt, description, subcategory, cover_path, video_url, ownership_verified, status, listing_type, stock, delivery_method, delivery_eta_minutes, warranty_days, category:categories(slug, default_warranty_days), store:stores(id, owner_id, status, last_active_at, name, tier, rating_weighted, reviews_count, completed_deals, orders_disputed, avg_response_minutes, created_at, id_verified, country), specs:account_specs(*), media:listing_media(storage_path, sort_order)')
+    .select('id, title, price_usdt, description, subcategory, cover_path, video_url, tg_video_seconds, ownership_verified, status, listing_type, stock, delivery_method, delivery_eta_minutes, warranty_days, category:categories(slug, default_warranty_days), store:stores(id, owner_id, status, last_active_at, name, tier, rating_weighted, reviews_count, completed_deals, orders_disputed, avg_response_minutes, created_at, id_verified, country), specs:account_specs(*), media:listing_media(storage_path, sort_order)')
     .eq('id', id).maybeSingle();
   if (error) throw error;
   if (!data) return null;
@@ -248,6 +250,7 @@ export async function fetchListing(id: string): Promise<ListingDetail | null> {
     id: d.id, title: d.title, price: Number(d.price_usdt), description: d.description, categorySlug: slug, media,
     subcategory: (d.subcategory ?? null) as PopularityType | null,
     video: parseVideoUrl(d.video_url),
+    tgVideo: d.tg_video_seconds != null ? { url: tgVideoUrl(d.id), seconds: d.tg_video_seconds } : null,
     deliveryMethod: d.delivery_method, etaMinutes: d.delivery_eta_minutes,
     instant: isInstantDelivery(d.delivery_method, d.delivery_eta_minutes),
     warrantyDays: d.warranty_days ?? d.category?.default_warranty_days ?? 0,
@@ -1709,3 +1712,69 @@ export async function fetchFlaggedUsers(): Promise<FlaggedUser[]> {
   return ((data ?? []) as Record<string, any>[]).map((f) => ({ userId: f.user_id, user: f.user_name || '—', email: f.user_email ?? '', when: ago(f.created_at) }));
 }
 export const adminClearUserFlag = (userId: string) => rpc('admin_clear_user_flag', { p_user: userId });
+
+// ---------------------------------------------------------------------------
+// Telegram bot: linking a store and the drafts that arrive from it.
+// The app never calls Telegram; videos play through the telegram-bot function.
+
+export type TelegramLink = { botUsername: string | null; linked: boolean; tgUsername: string | null; linkedAt: string | null };
+export async function fetchTelegramLink(): Promise<TelegramLink> {
+  if (!isLive) return { botUsername: null, linked: false, tgUsername: null, linkedAt: null };
+  const { data, error } = await db().rpc('my_telegram_link');
+  if (error) throw error;
+  const r = (data ?? [])[0] ?? {};
+  return { botUsername: r.bot_username ?? null, linked: !!r.linked, tgUsername: r.tg_username ?? null, linkedAt: r.linked_at ? ago(r.linked_at) : null };
+}
+/** t.me link with a one-time code (15 minutes). */
+export async function startTelegramLink(): Promise<string> {
+  const { data, error } = await db().rpc('telegram_link_start');
+  if (error) throw error;
+  const r = (data ?? [])[0];
+  return `https://t.me/${r.bot_username}?start=${r.code}`;
+}
+export const unlinkTelegram = () => rpc('telegram_unlink', {});
+
+export type ListingDraft = { id: string; body: string; photos: string[]; photoUrls: Img[]; videoSeconds: number | null; videoMb: number | null; when: string };
+export async function fetchListingDrafts(): Promise<ListingDraft[]> {
+  if (!isLive) return [];
+  const { data, error } = await db().rpc('my_listing_drafts');
+  if (error) throw error;
+  return (data ?? []).map((r: Record<string, any>) => ({
+    id: r.id, body: r.body ?? '', photos: r.photo_paths ?? [], photoUrls: (r.photo_paths ?? []).map((p: string) => mediaUrl(p)),
+    videoSeconds: r.video_seconds ?? (r.video_bytes ? 0 : null), videoMb: r.video_bytes ? Math.round(Number(r.video_bytes) / 104857.6) / 10 : null,
+    when: ago(r.created_at),
+  }));
+}
+export async function fetchListingDraft(id: string): Promise<ListingDraft | null> {
+  return (await fetchListingDrafts()).find((d) => d.id === id) ?? null;
+}
+/** Discards the draft and deletes its photos from the seller's own folder. */
+export async function discardListingDraft(id: string) {
+  const { data, error } = await db().rpc('discard_listing_draft', { p_id: id });
+  if (error) throw error;
+  const paths = (data ?? []) as string[];
+  if (paths.length) await db().storage.from('listing-media').remove(paths).catch(() => undefined);
+}
+export const attachListingDraft = (draftId: string, listingId: string) => rpc('use_listing_draft', { p_draft: draftId, p_listing: listingId });
+export const removeListingTgVideo = (listingId: string) => rpc('remove_listing_tg_video', { p_listing: listingId });
+
+/** Public relay URL for a listing's Telegram video. */
+export const tgVideoUrl = (listingId: string) => `${process.env.EXPO_PUBLIC_SUPABASE_URL}/functions/v1/telegram-bot?listing=${listingId}`;
+/** Signed 30-minute URL to preview a draft's video (seller only). */
+export async function draftVideoUrl(draftId: string): Promise<string> {
+  const { data, error } = await db().functions.invoke('telegram-bot', { body: { action: 'draft_video_link', draft: draftId } });
+  if (error || !data?.url) throw error ?? new Error('video');
+  return data.url as string;
+}
+/** Admin: registers the webhook with Telegram once TELEGRAM_BOT_TOKEN is in Supabase Secrets. */
+export async function adminSetupTelegram(): Promise<string> {
+  const { data, error } = await db().functions.invoke('telegram-bot', { body: { action: 'setup' } });
+  if (error) {
+    const ctx = (error as { context?: Response }).context;
+    const body = ctx ? await ctx.json().catch(() => null) : null;
+    throw new Error(body?.error === 'telegram_not_configured' ? 'توكن البوت مش محطوط بـ Supabase Secrets (TELEGRAM_BOT_TOKEN).'
+      : body?.error === 'bad_token' ? 'التوكن غلط. انسخه من BotFather مرة ثانية.'
+      : body?.error === 'admin_only' ? 'لازم تكون أدمن ومفعّل التحقق الثنائي.' : 'ما زبط التفعيل. جرّب بعد شوي.');
+  }
+  return data.username as string;
+}

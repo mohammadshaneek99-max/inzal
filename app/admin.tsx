@@ -6,7 +6,7 @@ import { Linking, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-
 import { Chip, ConfirmDialog, EmptyState, Field, LoadMore, requireAuth } from '../src/components/kit';
 import { Card, Label, Num, Pill, Screen, ScreenHeader, usd } from '../src/components/ui';
 import {
-  adminSearchListings, fetchAdminCategories, adminSetCategory, fetchAuditLog, type AdminCategory, type AuditEntry, adminSearchStores, adminSetCliqAlias, fetchCliqDeposit, fetchOwnershipQueue, fetchPlayerIdConflicts, fetchAdminStats, adminSearchUsers, adminSetUserBanned, adminBanScammer, fetchAdminTickets, fetchAdminReports, decideReport, resolveAppeal, setStoreTier, promoteListing,
+  adminSearchListings, adminSetupTelegram, fetchAdminCategories, adminSetCategory, fetchAuditLog, type AdminCategory, type AuditEntry, adminSearchStores, adminSetCliqAlias, fetchCliqDeposit, fetchOwnershipQueue, fetchPlayerIdConflicts, fetchAdminStats, adminSearchUsers, adminSetUserBanned, adminBanScammer, fetchAdminTickets, fetchAdminReports, decideReport, resolveAppeal, setStoreTier, promoteListing,
   type AdminStats, type AdminUser, type AdminTicket, reviewOwnership, type OwnershipReview, type PlayerIdConflict, setStoreCountry, type AdminStore, adminSetPaymentMethod, adminUpdateListing, decideWithdrawal, fetchAdminQueues, fetchApplications,
   fetchFxRates, fetchPaymentMethods, fetchVerifications, revealNationalId, reviewApplication, reviewTopup, reviewVerification,
   setFxRate, fetchRareItems, saveRareItem, type AdminListing, type Application, type PaymentMethod, type RareItem, type Verification,
@@ -274,6 +274,26 @@ function StatsAdmin({ onOpen }: { onOpen: (t: Tab) => void }) {
 }
 
 /** Find any user by email or name: balance, store, last sign-in; ban or unban (never admins). */
+/** Registers the bot's webhook once the owner has put TELEGRAM_BOT_TOKEN in Supabase Secrets. */
+function TelegramSetup() {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const run = async () => {
+    setBusy(true); setMsg(null);
+    try { const u = await adminSetupTelegram(); setMsg({ ok: true, text: `البوت @${u} شغّال. التجار بيقدروا يربطوا من لوحة البائع.` }); }
+    catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : errorText(e) }); }
+    finally { setBusy(false); }
+  };
+  return (
+    <Card style={{ gap: space(2) }}>
+      <Label size={15} weight="heavy">بوت تليجرام</Label>
+      <Label size={12} color={colors.textSoft}>بعد ما تحط TELEGRAM_BOT_TOKEN بـ Supabase Secrets، اكبس هون مرة وحدة (وكل ما تغيّر التوكن).</Label>
+      <View style={styles.acts}><Act label={busy ? '...' : 'تفعيل البوت'} tone="ok" onPress={busy ? undefined : run} /></View>
+      {msg && <Label size={12} color={msg.ok ? colors.success : colors.danger}>{msg.text}</Label>}
+    </Card>
+  );
+}
+
 function CategoryEditor({ c, onSave }: { c: AdminCategory; onSave: (c: AdminCategory) => void }) {
   const [v, setV] = useState({
     commission: String(Math.round(c.commission * 1000) / 10), accept: String(c.acceptMinutes), deliver: String(c.deliverMinutes),
@@ -721,6 +741,7 @@ function AdminScreen() {
         {tab === 'listings' && <ListingsAdmin act={act} />}
         {tab === 'rares' && <RaresAdmin act={act} />}
         {tab === 'metro' && <MetroAdmin act={act} />}
+        {tab === 'methods' && <TelegramSetup />}
         {tab === 'methods' && <CliqAliasEditor onSave={(a) => act(() => adminSetCliqAlias(a))} />}
         {tab === 'methods' && methods.map((m) => <MethodEditor key={m.key} m={m} onSave={(x) => act(() => adminSetPaymentMethod(x))} />)}
         {tab === 'fx' && <FxRates onSave={(c, r) => act(() => setFxRate(c, r))} />}

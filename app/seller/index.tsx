@@ -100,6 +100,7 @@ function SellerDashboard() {
         <Button label="منتجاتي" icon="cube-outline" variant="outline" style={{ flex: 1 }} onPress={() => router.push('/seller/listings')} />
         <Button label="توثيق المتجر" icon="shield-checkmark-outline" variant="outline" style={{ flex: 1 }} onPress={() => router.push('/seller/verify')} />
       </View>
+      <Button label="تليجرام والمسودات" icon="paper-plane-outline" variant="outline" style={{ marginTop: space(3) }} onPress={() => router.push('/seller/telegram')} />
 
       {error && <Label size={14} color={colors.danger} align="center" style={{ marginTop: space(3) }}>{error}</Label>}
       <SectionTitle title={ar.seller.toAccept} />

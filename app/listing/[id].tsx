@@ -6,7 +6,7 @@ import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type Nati
 import { AppOnlyNotice, EmptyState, Field } from '../../src/components/kit';
 import { DeliveryTag, IdVerifiedTag } from '../../src/components/ListingCard';
 import { countryName } from '../../src/data/countries';
-import { VideoEmbed } from '../../src/components/VideoEmbed';
+import { TgVideo, VideoEmbed } from '../../src/components/VideoEmbed';
 import { Button, Card, Label, Num, Pill, Screen, ScreenHeader, usd, VerifiedBadge, money, type IconName } from '../../src/components/ui';
 import { ReportButton } from '../../src/components/ReportButton';
 import { askPushOnce } from '../../src/lib/push';
@@ -298,6 +298,15 @@ function ListingScreen() {
             <Label size={15} weight="heavy">فيديو المخزن</Label>
           </View>
           <VideoEmbed video={l.video} />
+        </View>
+      )}
+      {!l.video && l.tgVideo && (
+        <View style={{ marginTop: space(4), gap: space(2) }}>
+          <View style={styles.row}>
+            <Ionicons name="videocam" size={18} color={colors.textSoft} />
+            <Label size={15} weight="heavy">فيديو المخزن</Label>
+          </View>
+          <TgVideo url={l.tgVideo.url} />
         </View>
       )}
 
