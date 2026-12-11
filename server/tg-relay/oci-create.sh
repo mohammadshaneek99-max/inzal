@@ -34,17 +34,21 @@ echo "network ready"
 curl -fsSL https://raw.githubusercontent.com/mohammadshaneek99-max/inzal/main/server/tg-relay/cloud-init.yaml.template \
   | sed -e "s|__ANON_KEY__|$ANON|" -e "s|__RELAY_KEY__|$RELAY_KEY|" > /tmp/ci.yaml
 
+# Always Free capacity in Frankfurt comes and goes: keep trying every AD for up to ~25 minutes.
 ID=""
-for SHAPE in VM.Standard.A1.Flex VM.Standard.E2.1.Micro; do
-  CFG=(); [ "$SHAPE" = VM.Standard.A1.Flex ] && CFG=(--shape-config '{"ocpus":2,"memoryInGBs":12}')
-  IMG=$(q oci compute image list -c "$C" --operating-system "Canonical Ubuntu" --operating-system-version "22.04" --shape "$SHAPE" --sort-by TIMECREATED --query 'data[0].id')
-  for AD in $(oci iam availability-domain list -c "$C" --query 'data[].name' --raw-output | tr -d '[]", '); do
-    echo "trying $SHAPE in $AD"
-    ID=$(oci compute instance launch -c "$C" --availability-domain "$AD" --shape "$SHAPE" "${CFG[@]}" --image-id "$IMG" \
-      --subnet-id "$SUB" --assign-public-ip true --display-name inzal-relay --user-data-file /tmp/ci.yaml \
-      --wait-for-state RUNNING --query data.id --raw-output 2>/tmp/err) && [ -n "$ID" ] && break 2
-    ID=""; grep -o '"message": "[^"]*"' /tmp/err | head -1
+for ROUND in $(seq 1 25); do
+  for SHAPE in VM.Standard.A1.Flex VM.Standard.E2.1.Micro; do
+    CFG=(); [ "$SHAPE" = VM.Standard.A1.Flex ] && CFG=(--shape-config '{"ocpus":2,"memoryInGBs":12}')
+    IMG=$(q oci compute image list -c "$C" --operating-system "Canonical Ubuntu" --operating-system-version "22.04" --shape "$SHAPE" --sort-by TIMECREATED --query 'data[0].id')
+    for AD in $(oci iam availability-domain list -c "$C" --query 'data[].name' --raw-output | tr -d '[]", '); do
+      echo "round $ROUND: $SHAPE in $AD"
+      ID=$(oci compute instance launch -c "$C" --availability-domain "$AD" --shape "$SHAPE" "${CFG[@]}" --image-id "$IMG" \
+        --subnet-id "$SUB" --assign-public-ip true --display-name inzal-relay --user-data-file /tmp/ci.yaml \
+        --wait-for-state RUNNING --query data.id --raw-output 2>$HOME/relay-err.txt) && [ -n "$ID" ] && break 3
+      ID=""; grep -m1 -i '"message"' $HOME/relay-err.txt || tail -c 300 $HOME/relay-err.txt
+    done
   done
+  sleep 45
 done
 rm -f /tmp/ci.yaml
 [ -z "$ID" ] && { echo "NO CAPACITY: try again later"; exit 1; }
