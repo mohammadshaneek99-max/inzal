@@ -15,7 +15,9 @@ const json = (status: number, body: unknown) =>
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json(405, { error: 'method' });
   const key = req.headers.get('x-relay-key') ?? '';
-  const { host } = await req.json().catch(() => ({ host: '' }));
+  const { host, v } = await req.json().catch(() => ({ host: '', v: 0 }));
+  // The first relay build could not run on the bot token alone; it must not be handed secrets.
+  if (v !== 2) return json(410, { error: 'relay_outdated' });
   const bot_token = Deno.env.get('TELEGRAM_BOT_TOKEN') ?? '';
   const api_id = Deno.env.get('TELEGRAM_API_ID') ?? '';
   const api_hash = Deno.env.get('TELEGRAM_API_HASH') ?? '';

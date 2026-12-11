@@ -61,7 +61,7 @@ async def fetch_config(session: aiohttp.ClientSession) -> dict:
     async with session.post(
         f"{SUPABASE_URL}/functions/v1/relay-config",
         headers={"x-relay-key": RELAY_KEY, "Authorization": f"Bearer {ANON_KEY}", "apikey": ANON_KEY},
-        json={"host": PUBLIC_HOST},
+        json={"host": PUBLIC_HOST, "v": 2},
     ) as r:
         if r.status != 200:
             raise RuntimeError(f"relay-config refused: {r.status} {await r.text()}")
