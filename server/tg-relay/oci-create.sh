@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
 # Creates the Inzal video relay VM on Oracle Cloud (Always Free shapes only). Run in OCI Cloud Shell:
-#   curl -fsSL https://raw.githubusercontent.com/mohammadshaneek99-max/inzal/main/server/tg-relay/oci-create.sh -o oci-create.sh && bash oci-create.sh
+#   curl -fs https://raw.githubusercontent.com/mohammadshaneek99-max/inzal/main/server/tg-relay/oci-create.sh -o c.sh && nohup bash c.sh > c.log 2>&1 &
+#   tail -f c.log
 # The VM key is generated here and only its SHA-256 is printed; that hash goes into
 # private.telegram_settings (relay_key_hash) so the relay-config edge function accepts the VM.
 # Network: its own VCN with a public subnet, ports 22/80/443 open. Shape: Ampere A1 (2 OCPU, 12 GB)
 # in any availability domain with capacity, else the AMD micro shape. Both are Always Free.
 set -u
-RELAY_KEY="${RELAY_KEY:-$(openssl rand -hex 24)}"
+# Kept in the Cloud Shell home so a re-run reuses the same key (and the same hash).
+KEYFILE="$HOME/.inzal_relay_key"
+[ -s "$KEYFILE" ] || (umask 077; openssl rand -hex 24 > "$KEYFILE")
+RELAY_KEY="${RELAY_KEY:-$(cat "$KEYFILE")}"
 echo "RELAY_KEY_HASH=$(printf %s "$RELAY_KEY" | sha256sum | cut -d' ' -f1)"
 C="$OCI_TENANCY"
 ANON="sb_publishable_D8YlwUy-XWtPvoXAp7K00A_E5yYL5ZL"
