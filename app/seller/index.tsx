@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { ConfirmDialog, Field, OrderCard, requireAuth } from '../../src/components/kit';
 import { Button, Card, Label, Num, Screen, ScreenHeader, SectionTitle, money } from '../../src/components/ui';
 import { acceptOrder, appealBan, declineOrder, emptySellerStats, fetchMyBan, fetchMyOrders, fetchMySellerStats, fetchSellerStats, type MyBan, type MySellerStats } from '../../src/data/api';
+import { StoreCloseCard, StoreClosedCard } from '../../src/components/StoreCloseCard';
 import { SellerStatsCard } from '../../src/components/SellerStatsCard';
 import { useAuth } from '../../src/lib/auth';
 import { errorText } from '../../src/lib/errors';
@@ -70,6 +71,7 @@ function SellerDashboard() {
         onCancel={() => setDeclining(null)} onConfirm={() => { const d = declining!; setDeclining(null); act(() => declineOrder(d.id)); }} />
       <ScreenHeader title={ar.seller.title} />
       {ban && <BanCard ban={ban} onDone={reloadBan} />}
+      {profile?.store_status === 'closed' && <StoreClosedCard />}
 
       <View style={styles.cards}>
         <Card glow style={styles.money}>
@@ -131,6 +133,7 @@ function SellerDashboard() {
 
       <SectionTitle title={ar.seller.orders} />
       <View style={{ gap: space(3) }}>{active.map((o) => <OrderCard key={o.number} o={o} />)}</View>
+      {(!isLive || profile?.store_status === 'active') && <StoreCloseCard storeId={storeId} />}
     </Screen>
   );
 }

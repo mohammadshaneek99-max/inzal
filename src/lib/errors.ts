@@ -134,6 +134,9 @@ const messages: Record<string, string> = {
   already_seller: 'عندك متجر أصلاً.',
   store_not_found: 'ما لقينا متجرك.',
   rate_limited: 'طلبات كثير ورا بعض. استنى شوي وجرّب كمان مرة.',
+  store_has_open_orders: 'في طلبات أو نزاعات لسا شغالة على المتجر. خلّصها أول وبعدين اطلب الإغلاق.',
+  close_pending: 'طلب إغلاق المتجر قيد المراجعة عند الإدارة.',
+  store_not_closed: 'المتجر مش مغلق.',
   collection_level_invalid: 'ليفل المجموعات غلط. أعلى ليفل باللعبة 101.',
   admin_mfa_required: 'لازم تفعّل التحقق بخطوتين وتدخل الرمز قبل ما تستعمل لوحة الإدارة.',
 };

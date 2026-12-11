@@ -1070,7 +1070,11 @@ function describeNotification(kind: string, p: Record<string, any>): { title: st
     case 'application_update': return {
       title: p.status === 'approved' ? 'انقبل طلب فتح متجرك 🎉' : p.status === 'rejected' ? 'انرفض طلب فتح المتجر' : 'تحديث على طلب فتح المتجر',
       body: p.reason ?? '', href: p.status === 'approved' ? '/seller' : '/apply' };
-    case 'store_status': return { title: p.banned ? 'متجرك انحظر' : 'تحديث على متجرك', body: p.banned ? 'بتقدر تعترض خلال 3 أيام.' : '', href: '/seller' };
+    case 'store_status':
+      if (p.closed) return { title: 'انغلق متجرك', body: p.reason ?? 'رصيدك بيضل إلك وبتقدر تسحبه.', href: '/seller' };
+      if (p.close_rejected) return { title: 'انرفض طلب إغلاق المتجر', body: p.reason ?? '', href: '/seller' };
+      if (p.reopened) return { title: 'رجع متجرك يشتغل', body: 'منتجاتك موقوفة، فعّلها من «منتجاتي».', href: '/seller' };
+      return { title: p.banned ? 'متجرك انحظر' : 'تحديث على متجرك', body: p.banned ? 'بتقدر تعترض خلال 3 أيام.' : '', href: '/seller' };
     case 'new_review': return { title: 'تقييم جديد على متجرك', body: p.rating ? `${p.rating} من 5` : '', href: '/seller' };
     case 'report_update': return { title: 'تحديث على بلاغك', body: p.reference_code ?? '', href: null };
     case 'dispute_update': return p.fraud_hold
@@ -2266,3 +2270,30 @@ export async function adminListBanners(status: 'pending' | 'approved'): Promise<
 }
 export const adminReviewBanner = (id: string, approve: boolean, reason?: string) => rpc('admin_review_banner', { p_banner: id, p_approve: approve, p_reason: reason ?? null });
 export const adminStopBanner = (id: string) => rpc('admin_stop_banner', { p_banner: id });
+
+// ---- Closing a store: the owner asks, the admin decides; the admin can also close or reopen any store.
+export type StoreCloseRequest = { status: 'pending' | 'approved' | 'rejected'; reason: string; note: string | null; createdAt: string };
+export async function fetchMyStoreClose(storeId: string | null | undefined): Promise<StoreCloseRequest | null> {
+  if (!isLive || !storeId) return null;
+  const { data, error } = await db().rpc('my_store_close_request');
+  if (error) throw error;
+  const r = (data ?? [])[0];
+  return r ? { status: r.status, reason: r.reason, note: r.note ?? null, createdAt: r.created_at } : null;
+}
+export const requestStoreClose = (reason: string) => rpc('request_store_close', { p_reason: reason });
+export const cancelStoreClose = () => rpc('cancel_store_close', {});
+
+export type AdminCloseRequest = { id: string; storeId: string; storeName: string; storeSlug: string; reason: string; createdAt: string; openOrders: number };
+export async function adminStoreCloseRequests(): Promise<AdminCloseRequest[]> {
+  if (!isLive) return [{ id: 'demo', storeId: 'demo', storeName: 'متجر الصقر', storeSlug: 'saqr', reason: 'مسافر وما رح أقدر أتابع الطلبات الفترة الجاية.', createdAt: new Date().toISOString(), openOrders: 0 }];
+  const { data, error } = await db().rpc('admin_store_close_requests');
+  if (error) throw error;
+  return (data ?? []).map((r: Record<string, any>) => ({
+    id: r.id, storeId: r.store_id, storeName: r.store_name, storeSlug: r.store_slug, reason: r.reason, createdAt: r.created_at, openOrders: r.open_orders ?? 0,
+  }));
+}
+export const adminDecideStoreClose = (requestId: string, approve: boolean, note: string) =>
+  rpc('admin_decide_store_close', { p_request: requestId, p_approve: approve, p_note: note || null });
+export const adminCloseStore = (storeId: string, reason: string) => rpc('admin_close_store', { p_store: storeId, p_reason: reason });
+export const adminReopenStore = (storeId: string) => rpc('admin_reopen_store', { p_store: storeId });
+

@@ -23,6 +23,7 @@ import { MetroAdmin } from '../src/components/admin/MetroAdmin';
 import { UsdtUnmatched } from '../src/components/admin/UsdtUnmatched';
 import { ApplicationCard } from '../src/components/admin/ApplicationCard';
 import { Act, Row } from '../src/components/admin/parts';
+import { CloseRequests, StoreCloseControl, storeStatusName } from '../src/components/admin/StoreClosing';
 import { UserProfile } from '../src/components/admin/UserProfile';
 import { BannersAdmin } from '../src/components/admin/BannersAdmin';
 import { AdminDrawer, type DrawerGroup } from '../src/components/admin/AdminDrawer';
@@ -118,6 +119,7 @@ function StoresAdmin({ act }: { act: (fn: () => Promise<void>) => Promise<void> 
   const save = (s: AdminStore) => act(async () => { await setStoreCountry(s.id, picked); setEditing(null); await reload(); });
   return (
     <View style={{ gap: space(3) }}>
+      <CloseRequests act={act} onChanged={reload} />
       <Field placeholder="ابحث باسم المتجر أو رابطه" icon="search" value={q} onChangeText={setQ} returnKeyType="search" onSubmitEditing={() => setQuery(q)} />
       {rows.length === 0 && <EmptyState text="ما في متاجر" icon="storefront-outline" />}
       {rows.map((s) => {
@@ -127,7 +129,7 @@ function StoresAdmin({ act }: { act: (fn: () => Promise<void>) => Promise<void> 
             <Pressable accessibilityRole="button" onPress={() => router.push(`/store/${s.id}`)} style={styles.top}>
               <View style={{ flex: 1, gap: 4 }}>
                 <Label size={15} weight="heavy">{s.name}</Label>
-                <Label size={12} color={colors.muted}>{`@${s.slug} • ${s.status === 'active' ? 'مفعّل' : s.status}`}</Label>
+                <Label size={12} color={colors.muted}>{`@${s.slug} • ${storeStatusName(s.status)}`}</Label>
                 <View style={[styles.top, { flexWrap: 'wrap' }]}>
                   <Pill tone={international ? 'gold' : 'success'} icon="earth">{`${countryName(s.country)}${international ? ' • دولي' : ' • محلي'}`}</Pill>
                   {s.idVerified && <Pill tone="success" icon="finger-print">موثق بالهوية</Pill>}
@@ -160,6 +162,7 @@ function StoresAdmin({ act }: { act: (fn: () => Promise<void>) => Promise<void> 
                 ))}
               </View>
             </View>
+            <StoreCloseControl store={s} act={act} onChanged={reload} />
           </Card>
         );
       })}
