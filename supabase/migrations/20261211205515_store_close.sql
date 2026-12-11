@@ -1,4 +1,3 @@
--- NOT APPLIED YET (waiting for the owner's approval). Apply after 1_store_status_closed.sql.
 -- Closing a store: the owner asks, the admin decides; the admin can also close or reopen any store.
 -- Closing hides the store and pauses its listings. Orders, ledger and wallet balance are untouched.
 
