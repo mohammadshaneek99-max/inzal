@@ -44,9 +44,9 @@ export const radius = { xs: 8, sm: 12, md: 16, lg: 22, xl: 28, pill: 999 } as co
 export const space = (n: number) => n * 4;
 
 export const fonts = {
-  regular: 'Tajawal_500Medium',
-  bold: 'Tajawal_700Bold',
-  heavy: 'Tajawal_800ExtraBold',
+  regular: 'IBMPlexSansArabic_400Regular',
+  bold: 'IBMPlexSansArabic_600SemiBold',
+  heavy: 'IBMPlexSansArabic_700Bold',
   number: 'Inter_700Bold',
 } as const;
 

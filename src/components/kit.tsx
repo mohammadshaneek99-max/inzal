@@ -9,7 +9,7 @@ import { useCurrency } from '../lib/currency';
 import { isLive } from '../lib/supabase';
 import { colors, fonts, radius, space } from '../theme';
 import type { ComponentType } from 'react';
-import { Card, Label, Num, Screen, ScreenHeader, Tap, VerifiedBadge, money, type IconName } from './ui';
+import { Button, Card, Label, Num, Screen, ScreenHeader, Tap, VerifiedBadge, money, type IconName } from './ui';
 import { textStart } from '../lib/rtl';
 import { errorText } from '../lib/errors';
 
@@ -192,10 +192,7 @@ export function SignInPrompt({ text }: { text: string }) {
     <View style={{ alignItems: 'center', gap: space(4), marginTop: space(16), paddingHorizontal: space(6) }}>
       <Ionicons name="lock-closed" size={44} color={colors.icon} />
       <Label size={16} weight="bold" align="center">{text}</Label>
-      <Pressable accessibilityRole="button" onPress={() => router.push('/login')}
-        style={{ backgroundColor: colors.primary, paddingHorizontal: space(8), height: 48, borderRadius: radius.md, justifyContent: 'center' }}>
-        <Label size={16} weight="heavy" color={colors.onPrimary}>{ar.auth.login}</Label>
-      </Pressable>
+      <Button label={ar.auth.login} onPress={() => router.push('/login')} style={{ alignSelf: 'stretch' }} />
     </View>
   );
 }
@@ -255,13 +252,8 @@ export function ConfirmDialog({ visible, title, message, confirmLabel, cancelLab
           <Label size={17} weight="heavy" align="center">{title}</Label>
           {message && <Label size={14} color={colors.textSoft} align="center">{message}</Label>}
           <View style={{ flexDirection: 'row', gap: space(3), marginTop: space(2) }}>
-            <Pressable accessibilityRole="button" onPress={onConfirm}
-              style={[styles.dialogBtn, { backgroundColor: danger ? colors.danger : colors.primary }]}>
-              <Label size={15} weight="heavy" align="center" color={danger ? colors.text : colors.onPrimary}>{confirmLabel}</Label>
-            </Pressable>
-            <Pressable accessibilityRole="button" onPress={onCancel} style={[styles.dialogBtn, styles.dialogCancel]}>
-              <Label size={15} weight="bold" color={colors.textSoft} align="center">{cancelLabel}</Label>
-            </Pressable>
+            <Button label={confirmLabel} size="md" variant={danger ? 'danger' : 'primary'} onPress={onConfirm} style={{ flex: 1 }} />
+            <Button label={cancelLabel} size="md" variant="secondary" onPress={onCancel} style={{ flex: 1 }} />
           </View>
         </View>
       </View>

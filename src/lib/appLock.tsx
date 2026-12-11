@@ -2,8 +2,8 @@ import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { AppState, Platform, Pressable, StyleSheet, View } from 'react-native';
-import { Label } from '../components/ui';
+import { AppState, Platform, StyleSheet, View } from 'react-native';
+import { Button, Label } from '../components/ui';
 import { colors, radius, space } from '../theme';
 
 // Optional Face ID / fingerprint lock. When on, the app asks for it on launch and after it
@@ -62,10 +62,7 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
         <View style={styles.cover} accessibilityViewIsModal>
           <Ionicons name="lock-closed" size={48} color={colors.gold} />
           <Label size={18} weight="heavy" align="center">إنزال مقفول</Label>
-          <Pressable accessibilityRole="button" onPress={unlock} style={styles.btn}>
-            <Ionicons name="finger-print" size={22} color={colors.onPrimary} />
-            <Label size={16} weight="heavy" color={colors.onPrimary}>افتح</Label>
-          </Pressable>
+          <Button label="افتح" icon="finger-print" onPress={unlock} style={{ minWidth: 180 }} />
         </View>
       )}
     </Ctx.Provider>

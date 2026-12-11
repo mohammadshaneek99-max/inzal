@@ -317,9 +317,7 @@ function Topup() {
             <Label size={14} weight="bold">{need ? `ناقصك $${need} لإكمال طلبك` : 'اشحن وكمّل طلبك'}</Label>
             <Label size={12} color={colors.textSoft}>المنتج مش محجوز. لما يوصل الرصيد ارجع واضغط شراء.</Label>
           </View>
-          <Pressable accessibilityRole="button" onPress={goBack} style={styles.returnBtn}>
-            <Label size={13} weight="heavy" color={colors.onPrimary}>رجوع للمنتج</Label>
-          </Pressable>
+          <Button size="sm" label="رجوع للمنتج" onPress={goBack} />
         </Card>
       )}
       <View style={styles.methods}>

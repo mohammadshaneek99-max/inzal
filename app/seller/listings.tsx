@@ -60,33 +60,20 @@ function MyListingsScreen() {
               </Pressable>
               {l.status !== 'sold' && (
                 <View style={styles.row}>
-                  <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/seller/new', params: { id: l.id } })} style={styles.action}>
-                    <Ionicons name="create-outline" size={16} color={colors.icon} /><Label size={13} weight="bold" color={colors.icon}>تعديل</Label>
-                  </Pressable>
+                  <Button size="sm" variant="secondary" icon="create-outline" label="تعديل" onPress={() => router.push({ pathname: '/seller/new', params: { id: l.id } })} />
                   {!l.isAccount && (
-                    <Pressable accessibilityRole="button" accessibilityLabel="انسخ كمنتج جديد" onPress={() => router.push({ pathname: '/seller/new', params: { copy: l.id } })} style={styles.action}>
-                      <Ionicons name="copy-outline" size={16} color={colors.icon} /><Label size={13} weight="bold" color={colors.icon}>نسخ</Label>
-                    </Pressable>
+                    <Button size="sm" variant="secondary" icon="copy-outline" label="نسخ" onPress={() => router.push({ pathname: '/seller/new', params: { copy: l.id } })} />
                   )}
                   {l.status === 'active' && (
-                    <Pressable accessibilityRole="button" onPress={() => act(() => setListingStatus(l.id, 'paused'))} style={styles.action}>
-                      <Ionicons name="pause-circle-outline" size={16} color={colors.gold} /><Label size={13} weight="bold" color={colors.gold}>إيقاف</Label>
-                    </Pressable>
+                    <Button size="sm" variant="secondary" icon="pause-circle-outline" label="إيقاف" onPress={() => act(() => setListingStatus(l.id, 'paused'))} />
                   )}
                   {(l.status === 'paused' || l.status === 'draft') && (
-                    <Pressable accessibilityRole="button" onPress={() => act(() => setListingStatus(l.id, 'active'))} style={styles.action}>
-                      <Ionicons name="play-circle-outline" size={16} color={colors.success} /><Label size={13} weight="bold" color={colors.success}>نشر</Label>
-                    </Pressable>
+                    <Button size="sm" variant="success" icon="play-circle-outline" label="نشر" onPress={() => act(() => setListingStatus(l.id, 'active'))} />
                   )}
                   {l.isAccount && (
-                    <Pressable accessibilityRole="button" onPress={() => router.push(`/seller/ownership/${l.id}`)} style={styles.action}>
-                      <Ionicons name={l.ownershipVerified ? 'shield-checkmark' : 'shield-outline'} size={16} color={colors.gold} />
-                      <Label size={13} weight="bold" color={colors.gold}>{l.ownershipVerified ? 'ملكية موثّقة' : 'وثّق الملكية'}</Label>
-                    </Pressable>
+                    <Button size="sm" variant="secondary" icon={l.ownershipVerified ? 'shield-checkmark' : 'shield-outline'} label={l.ownershipVerified ? 'ملكية موثّقة' : 'وثّق الملكية'} onPress={() => router.push(`/seller/ownership/${l.id}`)} />
                   )}
-                  <Pressable accessibilityRole="button" onPress={() => setRemoving(l)} style={styles.action}>
-                    <Ionicons name="trash-outline" size={16} color={colors.danger} /><Label size={13} weight="bold" color={colors.danger}>حذف</Label>
-                  </Pressable>
+                  <Button size="sm" variant="danger" icon="trash-outline" label="حذف" onPress={() => setRemoving(l)} />
                 </View>
               )}
             </Card>

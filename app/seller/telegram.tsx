@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 import { ConfirmDialog, EmptyState, requireAuth } from '../../src/components/kit';
 import { Button, Card, Label, Pill, Screen, ScreenHeader } from '../../src/components/ui';
 import {
@@ -91,13 +91,9 @@ function TelegramScreen() {
               <Label size={11} color={colors.muted} style={{ flex: 1, textAlign: 'left' }}>{d.when}</Label>
             </View>
             <View style={styles.row}>
-              <Pressable accessibilityRole="button" style={[styles.action, { backgroundColor: colors.primary }]}
-                onPress={() => router.push({ pathname: '/seller/new', params: { draft: d.id } })}>
-                <Ionicons name="create-outline" size={16} color={colors.onPrimary} /><Label size={13} weight="bold" color={colors.onPrimary}>كمّل ونشر</Label>
-              </Pressable>
-              <Pressable accessibilityRole="button" style={[styles.action, { borderWidth: 1, borderColor: colors.danger }]} onPress={() => setDiscarding(d)}>
-                <Ionicons name="trash-outline" size={16} color={colors.danger} /><Label size={13} weight="bold" color={colors.danger}>احذف</Label>
-              </Pressable>
+              <Button size="sm" variant="primary" icon="create-outline" label="كمّل ونشر" style={{ flex: 1 }}
+                onPress={() => router.push({ pathname: '/seller/new', params: { draft: d.id } })} />
+              <Button size="sm" variant="danger" icon="trash-outline" label="احذف" onPress={() => setDiscarding(d)} />
             </View>
           </Card>
         ))}

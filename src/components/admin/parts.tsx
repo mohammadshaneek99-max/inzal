@@ -1,17 +1,18 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { colors, radius, space } from '../../theme';
-import { Card, Label, Num, usd } from '../ui';
+import { Button, Card, Label, Num, usd } from '../ui';
 
 export type AdminAct = (fn: () => Promise<void>) => Promise<void>;
 
-/** A compact action button for admin rows: green to approve, red outline to refuse, purple otherwise. */
+/**
+ * A compact action button for admin rows, in the same language as the app's Button:
+ * green to approve, soft red to refuse or remove, quiet surface for everything else.
+ */
 export function Act({ label, tone, onPress }: { label: string; tone: 'ok' | 'no' | 'plain'; onPress?: () => void }) {
-  const bg = tone === 'ok' ? colors.success : tone === 'no' ? 'transparent' : colors.primary;
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={[adminStyles.act, { backgroundColor: bg }, tone === 'no' && { borderWidth: 1, borderColor: colors.danger }]}>
-      <Label size={13} weight="bold" color={tone === 'no' ? colors.danger : tone === 'ok' ? colors.text : colors.onPrimary} align="center">{label}</Label>
-    </Pressable>
+    <Button label={label} size="sm" variant={tone === 'ok' ? 'success' : tone === 'no' ? 'danger' : 'secondary'} onPress={onPress}
+      style={adminStyles.act} />
   );
 }
 
@@ -34,7 +35,7 @@ export function Row({ title, sub, amount, children }: { title: string; sub: stri
 export const adminStyles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: space(3) },
   acts: { flexDirection: 'row', flexWrap: 'wrap', gap: space(2) },
-  act: { flex: 1, minWidth: 96, minHeight: 40, paddingHorizontal: space(2), borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
+  act: { flexGrow: 1, minWidth: 96 },
   thumb: { width: 64, height: 64, borderRadius: radius.md },
   proof: { width: '100%', height: 320, borderRadius: radius.sm, backgroundColor: colors.bg },
 });

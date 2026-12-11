@@ -1,5 +1,5 @@
 import { Inter_700Bold } from '@expo-google-fonts/inter';
-import { Tajawal_500Medium, Tajawal_700Bold, Tajawal_800ExtraBold, useFonts } from '@expo-google-fonts/tajawal';
+import { IBMPlexSansArabic_400Regular, IBMPlexSansArabic_600SemiBold, IBMPlexSansArabic_700Bold, useFonts } from '@expo-google-fonts/ibm-plex-sans-arabic';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -28,7 +28,7 @@ if (Platform.OS !== 'web' && !I18nManager.isRTL) {
 }
 
 export default function RootLayout() {
-  const [loaded] = useFonts({ Tajawal_500Medium, Tajawal_700Bold, Tajawal_800ExtraBold, Inter_700Bold });
+  const [loaded] = useFonts({ IBMPlexSansArabic_400Regular, IBMPlexSansArabic_600SemiBold, IBMPlexSansArabic_700Bold, Inter_700Bold });
 
   useEffect(() => {
     if (Platform.OS === 'web') {

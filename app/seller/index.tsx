@@ -120,12 +120,8 @@ function SellerDashboard() {
               <Num size={16} color={colors.gold}>{money(o.total)}</Num>
             </View>
             <View style={{ gap: space(2) }}>
-              <Pressable accessibilityRole="button" onPress={() => act(() => acceptOrder(o.id))} style={[styles.small, { backgroundColor: colors.success }]}>
-                <Label size={13} weight="bold">{ar.seller.accept}</Label>
-              </Pressable>
-              <Pressable accessibilityRole="button" onPress={() => setDeclining({ id: o.id, number: o.number })} style={[styles.small, { borderWidth: 1, borderColor: colors.danger }]}>
-                <Label size={13} weight="bold" color={colors.danger}>{ar.seller.decline}</Label>
-              </Pressable>
+              <Button size="sm" variant="success" label={ar.seller.accept} onPress={() => act(() => acceptOrder(o.id))} />
+              <Button size="sm" variant="danger" label={ar.seller.decline} onPress={() => setDeclining({ id: o.id, number: o.number })} />
             </View>
           </Card>
         ))}

@@ -17,7 +17,7 @@ export function Label({ children, style, size = 15, weight = 'regular', color = 
 }) {
   return (
     <Text numberOfLines={numberOfLines}
-      style={[{ fontFamily: fonts[weight], fontSize: size, lineHeight: Math.round(size * 1.45), color, textAlign: textAlignFor(align), writingDirection: 'rtl' }, style]}>
+      style={[{ fontFamily: fonts[weight], fontSize: size, lineHeight: Math.round(size * 1.55), color, textAlign: textAlignFor(align), writingDirection: 'rtl' }, style]}>
       {children}
     </Text>
   );
@@ -82,34 +82,63 @@ export function Card({ children, style, glow, active }: {
   );
 }
 
-export function Button({ label, icon, onPress, style, variant = 'primary' }: {
-  label: string; icon?: IconName; onPress?: () => void; style?: StyleProp<ViewStyle>; variant?: 'primary' | 'outline' | 'gold';
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'success' | 'outline' | 'gold';
+export type ButtonSize = 'lg' | 'md' | 'sm';
+
+/**
+ * The one button of the app. One primary (yellow) per screen for the main action; everything else is
+ * secondary (quiet surface), ghost (text only), danger (destructive) or success (approve).
+ * Sizes: lg for the screen's main action, md for the rest, sm inside rows and cards.
+ * A button without onPress is disabled: it looks faded and says so to VoiceOver.
+ */
+export function Button({ label, icon, onPress, style, variant = 'primary', size }: {
+  label: string; icon?: IconName; onPress?: () => void; style?: StyleProp<ViewStyle>; variant?: ButtonVariant; size?: ButtonSize;
 }) {
-  const filled = variant !== 'outline';
-  const fg = filled ? colors.onPrimary : colors.text;
+  const kind = variant === 'gold' ? 'primary' : variant === 'outline' ? 'secondary' : variant;
+  const sz = size ?? (kind === 'primary' ? 'lg' : 'md');
+  const look = buttonLooks[kind];
+  const dim = buttonSizes[sz];
   const scale = useRef(new Animated.Value(1)).current;
   const to = (v: number, ms: number) =>
     Animated.timing(scale, { toValue: v, duration: ms, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' }).start();
   const press = onPress ? () => {
     // A light tap on the main action, like the system buttons; nothing on the web.
-    if (filled && Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    if (kind === 'primary' && Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     onPress();
   } : undefined;
   return (
-    // A button without onPress is disabled: it says so to VoiceOver and looks faded.
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={press} disabled={!onPress}
-      accessibilityState={{ disabled: !onPress }}
-      onPressIn={() => to(motion.pressScale, motion.pressIn)} onPressOut={() => to(1, motion.pressOut)} style={style}>
-      <Animated.View style={[styles.btn, filled ? styles.btnFilled : styles.btnOutline,
-        { opacity: onPress ? 1 : 0.45, transform: [{ scale }] }]}>
-        <View style={styles.btnRow}>
-          {icon && <Ionicons name={icon} size={20} color={fg} />}
-          <Label weight="heavy" size={17} color={fg}>{label}</Label>
-        </View>
-      </Animated.View>
+      accessibilityState={{ disabled: !onPress }} hitSlop={sz === 'sm' ? 6 : 0}
+      onPressIn={() => to(0.97, motion.pressIn)} onPressOut={() => to(1, motion.pressOut)} style={style}>
+      {({ pressed }) => (
+        <Animated.View style={[styles.btn, { minHeight: dim.height, borderRadius: dim.radius, paddingHorizontal: dim.pad,
+          backgroundColor: pressed ? look.pressed : look.bg, borderColor: look.border, borderWidth: look.border === 'transparent' ? 0 : 1,
+          opacity: onPress ? 1 : 0.4, transform: [{ scale }] }]}>
+          <View style={styles.btnRow}>
+            {icon && <Ionicons name={icon} size={dim.icon} color={look.fg} />}
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}
+              style={{ fontFamily: fonts.bold, fontSize: dim.font, lineHeight: Math.round(dim.font * 1.5), color: look.fg, writingDirection: 'rtl', flexShrink: 1 }}>
+              {label}
+            </Text>
+          </View>
+        </Animated.View>
+      )}
     </Pressable>
   );
 }
+
+const buttonLooks = {
+  primary: { bg: colors.primary, pressed: colors.primaryPressed, fg: colors.onPrimary, border: 'transparent' },
+  secondary: { bg: colors.surfaceRaised, pressed: colors.surfaceHigh, fg: colors.text, border: colors.line },
+  ghost: { bg: 'transparent', pressed: colors.surfaceRaised, fg: colors.primary, border: 'transparent' },
+  danger: { bg: colors.dangerSoft, pressed: 'rgba(255, 90, 82, 0.24)', fg: colors.danger, border: 'transparent' },
+  success: { bg: colors.success, pressed: '#2BAE6A', fg: '#07170E', border: 'transparent' },
+} as const;
+const buttonSizes = {
+  lg: { height: 52, radius: radius.md, pad: space(5), font: 16, icon: 20 },
+  md: { height: 46, radius: radius.md, pad: space(4), font: 15, icon: 18 },
+  sm: { height: 38, radius: radius.sm, pad: space(3), font: 13, icon: 16 },
+} as const;
 
 /** A light selection tick on press, like the system controls. Nothing on the web. */
 export const tick = () => { if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {}); };
@@ -235,9 +264,7 @@ export function Rating({ value, count }: { value: number; count: string }) {
 export const styles = StyleSheet.create({
   card: { borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, padding: space(4) },
   cardActive: { borderColor: colors.primaryBright, borderWidth: 1.5 },
-  btn: { minHeight: 54, borderRadius: radius.lg, paddingHorizontal: space(5), alignItems: 'center', justifyContent: 'center' },
-  btnOutline: { borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface },
-  btnFilled: { backgroundColor: colors.primary },
+  btn: { alignItems: 'center', justifyContent: 'center' },
   btnRow: { flexDirection: 'row', alignItems: 'center', gap: space(2) },
   iconBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   toggle: { width: 50, height: 30, borderRadius: 15, justifyContent: 'center', direction: 'ltr' },
