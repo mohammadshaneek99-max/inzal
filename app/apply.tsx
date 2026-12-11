@@ -87,7 +87,7 @@ function ApplyScreen() {
   return (
     <Screen>
       <ScreenHeader title="افتح متجرك" />
-      <Label size={14} color={colors.textSoft}>فتح المتجر مجاني، وبتاخد ثمن البيعة كامل بدون عمولة.</Label>
+      <Label size={14} color={colors.textSoft}>فتح المتجر مجاني. بتدفع عمولة بس على كل بيعة.</Label>
       {app?.status === 'rejected' && (
         <Card style={{ gap: space(1), marginTop: space(3), borderColor: colors.danger }}>
           <Label size={14} weight="heavy" color={colors.danger}>انرفض طلبك السابق</Label>
