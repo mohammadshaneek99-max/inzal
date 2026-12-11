@@ -216,5 +216,5 @@ export const storeKindName = (key: string) => storeKinds.find((k) => k.key === k
 
 /** The highest collection level the game has today; anything above it is a typo or a lie. */
 export const MAX_COLLECTION_LEVEL = 101;
-export const COLLECTION_LEVEL_ERROR = 'ليفل المجموعات غلط';
+export const COLLECTION_LEVEL_ERROR = 'مستوى المجموعات غير صحيح';
 export const collectionLevelBad = (v: string | number | undefined | null) => Number(v) > MAX_COLLECTION_LEVEL;

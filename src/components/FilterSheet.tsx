@@ -117,7 +117,7 @@ export function FilterSheet({ visible, value, accounts, onApply, onClose }: {
                 <View style={{ flex: 1 }}><Field placeholder="من" keyboardType="number-pad" value={text.collectionMin} onChangeText={(v) => setText((t) => ({ ...t, collectionMin: v }))} accessibilityLabel="أقل مستوى مجموعات" /></View>
                 <View style={{ flex: 1 }}><Field placeholder="إلى" keyboardType="number-pad" value={text.collectionMax} onChangeText={(v) => setText((t) => ({ ...t, collectionMax: v }))} accessibilityLabel="أعلى مستوى مجموعات" /></View>
               </View>
-              {collectionBad && <Label size={13} weight="bold" color={colors.danger}>{COLLECTION_LEVEL_ERROR}. أعلى ليفل باللعبة {MAX_COLLECTION_LEVEL}.</Label>}
+              {collectionBad && <Label size={13} weight="bold" color={colors.danger}>{COLLECTION_LEVEL_ERROR}. أعلى مستوى في اللعبة {MAX_COLLECTION_LEVEL}.</Label>}
             </Section>
 
             <Section title="النوادر (لازم تكون كلها موجودة)">

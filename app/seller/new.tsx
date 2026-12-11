@@ -196,7 +196,7 @@ function NewListing() {
     const priceN = Number(price);
     if (!(priceN > 0)) { setError('اكتب سعر صحيح أكبر من صفر.'); return; }
     if (listingType === 'package' && stock.trim() && !(Number(stock) >= 1)) { setError('الكمية المتوفرة لازم تكون 1 أو أكثر، أو خلّيها فاضية إذا مفتوحة.'); return; }
-    if (cat === 'accounts' && collectionLevelBad(collection)) { setError(`${COLLECTION_LEVEL_ERROR}. أعلى ليفل باللعبة ${MAX_COLLECTION_LEVEL}.`); return; }
+    if (cat === 'accounts' && collectionLevelBad(collection)) { setError(`${COLLECTION_LEVEL_ERROR}. أعلى مستوى في اللعبة ${MAX_COLLECTION_LEVEL}.`); return; }
     const pid = gamePlayerId.replace(/\s/g, '');
     if (cat === 'accounts' && !firstLink) { setError('اختار طريقة التأسيس (أول ربط انعمل فيه الحساب). هاي بتحمي المشتري من الاسترجاع.'); return; }
     if (cat === 'accounts' && !/^\d{5,15}$/.test(pid)) { setError('اكتب الـ Player ID تبع الحساب (أرقام بس، من 5 لـ 15 رقم). ما بيظهر للمشترين.'); return; }
@@ -379,7 +379,7 @@ function NewListing() {
               <View style={{ flex: 1 }}><Field label="مستوى المجموعات" keyboardType="number-pad" placeholder="92" value={collection} onChangeText={setCollection} /></View>
               <View style={{ flex: 1 }}><Field label="عدد الميثيك" keyboardType="number-pad" placeholder="0" value={mythic} onChangeText={setMythic} /></View>
             </View>
-            {collectionLevelBad(collection) && <Label size={13} weight="bold" color={colors.danger}>{COLLECTION_LEVEL_ERROR}. أعلى ليفل باللعبة {MAX_COLLECTION_LEVEL}.</Label>}
+            {collectionLevelBad(collection) && <Label size={13} weight="bold" color={colors.danger}>{COLLECTION_LEVEL_ERROR}. أعلى مستوى في اللعبة {MAX_COLLECTION_LEVEL}.</Label>}
             <View style={styles.two}>
               <View style={{ flex: 1 }}><Field label="بدلات X" keyboardType="number-pad" placeholder="0" value={xSuits} onChangeText={setXSuits} /></View>
               <View style={{ flex: 1 }}><Field label="أسلحة ماكس" keyboardType="number-pad" placeholder="0" value={maxed} onChangeText={setMaxed} /></View>
