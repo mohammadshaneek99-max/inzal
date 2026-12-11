@@ -6,7 +6,7 @@ import { FilterSheet } from '../../src/components/FilterSheet';
 import { Chip, EmptyState, LoadMore } from '../../src/components/kit';
 import { Countdown, InstantSupportTag, ListingCard } from '../../src/components/ListingCard';
 import { Card, Label, Num, Screen, ScreenHeader } from '../../src/components/ui';
-import { fetchActiveSeason, fetchMetroItems, fetchRareItems, searchCatalog, type CatalogItem, type MetroItem, type RareItem } from '../../src/data/api';
+import { fetchActiveSeason, fetchRareItems, searchCatalog, type CatalogItem, type RareItem } from '../../src/data/api';
 import {
   activeFilterCount, categoryKeyFor, emptyFilters, hasAccountFilters, sorts, subTypes, type CatalogFilters,
 } from '../../src/data/filters';
@@ -18,6 +18,7 @@ import { useQuery } from '../../src/lib/useQuery';
 import { colors, fonts, radius, space } from '../../src/theme';
 import { useCurrency } from '../../src/lib/currency';
 import { SkeletonGrid } from '../../src/components/Skeleton';
+import { MetroBrowse } from '../../src/components/metro/MetroBrowse';
 
 /** Popularity: the running battle from the seasons table, with its live countdown. */
 function PopularityBattle() {
@@ -36,11 +37,15 @@ function PopularityBattle() {
 }
 
 function CategoryBrowse({ k }: { k: CategoryKey }) {
+  if (k === 'metro') return <MetroBrowse />;
+  return <CategoryList k={k} />;
+}
+
+function CategoryList({ k }: { k: CategoryKey }) {
   useCurrency();
   const accounts = hasAccountFilters(k);
   const [filters, setFilters] = useState<CatalogFilters>(emptyFilters);
   const [sheet, setSheet] = useState(false);
-  const { data: metroItems } = useQuery(() => (k === 'metro' ? fetchMetroItems() : Promise.resolve([] as MetroItem[])), [] as MetroItem[], [k]);
   // Search waits for a short pause in typing instead of querying on every key.
   const [qInput, setQInput] = useState('');
   useEffect(() => {
@@ -105,10 +110,6 @@ function CategoryBrowse({ k }: { k: CategoryKey }) {
         {accounts && rares.slice(0, 3).map((r) => (
           <Chip key={r.key} label={r.name} icon="star" active={filters.rares.includes(r.key)}
             onPress={() => setFilters((f) => ({ ...f, rares: f.rares.includes(r.key) ? f.rares.filter((x) => x !== r.key) : [...f.rares, r.key] }))} />
-        ))}
-        {k === 'metro' && metroItems.map((m) => (
-          <Chip key={m.key} label={m.name} icon={m.rare ? 'star' : undefined} active={filters.metroItem === m.key}
-            onPress={() => setFilters((f) => ({ ...f, metroItem: f.metroItem === m.key ? undefined : m.key }))} />
         ))}
         {active > 0 && <Chip label="مسح الفلاتر" icon="close" onPress={() => setFilters((f) => ({ ...emptyFilters, q: f.q, sort: f.sort }))} />}
       </ScrollView>

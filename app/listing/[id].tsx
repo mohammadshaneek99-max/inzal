@@ -28,6 +28,43 @@ import { useCurrency } from '../../src/lib/currency';
 import { useCart } from '../../src/lib/cart';
 import { popularityTypeLabel } from '../../src/data/filters';
 import { SkeletonDetail } from '../../src/components/Skeleton';
+import { TraitChips, TraitStars, VariantTag } from '../../src/components/metro/MetroBits';
+import { rarityInfo, stashFields, type MetroStash } from '../../src/data/metro';
+
+/** Metro gear: skin, rarity and the game's special traits; a full stash: what it holds. */
+function MetroSpecs({ m }: { m: NonNullable<ListingDetail['metro']> }) {
+  if (m.stash) {
+    const stash = m.stash as MetroStash;
+    return (
+      <Card style={{ gap: space(3), marginTop: space(4) }}>
+        <Label size={16} weight="heavy">محتوى المخزون</Label>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
+          {stashFields.filter((f) => (stash[f.key] ?? 0) > 0).map((f) => (
+            <View key={f.key} style={styles.stashBox}>
+              <Num size={20} color={colors.gold}>{String(stash[f.key])}</Num>
+              <Label size={12} color={colors.textSoft}>{f.label}</Label>
+            </View>
+          ))}
+        </View>
+      </Card>
+    );
+  }
+  const r = rarityInfo[m.rarity];
+  return (
+    <Card style={{ gap: space(3), marginTop: space(4) }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2), flexWrap: 'wrap' }}>
+        <Label size={16} weight="heavy" style={{ flex: 1 }}>مواصفات الغرض</Label>
+        <View style={[styles.rarity, { borderColor: r.color }]}>
+          <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: r.color }} />
+          <Label size={12} weight="bold" color={r.color}>{r.label}</Label>
+        </View>
+        {m.variant && <VariantTag variant={m.variant} size="md" />}
+      </View>
+      <TraitStars count={m.traits.length} size={16} />
+      <TraitChips traits={m.traits} />
+    </Card>
+  );
+}
 
 /**
  * What buyers may know about this game account's past on Inzal (the Player ID itself stays
@@ -333,6 +370,7 @@ function ListingScreen() {
         </View>
       </View>
 
+      {l.metro && <MetroSpecs m={l.metro} />}
       {s && <>
         <Label size={17} weight="heavy" style={styles.h}>المواصفات</Label>
         <View style={styles.tags}>
@@ -513,6 +551,8 @@ const styles = StyleSheet.create({
   specs: { flexDirection: 'row', flexWrap: 'wrap', gap: space(2) },
   spec: { width: '48.5%', gap: space(1), paddingVertical: space(3) },
   specTop: { flexDirection: 'row', alignItems: 'center', gap: space(2) },
+  stashBox: { minWidth: '30%', flexGrow: 1, alignItems: 'center', gap: 2, padding: space(3), borderRadius: radius.md, backgroundColor: colors.surfaceRaised },
+  rarity: { flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 3 },
   linkRow: { flexDirection: 'row', alignItems: 'center', gap: space(3), paddingVertical: 4, borderTopWidth: 1, borderColor: colors.line },
   row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   stats: { flexDirection: 'row', gap: space(2) },

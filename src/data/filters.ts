@@ -3,7 +3,7 @@
 import type { CategoryKey, Rank } from './mock';
 
 export type LinkKind = 'email' | 'phone' | 'facebook' | 'twitter';
-export type Sort = 'new' | 'cheap' | 'expensive' | 'rating';
+export type Sort = 'new' | 'cheap' | 'expensive' | 'rating' | 'strong';
 
 export type CatalogFilters = {
   q: string;
@@ -16,6 +16,11 @@ export type CatalogFilters = {
   subcategory?: PopularityType;
   /** Metro Royale: one catalog item (e.g. a rare melee weapon). */
   metroItem?: string;
+  /** Metro Royale: skin, rarity colour, traits that must all be on the item, and a minimum trait count. */
+  metroVariant?: 'iron_front' | 'cobra' | 'plain';
+  metroRarity?: 'gold' | 'red' | 'purple';
+  metroTraits?: string[];
+  metroTraitsMin?: number;
   // Accounts only
   ranks: Rank[];
   levelMin?: number;
@@ -71,7 +76,8 @@ export const subTypes: Partial<Record<CategoryKey, SubType[]>> = {
     { key: 'crown', label: 'كراون', icon: 'diamond' },
   ],
   metro: [
-    { key: 'gear', label: 'عتاد ومعدات', icon: 'cube' },
+    { key: 'gear', label: 'سلاح أو عتاد', icon: 'cube' },
+    { key: 'stash', label: 'مخزون كامل', icon: 'albums' },
     { key: 'carry', label: 'تجميع ومرافقة', icon: 'people' },
   ],
 };
@@ -137,7 +143,7 @@ export const gunLabel = (key: string) => gunCatalog.find((g) => g.key === key)?.
 
 /** How many filters (beyond search and sort) are on, for the badge on the filter button. */
 export function activeFilterCount(f: CatalogFilters) {
-  return [f.priceMin != null || f.priceMax != null, f.instant, f.subcategory != null, f.metroItem != null, f.warrantyMin != null, f.ranks.length > 0,
+  return [f.priceMin != null || f.priceMax != null, f.instant, f.subcategory != null, f.metroItem != null, f.metroVariant != null, f.metroRarity != null, !!f.metroTraits?.length, !!f.metroTraitsMin, f.warrantyMin != null, f.ranks.length > 0,
     f.levelMin != null || f.levelMax != null, f.collectionMin != null || f.collectionMax != null, f.mythicMin != null,
     f.xSuitsMin != null, f.maxedMin != null, f.upgradedMin != null, f.vehiclesMin != null, f.rares.length > 0,
     f.guns.length > 0, f.links.length > 0].filter(Boolean).length;
@@ -153,6 +159,10 @@ export function toDbFilters(f: CatalogFilters, withAccountFilters: boolean): Rec
   if (f.warrantyMin != null) out.warranty_min = f.warrantyMin;
   if (f.subcategory) out.subcategory = f.subcategory;
   if (f.metroItem) out.metro_item = f.metroItem;
+  if (f.metroVariant) out.metro_variant = f.metroVariant;
+  if (f.metroRarity) out.metro_rarity = f.metroRarity;
+  if (f.metroTraits?.length) out.metro_traits = f.metroTraits;
+  if (f.metroTraitsMin) out.metro_traits_min = f.metroTraitsMin;
   if (withAccountFilters) {
     if (f.ranks.length) out.ranks = f.ranks;
     if (f.levelMin != null) out.account_level_min = f.levelMin;
@@ -171,7 +181,7 @@ export function toDbFilters(f: CatalogFilters, withAccountFilters: boolean): Rec
   return out;
 }
 
-export const dbSort: Record<Sort, string> = { new: 'newest', cheap: 'price_asc', expensive: 'price_desc', rating: 'rating' };
+export const dbSort: Record<Sort, string> = { new: 'newest', cheap: 'price_asc', expensive: 'price_desc', rating: 'rating', strong: 'strongest' };
 
 /** What a store says it sells when applying (store_applications.categories, enum category_kind). */
 export const storeKinds = [

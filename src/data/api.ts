@@ -5,6 +5,7 @@ import { publicUrl, uploadFile, type Picked } from '../lib/upload';
 import { parseVideoUrl, type VideoLink } from '../lib/videoLinks';
 import * as mock from './mock';
 import type { AccountListing, CategoryKey, ChatMessage, Conversation, LedgerItem, OrderRow, OrderStatus, Rank } from './mock';
+import { metroImage, type MetroRarity, type MetroStash, type MetroVariant, type WeaponClass } from './metro';
 import { categorySlug, dbSort, hasAccountFilters, toDbFilters, type CatalogFilters, type PopularityType } from './filters';
 
 type Img = number | { uri: string };
@@ -75,15 +76,21 @@ export async function categoryId(slug: string): Promise<number | null> {
 // ---------------------------------------------------------------------------
 // Catalogue search (all eight home categories)
 // ---------------------------------------------------------------------------
+export type MetroSummary = {
+  key: string | null; variant: MetroVariant | null; traits: string[]; rarity: MetroRarity;
+  stash: MetroStash | null; hasCover: boolean;
+};
 export type CatalogItem = ListingCardData & {
   subcategory?: PopularityType | null;
   account: AccountSummary | null;
+  metro?: MetroSummary | null;
 };
 
 export async function searchCatalog(key: CategoryKey, f: CatalogFilters, offset = 0, limit = 20): Promise<CatalogItem[]> {
   const withAccount = hasAccountFilters(key);
   if (!isLive) {
     if (offset > 0) return [];
+    if (key === 'metro') return demoMetroListings(f);
     if (withAccount) {
       return mock.accountListings.map((a) => ({
         id: a.id, title: a.title, price: a.price, image: a.image, href: `/listing/${a.id}`, storeName: a.store,
@@ -113,12 +120,41 @@ export async function searchCatalog(key: CategoryKey, f: CatalogFilters, offset 
     rating: Number(r.store_rating ?? 0), reviews: r.store_reviews ?? 0, instant: !!r.instant, endsAt: null,
     subcategory: (r.subcategory ?? null) as PopularityType | null,
     storeIdVerified: !!r.store_id_verified,
+    metro: r.metro_item_key || r.metro_stash ? {
+      key: r.metro_item_key ?? null, variant: r.metro_variant ?? null, traits: r.metro_traits ?? [],
+      rarity: r.metro_rarity ?? 'gold', stash: r.metro_stash ?? null, hasCover: !!r.cover_path,
+    } : null,
     account: withAccount ? {
       level: r.account_level ?? 0, collection: r.collection_level ?? 0, rank: (r.highest_rank ?? null) as Rank | null,
       xSuits: r.x_suits ?? 0, mythic: r.mythic_items ?? 0, guns: r.upgraded_gun_list ?? [], upgraded: r.upgradable_guns ?? 0,
       maxed: r.maxed_guns ?? 0, vehicles: r.upgraded_vehicles ?? 0, rares: r.rare_items ?? [],
     } : null,
   }));
+}
+
+const emptyFiltersForDemo: CatalogFilters = { q: '', sort: 'new', instant: false, ranks: [], rares: [], guns: [], links: [] };
+/** Offline preview data for the Metro screens. */
+function demoMetroListings(f: CatalogFilters): CatalogItem[] {
+  const rows: [string, string, MetroVariant | null, string[], MetroRarity, number, MetroStash | null][] = [
+    ['mk14', 'Mk14', 'cobra', ['explosive_rounds', 'ext_mag', 'smart_scope', 'excellent_rounds'], 'gold', 55, null],
+    ['mk14', 'Mk14', 'iron_front', ['ap_rounds', 'light_mag'], 'gold', 32, null],
+    ['mk14', 'Mk14', 'plain', ['assembly'], 'red', 18, null],
+    ['m416', 'M416', 'iron_front', ['explosive_rounds', 'ext_mag', 'pierce_rounds'], 'gold', 40, null],
+    ['awm', 'AWM', 'cobra', [], 'gold', 25, null],
+    ['armor', 'درع', 'cobra', ['protection_set', 'durable', 'lead_lined', 'limb_armor'], 'gold', 60, null],
+    ['', 'مخزون مترو كامل', null, [], 'gold', 300, { weapons: 14, armor: 4, helmets: 3, backpacks: 2, mythic: 6 }],
+  ];
+  return rows
+    .map((r, i) => [i, ...r] as const)
+    .filter(([, k, , v, t, , , st]) => (f.subcategory === 'stash' ? !!st : !st)
+      && (!f.metroItem || k === f.metroItem) && (!f.metroVariant || v === f.metroVariant)
+      && (!f.metroTraitsMin || t.length >= f.metroTraitsMin) && (!f.metroTraits?.length || f.metroTraits.every((x) => t.includes(x))))
+    .sort((a, b) => (f.sort === 'strong' ? b[4].length - a[4].length : f.sort === 'cheap' ? a[6] - b[6] : f.sort === 'expensive' ? b[6] - a[6] : 0))
+    .map(([i, k, name, v, t, rarity, price, stash]) => ({
+      id: `metro-${i}`, title: stash ? name : name, price, image: categoryArt.metro, href: `/listing/metro-${i}`,
+      storeName: 'متجر النخبة', storeVerified: true, rating: 4.9, reviews: 88, instant: true, endsAt: null, account: null,
+      metro: { key: k || null, variant: v, traits: t, rarity, stash, hasCover: false },
+    }));
 }
 
 export type Season = { title: string; endsAt: string };
@@ -205,6 +241,7 @@ export type ListingDetail = {
   storeId: string; storeName: string; storeRating: number; storeReviews: number; storeDeals: number;
   storeDisputed: number; storeVerified: boolean; storeResponseMinutes: number | null; storeSince: string | null;
   storeIdVerified: boolean; storeCountry: string; ownershipVerified?: boolean;
+  metro?: (MetroSummary & { name: string | null; kind: string | null }) | null;
   status?: string; listingType?: 'single' | 'package'; stock?: number | null; storeOwnerId?: string | null; storeActive?: boolean; storeLastActive?: string | null;
   reviews: ListingReview[];
   specs: null | {
@@ -215,6 +252,19 @@ export type ListingDetail = {
 };
 
 export async function fetchListing(id: string): Promise<ListingDetail | null> {
+  if (!isLive && id.startsWith('metro-')) {
+    const row = demoMetroListings({ ...emptyFiltersForDemo, subcategory: id === 'metro-6' ? 'stash' : undefined })
+      .find((r) => r.id === id) ?? demoMetroListings(emptyFiltersForDemo)[0];
+    const pic = metroImage(row.metro?.key, row.metro?.variant);
+    return {
+      id: row.id, title: row.title, price: row.price, description: 'سلاح نظيف، الميزات كلها مثبتة باللعبة. التسليم داخل المباراة.',
+      categorySlug: 'metro', subcategory: 'gear', media: [{ kind: 'image', source: pic ?? categoryArt.metro }], video: null, tgVideo: null,
+      deliveryMethod: 'in_match', instant: true, etaMinutes: 15, warrantyDays: 0, storeId: 'nakhba', storeName: 'متجر النخبة',
+      storeRating: 4.9, storeReviews: 88, storeDeals: 312, storeDisputed: 1, storeVerified: true, storeResponseMinutes: 4,
+      storeSince: '2026-01-01', reviews: [], storeIdVerified: true, storeCountry: 'JO', specs: null,
+      metro: row.metro ? { ...row.metro, name: row.title, kind: row.metro.key === 'armor' ? 'armor' : 'weapon' } : null,
+    } as ListingDetail;
+  }
   if (!isLive) {
     const a = mock.accountListings.find((x) => x.id === id) ?? mock.accountListings[0];
     return {
@@ -230,7 +280,7 @@ export async function fetchListing(id: string): Promise<ListingDetail | null> {
     };
   }
   const { data, error } = await db().from('listings')
-    .select('id, title, price_usdt, description, subcategory, cover_path, video_url, tg_video_seconds, ownership_verified, status, listing_type, stock, delivery_method, delivery_eta_minutes, warranty_days, category:categories(slug, default_warranty_days), store:stores(id, owner_id, status, last_active_at, name, tier, rating_weighted, reviews_count, completed_deals, orders_disputed, avg_response_minutes, created_at, id_verified, country), specs:account_specs(*), media:listing_media(storage_path, sort_order)')
+    .select('id, title, price_usdt, description, subcategory, cover_path, video_url, tg_video_seconds, ownership_verified, status, listing_type, stock, delivery_method, delivery_eta_minutes, warranty_days, metro_item_key, metro_variant, metro_traits, metro_rarity, metro_stash, metro:metro_items(name_ar, kind), category:categories(slug, default_warranty_days), store:stores(id, owner_id, status, last_active_at, name, tier, rating_weighted, reviews_count, completed_deals, orders_disputed, avg_response_minutes, created_at, id_verified, country), specs:account_specs(*), media:listing_media(storage_path, sort_order)')
     .eq('id', id).maybeSingle();
   if (error) throw error;
   if (!data) return null;
@@ -246,6 +296,9 @@ export async function fetchListing(id: string): Promise<ListingDetail | null> {
   for (const m of [...(d.media ?? [])].sort((x: any, y: any) => x.sort_order - y.sort_order)) {
     if (!paths.has(m.storage_path)) { media.push({ kind: 'image', source: mediaUrl(m.storage_path, slug) }); paths.add(m.storage_path); }
   }
+  // Metro gear without photos shows the catalogue picture of its item and skin.
+  const metroPic = d.metro_item_key ? metroImage(d.metro_item_key, d.metro_variant) : null;
+  if (metroPic != null) media.unshift({ kind: 'image', source: metroPic });
   if (!media.length) media.push({ kind: 'image', source: mediaUrl(null, slug) });
 
   const { data: rv } = d.store?.id
@@ -267,6 +320,10 @@ export async function fetchListing(id: string): Promise<ListingDetail | null> {
     storeIdVerified: !!d.store?.id_verified, storeCountry: d.store?.country ?? 'JO', ownershipVerified: !!d.ownership_verified,
     status: d.status, listingType: d.listing_type ?? 'single', stock: d.stock ?? null, storeOwnerId: d.store?.owner_id ?? null,
     storeActive: d.store?.status === 'active', storeLastActive: d.store?.last_active_at ?? null,
+    metro: d.metro_item_key || d.metro_stash ? {
+      key: d.metro_item_key ?? null, variant: d.metro_variant ?? null, traits: d.metro_traits ?? [], rarity: d.metro_rarity ?? 'gold',
+      stash: d.metro_stash ?? null, hasCover: !!d.cover_path, name: d.metro?.name_ar ?? null, kind: d.metro?.kind ?? null,
+    } : null,
     reviews: (rv ?? []).map((r: Record<string, any>) => ({ id: r.id, rating: r.rating, comment: r.comment, when: ago(r.created_at) })),
     specs: s ? {
       region: s.region, level: s.account_level ?? 0, collection: s.collection_level ?? 0, rank: s.highest_rank, xSuits: s.x_suits ?? 0,
@@ -808,6 +865,8 @@ export type ListingInput = {
   playerId?: string;
   /** Metro Royale gear: the catalog item being sold (null clears it). */
   metroItemKey?: string | null;
+  /** Metro gear: skin, special traits and rarity colour; a full stash: its counts. */
+  metro?: { variant: MetroVariant | null; traits: string[]; rarity: MetroRarity; stash: MetroStash | null };
 };
 
 const specsRow = (s: ListingSpecsInput) => ({
@@ -849,6 +908,7 @@ export async function createListing(p: ListingInput, onCreated?: (id: string) =>
     ...(p.warrantyDays != null ? { warranty_days: p.warrantyDays } : {}),
     ...(p.etaMinutes != null ? { delivery_eta_minutes: p.etaMinutes } : {}),
     ...(p.metroItemKey !== undefined ? { metro_item_key: p.metroItemKey } : {}),
+    ...(p.metro ? { metro_variant: p.metro.variant, metro_traits: p.metro.traits, metro_rarity: p.metro.rarity, metro_stash: p.metro.stash } : {}),
   }).select('id').single();
   if (error) throw error;
   // From here on a retry must edit this draft, not create another one.
@@ -872,6 +932,7 @@ export async function updateListing(id: string, p: Omit<ListingInput, 'storeId' 
     ...(p.deliveryMethod ? { delivery_method: p.deliveryMethod } : {}),
     ...(p.listingType ? { listing_type: p.listingType, stock: p.listingType === 'package' ? p.stock ?? null : null } : {}),
     ...(p.metroItemKey !== undefined ? { metro_item_key: p.metroItemKey } : {}),
+    ...(p.metro ? { metro_variant: p.metro.variant, metro_traits: p.metro.traits, metro_rarity: p.metro.rarity, metro_stash: p.metro.stash } : {}),
   }).eq('id', id);
   if (error) throw error;
   if (p.specs) {
@@ -904,7 +965,7 @@ export async function setListingStatus(id: string, status: 'active' | 'paused' |
 /** Raw listing fields for the edit form. */
 export async function fetchListingForEdit(id: string) {
   const { data, error } = await db().from('listings')
-    .select('id, title, price_usdt, description, warranty_days, delivery_eta_minutes, cover_path, video_url, subcategory, delivery_method, listing_type, stock, metro_item_key, category:categories(slug), specs:account_specs(*), media:listing_media(id)')
+    .select('id, title, price_usdt, description, warranty_days, delivery_eta_minutes, cover_path, video_url, subcategory, delivery_method, listing_type, stock, metro_item_key, metro_variant, metro_traits, metro_rarity, metro_stash, category:categories(slug), specs:account_specs(*), media:listing_media(id)')
     .eq('id', id).maybeSingle();
   if (error) throw error;
   return data as Record<string, any> | null;
@@ -1396,30 +1457,48 @@ export const saveRareItem = (r: { key: string; name: string; image: string | nul
 // Metro Royale catalog (weapons, armour and seasonal rare items, managed by admins)
 // ---------------------------------------------------------------------------
 export type MetroKind = 'weapon' | 'armor' | 'helmet' | 'backpack' | 'melee' | 'other';
-export type MetroItem = { key: string; name: string; kind: MetroKind; rare: boolean; image: string | null; active: boolean; sort: number };
-const demoMetro: MetroItem[] = [
-  { key: 'thunder_sword', name: 'سيف حاكم الرعد', kind: 'melee', rare: true, image: null, active: true, sort: 1 },
-  { key: 'claw', name: 'المخلب', kind: 'melee', rare: true, image: null, active: true, sort: 2 },
-  ...['M416', 'AKM', 'SCAR-L', 'M762', 'Groza', 'AUG', 'AWM', 'Kar98K', 'UMP45', 'Vector'].map((n, i) => (
-    { key: n.toLowerCase().replace(/[^a-z0-9]/g, '_'), name: n, kind: 'weapon' as const, rare: false, image: null, active: true, sort: 10 + i })),
-  { key: 'armor', name: 'درع', kind: 'armor', rare: false, image: null, active: true, sort: 80 },
-  { key: 'helmet', name: 'خوذة', kind: 'helmet', rare: false, image: null, active: true, sort: 81 },
+export type MetroItem = {
+  key: string; name: string; kind: MetroKind; rare: boolean; image: string | null; active: boolean; sort: number;
+  weaponClass: WeaponClass | null;
+};
+const demoClasses: [string, string, WeaponClass][] = [
+  ['ace32', 'ACE32', 'ar'], ['asm_abakan', 'ASM Abakan', 'ar'], ['m416', 'M416', 'ar'], ['akm', 'AKM', 'ar'], ['m762', 'M762', 'ar'],
+  ['groza', 'Groza', 'ar'], ['aug', 'AUG', 'ar'], ['scar_l', 'SCAR-L', 'ar'], ['famas', 'FAMAS', 'ar'], ['qbz', 'QBZ', 'ar'],
+  ['g36c', 'G36C', 'ar'], ['honey_badger', 'Honey Badger', 'ar'],
+  ['p90', 'P90', 'smg'], ['vector', 'Vector', 'smg'], ['uzi', 'UZI', 'smg'], ['mp5k', 'MP5K', 'smg'], ['js9', 'JS9', 'smg'],
+  ['awm', 'AWM', 'sniper'], ['amr', 'AMR', 'sniper'], ['m24', 'M24', 'sniper'], ['air_rifle', 'بندقية هوائية', 'sniper'],
+  ['mk14', 'Mk14', 'dmr'], ['mk12', 'Mk12', 'dmr'], ['slr', 'SLR', 'dmr'], ['sks', 'SKS', 'dmr'],
+  ['m249', 'M249', 'lmg'], ['mg3', 'MG3', 'lmg'], ['s12k', 'S12K', 'shotgun'], ['dbs', 'DBS', 'shotgun'],
 ];
+const demoMetro: MetroItem[] = [
+  ...demoClasses.map(([key, name, weaponClass], i) => ({ key, name, kind: 'weapon' as const, rare: false, image: null, active: true, sort: 10 + i, weaponClass })),
+  { key: 'armor', name: 'درع', kind: 'armor', rare: false, image: null, active: true, sort: 80, weaponClass: null },
+  { key: 'helmet', name: 'خوذة', kind: 'helmet', rare: false, image: null, active: true, sort: 81, weaponClass: null },
+  { key: 'backpack', name: 'حقيبة', kind: 'backpack', rare: false, image: null, active: true, sort: 82, weaponClass: null },
+];
+/** Active listing count and lowest price per Metro item, for the item grid. */
+export async function fetchMetroCounts(): Promise<Record<string, { n: number; min: number }>> {
+  if (!isLive) return { mk14: { n: 7, min: 18 }, m416: { n: 12, min: 9 }, awm: { n: 3, min: 40 }, armor: { n: 5, min: 12 } };
+  const { data, error } = await db().rpc('metro_item_counts');
+  if (error) throw error;
+  return Object.fromEntries(((data ?? []) as Record<string, any>[]).map((r) => [r.metro_item_key, { n: Number(r.listings), min: Number(r.min_price) }]));
+}
 export const metroKindNames: Record<MetroKind, string> = {
   melee: 'نوادر وسلاح أبيض', weapon: 'أسلحة', armor: 'دروع', helmet: 'خوذ', backpack: 'حقائب', other: 'غير ذلك',
 };
 /** Active items for sellers; with all = true (admin) the hidden ones too. */
 export async function fetchMetroItems(all = false): Promise<MetroItem[]> {
   if (!isLive) return demoMetro;
-  let q = db().from('metro_items').select('key, name_ar, kind, is_rare, image_url, is_active, sort').order('sort');
+  let q = db().from('metro_items').select('key, name_ar, kind, is_rare, image_url, is_active, sort, weapon_class').order('sort');
   if (!all) q = q.eq('is_active', true);
   const { data, error } = await q;
   if (error) throw error;
   return (data ?? []).map((r: Record<string, any>) => ({
     key: r.key, name: r.name_ar, kind: r.kind, rare: !!r.is_rare, image: r.image_url, active: !!r.is_active, sort: r.sort,
+    weaponClass: r.weapon_class ?? null,
   }));
 }
-export const saveMetroItem = (m: Omit<MetroItem, 'kind'> & { kind: MetroKind }) =>
+export const saveMetroItem = (m: Omit<MetroItem, 'kind' | 'weaponClass'> & { kind: MetroKind }) =>
   rpc('admin_save_metro_item', {
     p_key: m.key, p_name: m.name, p_kind: m.kind, p_rare: m.rare, p_image_url: m.image, p_sort: m.sort, p_active: m.active,
   });

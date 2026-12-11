@@ -3,10 +3,12 @@ import { Image } from 'expo-image';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppOnlyNotice, Chip, Field, requireAuth } from '../../src/components/kit';
+import { MetroSellPicker, MetroStashForm, type MetroChoice } from '../../src/components/metro/MetroSellPicker';
+import { variantInfo, type MetroStash } from '../../src/data/metro';
 import { Button, Card, Label, Screen, ScreenHeader } from '../../src/components/ui';
 import { categoryIcons, categoryOrder, rankNames, type CategoryKey, type Rank } from '../../src/data/mock';
 import {
-  createListing, fetchListingForEdit, firstLinkNames, type FirstLink, fetchMyOwnership, fetchMyStoreIdentity, fetchRareItems, fetchMetroItems, MAX_LISTING_PHOTOS, metroKindNames, updateListing, type MetroItem, type MetroKind,
+  createListing, fetchListingForEdit, firstLinkNames, type FirstLink, fetchMyOwnership, fetchMyStoreIdentity, fetchRareItems, fetchMetroItems, MAX_LISTING_PHOTOS, updateListing, type MetroItem,
   type RareItem, attachListingDraft, fetchListingDraft, type ListingDraft,
 } from '../../src/data/api';
 import { parseVideoUrl, videoUrlProblem } from '../../src/lib/videoLinks';
@@ -71,7 +73,8 @@ function NewListing() {
   const [pasteResult, setPasteResult] = useState<string | null>(null);
   const { data: rareList } = useQuery(fetchRareItems, [] as RareItem[]);
   const { data: metroList } = useQuery(() => fetchMetroItems(), [] as MetroItem[]);
-  const [metroItem, setMetroItem] = useState<string | null>(null);
+  const [metro, setMetro] = useState<MetroChoice>({ item: null, variant: null, traits: [], rarity: 'gold' });
+  const [stash, setStash] = useState<MetroStash>({});
   const { rates } = useCurrency();
   const [mythic, setMythic] = useState('');
   const [gunList, setGunList] = useState<string[]>([]);
@@ -120,7 +123,8 @@ function NewListing() {
       setWarranty(d.warranty_days != null ? String(d.warranty_days) : ''); setEta(d.delivery_eta_minutes != null ? String(d.delivery_eta_minutes) : '');
       if (editId) { setExisting({ photos: (d.media ?? []).length, cover: !!d.cover_path }); setVideoUrl(d.video_url ?? ''); }
       setSubcategory((d.subcategory ?? null) as PopularityType | null);
-      setMetroItem(d.metro_item_key ?? null);
+      setMetro({ item: d.metro_item_key ?? null, variant: d.metro_variant ?? null, traits: d.metro_traits ?? [], rarity: d.metro_rarity ?? 'gold' });
+      if (d.metro_stash) setStash(d.metro_stash as MetroStash);
       const sp = Array.isArray(d.specs) ? d.specs[0] : d.specs;
       if (sp) {
         setRank(sp.highest_rank ?? 'conqueror'); setLevel(String(sp.account_level ?? '')); setCollection(String(sp.collection_level ?? ''));
@@ -181,7 +185,9 @@ function NewListing() {
   const publish = async () => {
     if (!isLive) return;
     if (!profile?.store_id) { setError('لازم يكون عندك متجر مفعّل أول.'); return; }
-    if (!editId && photos.length === 0 && !tgDraft?.photos.length) { setError('أضف صورة وحدة على الأقل للمنتج.'); return; }
+    // Metro gear shows the catalogue picture, so its own photos are optional; everything else needs one.
+    const metroGearPick = cat === 'metro' && subcategory === 'gear';
+    if (!editId && !metroGearPick && photos.length === 0 && !tgDraft?.photos.length) { setError('أضف صورة وحدة على الأقل للمنتج.'); return; }
     if (videoProblem) { setError(videoProblem); return; }
     const priceN = Number(price);
     if (!(priceN > 0)) { setError('اكتب سعر صحيح أكبر من صفر.'); return; }
@@ -192,7 +198,9 @@ function NewListing() {
     const subs = subTypes[cat];
     if (subs && (!subcategory || !subs.some((t) => t.key === subcategory))) { setError(`اختار النوع داخل القسم: ${subs.map((t) => t.label).join('، ')}.`); return; }
     const metroGear = cat === 'metro' && subcategory === 'gear';
-    if (metroGear && !metroItem) { setError('اختار الغرض اللي بتبيعه من قائمة المترو.'); return; }
+    const metroStash = cat === 'metro' && subcategory === 'stash';
+    if (metroGear && !metro.item) { setError('اختار الغرض اللي بتبيعه من قائمة المترو.'); return; }
+    if (metroStash && !Object.values(stash).some((n) => (n ?? 0) > 0)) { setError('اكتب شو بالمخزون (عدد الأسلحة أو الدروع أو غيرها).'); return; }
     setBusy(true); setError(null);
     try {
       const fields = {
@@ -208,7 +216,11 @@ function NewListing() {
         subcategory: subTypes[cat] && subcategory ? subcategory : undefined,
         deliveryMethod: delivery, listingType, stock: listingType === 'package' && stock.trim() ? Math.floor(Number(stock)) : null,
         playerId: cat === 'accounts' ? pid : undefined,
-        metroItemKey: cat === 'metro' ? (metroGear ? metroItem : null) : undefined,
+        metroItemKey: cat === 'metro' ? (metroGear ? metro.item : null) : undefined,
+        metro: cat === 'metro' ? {
+          variant: metroGear ? metro.variant : null, traits: metroGear ? metro.traits : [], rarity: metro.rarity,
+          stash: metroStash ? Object.fromEntries(Object.entries(stash).filter(([, n]) => (n ?? 0) > 0)) as MetroStash : null,
+        } : undefined,
       };
       let target = editId ?? createdId;
       if (target) await updateListing(target, { ...fields, hasCover: target === editId ? existing.cover : false });
@@ -254,8 +266,19 @@ function NewListing() {
           </View>
         )}
         {cat === 'metro' && subcategory === 'gear' && (
-          <MetroPicker items={metroList} value={metroItem}
-            onChange={(m) => { setMetroItem(m.key); if (!title.trim()) setTitle(m.name); }} />
+          <MetroSellPicker items={metroList} value={metro}
+            onChange={(v) => {
+              setMetro(v);
+              const m = metroList.find((i) => i.key === v.item);
+              const auto = (x: MetroChoice) => {
+                const n = metroList.find((i) => i.key === x.item)?.name ?? '';
+                return x.variant ? `${n} ${variantInfo[x.variant].label}` : n;
+              };
+              if (m && (!title.trim() || title === auto(metro))) setTitle(auto(v));
+            }} />
+        )}
+        {cat === 'metro' && subcategory === 'stash' && (
+          <MetroStashForm value={stash} onChange={setStash} />
         )}
         {cat === 'accounts' && (
           <Card style={{ gap: space(3), borderColor: colors.primaryBright }}>
@@ -400,33 +423,6 @@ function NewListing() {
       {error && <Label size={14} color={colors.danger} align="center" style={{ marginTop: space(3) }}>{error}</Label>}
       <Button label={busy ? '...' : editId ? 'احفظ التعديلات' : ar.newListing.publish} icon="cloud-upload" variant="gold" style={{ marginTop: space(5) }} onPress={busy ? undefined : publish} />
     </Screen>
-  );
-}
-
-/** Metro Royale catalog grouped by kind; rare items first, marked with a star. */
-function MetroPicker({ items, value, onChange }: { items: MetroItem[]; value: string | null; onChange: (m: MetroItem) => void }) {
-  const order: MetroKind[] = ['melee', 'weapon', 'armor', 'helmet', 'backpack', 'other'];
-  return (
-    <View style={{ gap: space(3) }}>
-      <Label size={15} weight="heavy">شو بتبيع؟</Label>
-      {order.map((k) => {
-        const group = items.filter((m) => m.kind === k);
-        if (group.length === 0) return null;
-        return (
-          <View key={k} style={{ gap: space(2) }}>
-            <Label size={13} color={colors.textSoft}>{metroKindNames[k]}</Label>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
-              {group.map((m) => (
-                <Chip key={m.key} label={m.name} icon={m.rare ? 'star' : undefined} active={value === m.key} onPress={() => onChange(m)} />
-              ))}
-            </View>
-          </View>
-        );
-      })}
-      {items.find((m) => m.key === value)?.rare && (
-        <Label size={12} color={colors.gold}>النوادر بيبيعها بس متجر موثّق بالهوية.</Label>
-      )}
-    </View>
   );
 }
 
