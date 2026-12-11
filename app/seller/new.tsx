@@ -10,7 +10,7 @@ import {
   type RareItem,
 } from '../../src/data/api';
 import { parseVideoUrl, videoUrlProblem } from '../../src/lib/videoLinks';
-import { categoryKeyFor, popularityTypes, type PopularityType } from '../../src/data/filters';
+import { categoryKeyFor, subTypes, type PopularityType } from '../../src/data/filters';
 import { pickMedia, type Picked } from '../../src/lib/upload';
 import { gunCatalog, linkLabels, type LinkKind } from '../../src/data/filters';
 import { useCurrency } from '../../src/lib/currency';
@@ -53,7 +53,7 @@ function NewListing() {
   const [stock, setStock] = useState('');
   const [createdId, setCreatedId] = useState<string | null>(null);
   const pickCategory = (k: CategoryKey) => {
-    setCat(k); setDelivery(deliveryOptions[k][0]); setListingType(packageByDefault.includes(k) ? 'package' : 'single');
+    setCat(k); setSubcategory(null); setDelivery(deliveryOptions[k][0]); setListingType(packageByDefault.includes(k) ? 'package' : 'single');
   };
   const [rank, setRank] = useState<Rank>('conqueror');
   const { profile } = useAuth();
@@ -158,7 +158,8 @@ function NewListing() {
     const pid = gamePlayerId.replace(/\s/g, '');
     if (cat === 'accounts' && !firstLink) { setError('اختار طريقة التأسيس (أول ربط انعمل فيه الحساب). هاي بتحمي المشتري من الاسترجاع.'); return; }
     if (cat === 'accounts' && !/^\d{5,15}$/.test(pid)) { setError('اكتب الـ Player ID تبع الحساب (أرقام بس، من 5 لـ 15 رقم). ما بيظهر للمشترين.'); return; }
-    if (cat === 'popularity' && !subcategory) { setError('اختار نوع الشعبية: طيارات، سيارات وهدايا كبيرة، أو متفرقات.'); return; }
+    const subs = subTypes[cat];
+    if (subs && (!subcategory || !subs.some((t) => t.key === subcategory))) { setError(`اختار النوع داخل القسم: ${subs.map((t) => t.label).join('، ')}.`); return; }
     setBusy(true); setError(null);
     try {
       const fields = {
@@ -171,7 +172,7 @@ function NewListing() {
           vehicles: Number(vehicles) || 0, rares, firstLink,
         } : undefined,
         photos, videoUrl: videoUrl.trim(),
-        subcategory: cat === 'popularity' && subcategory ? subcategory : undefined,
+        subcategory: subTypes[cat] && subcategory ? subcategory : undefined,
         deliveryMethod: delivery, listingType, stock: listingType === 'package' && stock.trim() ? Math.floor(Number(stock)) : null,
         playerId: cat === 'accounts' ? pid : undefined,
       };
@@ -199,13 +200,13 @@ function NewListing() {
       </ScrollView>
 
       <View style={{ gap: space(4), marginTop: space(5) }}>
-        {cat === 'popularity' && (
+        {subTypes[cat] && (
           <View style={{ gap: space(2) }}>
-            <Label size={15} weight="heavy">نوع الشعبية</Label>
-            <View style={{ flexDirection: 'row', gap: space(2) }}>
-              {popularityTypes.map((t) => (
+            <Label size={15} weight="heavy">{cat === 'popularity' ? 'نوع الشعبية' : 'النوع داخل القسم'}</Label>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
+              {subTypes[cat]!.map((t) => (
                 <Pressable key={t.key} accessibilityRole="radio" accessibilityState={{ selected: subcategory === t.key }}
-                  accessibilityLabel={t.label} onPress={() => setSubcategory(t.key)} style={{ flex: 1 }}>
+                  accessibilityLabel={t.label} onPress={() => setSubcategory(t.key)} style={{ flexBasis: '30%', flexGrow: 1 }}>
                   <Card active={subcategory === t.key} style={styles.type}>
                     <Ionicons name={t.icon as never} size={22} color={subcategory === t.key ? colors.gold : colors.textSoft} />
                     <Label size={12} weight="bold" align="center" numberOfLines={2}>{t.label}</Label>
@@ -213,7 +214,7 @@ function NewListing() {
                 </Pressable>
               ))}
             </View>
-            {subcategory === 'planes' && <Label size={12} color={colors.gold}>الطيارات بتظهر للمشتري مع وسم «دعم فوري»، يعني لازم ترد بسرعة على الطلبات.</Label>}
+            {subTypes[cat]!.find((t) => t.key === subcategory)?.hint && <Label size={12} color={colors.gold}>{subTypes[cat]!.find((t) => t.key === subcategory)!.hint}</Label>}
           </View>
         )}
         {cat === 'accounts' && (

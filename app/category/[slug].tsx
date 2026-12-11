@@ -8,7 +8,7 @@ import { Countdown, InstantSupportTag, ListingCard } from '../../src/components/
 import { Card, Label, Num, Screen, ScreenHeader } from '../../src/components/ui';
 import { fetchActiveSeason, fetchRareItems, searchCatalog, type CatalogItem, type RareItem } from '../../src/data/api';
 import {
-  activeFilterCount, categoryKeyFor, emptyFilters, hasAccountFilters, popularityTypes, sorts, type CatalogFilters, type PopularityType,
+  activeFilterCount, categoryKeyFor, emptyFilters, hasAccountFilters, sorts, subTypes, type CatalogFilters,
 } from '../../src/data/filters';
 import { type CategoryKey } from '../../src/data/mock';
 import { ar } from '../../src/i18n/ar';
@@ -55,13 +55,14 @@ function CategoryBrowse({ k }: { k: CategoryKey }) {
       <ScreenHeader title={k === 'popularity' ? ar.popularity.title : ar.categories[k]} />
 
       {k === 'popularity' && <PopularityBattle />}
-      {k === 'popularity' && (
-        <View style={styles.types} accessibilityRole="tablist">
-          {[{ key: undefined, label: 'الكل', icon: 'apps' }, ...popularityTypes].map((t) => {
+      {subTypes[k] && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -space(4) }}
+          contentContainerStyle={[styles.types, { paddingHorizontal: space(4) }]} accessibilityRole="tablist">
+          {[{ key: undefined, label: 'الكل', icon: 'apps' }, ...subTypes[k]!].map((t) => {
             const on = filters.subcategory === t.key;
             return (
               <Pressable key={t.label} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={t.label}
-                onPress={() => setFilters((f) => ({ ...f, subcategory: t.key as PopularityType | undefined }))}
+                onPress={() => setFilters((f) => ({ ...f, subcategory: t.key }))}
                 style={[styles.type, on && styles.typeOn]}>
                 <Ionicons name={t.icon as never} size={20} color={on ? colors.gold : colors.textSoft} />
                 <Label size={12} weight="bold" color={on ? colors.text : colors.textSoft} align="center" numberOfLines={2}>{t.label}</Label>
@@ -69,7 +70,7 @@ function CategoryBrowse({ k }: { k: CategoryKey }) {
               </Pressable>
             );
           })}
-        </View>
+        </ScrollView>
       )}
       {k === 'conqueror' && (
         <Card style={styles.banner}>
@@ -165,7 +166,7 @@ const styles = StyleSheet.create({
   cell: { width: '50%', padding: space(1.5) },
   types: { flexDirection: 'row', gap: space(2), marginTop: space(3), marginBottom: space(3) },
   type: {
-    flex: 1, minHeight: 76, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface,
+    width: 96, minHeight: 76, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface,
     alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 4, paddingVertical: space(2),
   },
   typeOn: { borderColor: colors.gold, backgroundColor: colors.goldSoft },

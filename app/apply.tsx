@@ -15,7 +15,7 @@ import { countries, INTERNATIONAL_PRICE_CAP, LOCAL_COUNTRY } from '../src/data/c
 const kinds = [
   { key: 'account', label: 'حسابات' }, { key: 'uc', label: 'شدات' }, { key: 'popularity', label: 'شعبية' },
   { key: 'metro_gear', label: 'مترو رويال' }, { key: 'x_suit', label: 'بدلات X' }, { key: 'coop_card', label: 'سيارات' },
-  { key: 'service', label: 'خدمات ورفع كونكر' }, { key: 'clan', label: 'كلانات' },
+  { key: 'service', label: 'خدمات ورفع كونكر' },
 ];
 
 function ApplyScreen() {

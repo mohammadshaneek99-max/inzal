@@ -30,14 +30,53 @@ export type CatalogFilters = {
   links: LinkKind[];
 };
 
-/** Popularity sub-types; keys are stored on listings.subcategory, so they must not change. */
-export type PopularityType = 'planes' | 'cars_gifts' | 'misc';
-export const popularityTypes: { key: PopularityType; label: string; icon: string }[] = [
-  { key: 'planes', label: 'طيارات', icon: 'airplane' },
-  { key: 'cars_gifts', label: 'سيارات وهدايا كبيرة', icon: 'car-sport' },
-  { key: 'misc', label: 'متفرقات', icon: 'sparkles' },
-];
-export const popularityTypeLabel = (k: string | null | undefined) => popularityTypes.find((t) => t.key === k)?.label ?? null;
+/**
+ * Sub-types inside each home tile. Keys are stored on listings.subcategory and checked by the
+ * database against categories.subcategory_keys, so they must not change.
+ */
+export type PopularityType = string;
+export type SubType = { key: string; label: string; icon: string; hint?: string };
+export const subTypes: Partial<Record<CategoryKey, SubType[]>> = {
+  popularity: [
+    { key: 'planes', label: 'طيارات', icon: 'airplane', hint: 'الطيارات بتظهر للمشتري مع وسم «دعم فوري»، يعني لازم ترد بسرعة على الطلبات.' },
+    { key: 'cars_gifts', label: 'سيارات وهدايا كبيرة', icon: 'car-sport' },
+    { key: 'misc', label: 'متفرقات', icon: 'sparkles' },
+  ],
+  uc: [
+    { key: 'uc_topup', label: 'شحن شدات', icon: 'logo-usd' },
+    { key: 'royal_pass', label: 'رويال باس', icon: 'ribbon' },
+    { key: 'prime', label: 'برايم وبرايم بلس', icon: 'star' },
+  ],
+  cars: [
+    { key: 'coop_card', label: 'كروت تعاون', icon: 'card' },
+    { key: 'car_skin', label: 'سكنات سيارات', icon: 'car-sport' },
+  ],
+  xsuits: [
+    { key: 'x_suit', label: 'بدلات X', icon: 'shirt' },
+    { key: 'outfit_skin', label: 'لبس وسكنات', icon: 'body' },
+    { key: 'gun_skin', label: 'سكنات أسلحة', icon: 'flame' },
+  ],
+  services: [
+    { key: 'names', label: 'أسماء', icon: 'text' },
+    { key: 'clans', label: 'كلانات', icon: 'people' },
+    { key: 'channels', label: 'قنوات وصفحات', icon: 'megaphone' },
+    { key: 'merchant', label: 'خدمات تجار', icon: 'briefcase' },
+    { key: 'other', label: 'غير ذلك', icon: 'construct' },
+  ],
+  conqueror: [
+    { key: 'conqueror', label: 'كونكر', icon: 'trophy' },
+    { key: 'ace', label: 'إيس', icon: 'medal' },
+    { key: 'crown', label: 'كراون', icon: 'diamond' },
+  ],
+  metro: [
+    { key: 'gear', label: 'عتاد ومعدات', icon: 'cube' },
+    { key: 'carry', label: 'تجميع ومرافقة', icon: 'people' },
+  ],
+};
+export const popularityTypes = subTypes.popularity!;
+const allSubTypes = Object.values(subTypes).flat() as SubType[];
+export const popularityTypeLabel = (k: string | null | undefined) => allSubTypes.find((t) => t.key === k)?.label ?? null;
+export const subTypeLabel = popularityTypeLabel;
 
 export const emptyFilters: CatalogFilters = { q: '', sort: 'new', instant: false, ranks: [], rares: [], guns: [], links: [] };
 
