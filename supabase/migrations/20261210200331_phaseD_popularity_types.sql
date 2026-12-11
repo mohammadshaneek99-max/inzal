@@ -131,6 +131,6 @@ grant execute on function public.search_listings(smallint, jsonb, text, integer,
 
 -- Rollback:
 --   drop function public.search_listings(smallint, jsonb, text, integer, integer);
---   (recreate it from 20261210_phaseC_rares_specs.sql), and the same for private.listing_matches;
+--   (recreate it from 20261210194157_phaseC_rares_specs.sql), and the same for private.listing_matches;
 --   drop trigger listings_subcategory on public.listings; drop function private.listing_subcategory();
 --   drop index public.listings_category_subcategory_idx; alter table public.listings drop column subcategory;

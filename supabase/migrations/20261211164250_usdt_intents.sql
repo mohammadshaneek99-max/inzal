@@ -9,7 +9,7 @@
 --      credit it to the right user after checking with them (admin_assign_usdt_unmatched).
 --   4. The old TXID claim (request_usdt_topup) is closed.
 -- Rollback: drop the new functions, table, column and index; restore request_usdt_topup and
---   kick_usdt_verify from 20261210_phase5_support_referrals_usdt.sql / 20261211_usdt_auto_verify.sql.
+--   kick_usdt_verify from 20261210182402_phase5_support_referrals_usdt.sql / 20261210213810_usdt_auto_verify.sql.
 
 alter table public.topups add column if not exists expires_at timestamptz;
 create unique index if not exists topups_usdt_intent_amount

@@ -8,7 +8,7 @@
 --     buyer to have one (hint app_required). Admins, the service role and cron are not affected.
 -- Android is the weaker half: its platform is self-reported until Play Integrity is added.
 -- Rollback: drop function private.has_trusted_device and public.device_mark_apple_verified;
---   recreate device_gate(text) and the two guards from 20261211_scammer_bans.sql; drop the two columns.
+--   recreate device_gate(text) and the two guards from 20261211090339_scammer_bans.sql; drop the two columns.
 
 alter table private.user_devices
   add column if not exists platform text check (platform in ('ios', 'android', 'web')),

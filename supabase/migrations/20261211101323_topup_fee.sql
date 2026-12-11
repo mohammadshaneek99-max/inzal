@@ -1,5 +1,5 @@
 -- Inzal's commission moves from sales to top-ups (owner's decision, 2026-12-11).
---   * Buyers pay exactly the listed price (the sales commission is set back to 10% in 20261211_sales_commission_10.sql).
+--   * Buyers pay exactly the listed price (the sales commission is set back to 10% in 20261211101746_sales_commission_10.sql).
 --   * Every top-up carries a fee on top of the amount credited: $0.5 under $10, then $1 for each
 --     started $100 ($10–100 → $1, $100.01–200 → $2, …). The app shows the amount to send
 --     (credit + fee); topups.amount stays the gross amount actually sent, which is what every

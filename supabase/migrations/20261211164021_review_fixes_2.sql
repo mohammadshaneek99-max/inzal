@@ -5,8 +5,8 @@
 --      handles at most 200 orders per run.
 --   9. apple_bit_queue: rows are claimed, then deleted only after Apple accepted them
 --      (apple_bit_queue_ack); a crash mid-batch leaves them to be retried after 10 minutes.
--- Rollback: restore open_dispute and process_order_timers from 20261211_phaseA_orders.sql and
---   apple_bit_queue_take from 20261211_apple_token_binding.sql; drop apple_bit_queue_ack and claimed_at.
+-- Rollback: restore open_dispute and process_order_timers from 20261211063204_phaseA_orders.sql and
+--   apple_bit_queue_take from 20261211100007_apple_token_binding.sql; drop apple_bit_queue_ack and claimed_at.
 
 create or replace function public.open_dispute(p_order_id uuid, p_reason text, p_evidence_paths text[] default '{}'::text[])
 returns void

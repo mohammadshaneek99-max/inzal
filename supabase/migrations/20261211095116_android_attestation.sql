@@ -2,7 +2,7 @@
 -- The app asks for a one-time challenge, makes a key inside the phone's secure hardware with it,
 -- and the android-attest edge function checks the Google-signed certificate chain (real locked
 -- phone, genuine Inzal package and signature). Only then is android_attested_at set.
--- Rollback: restore private.has_trusted_device from 20261211_app_only_trading.sql; drop
+-- Rollback: restore private.has_trusted_device from 20261211094133_app_only_trading.sql; drop
 --   public.android_attest_challenge, public.device_mark_android_attested, private.attest_challenges,
 --   and the android_attested_at column.
 

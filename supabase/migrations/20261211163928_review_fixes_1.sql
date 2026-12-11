@@ -9,8 +9,8 @@
 --      ID-verified sellers or accounts with completed orders; a flag clears when its incident is
 --      lifted or after 30 days; a cleared account is flagged again only by a newer incident.
 --   7. A dispute the admin already ruled on can't be opened again.
--- Rollback: restore the functions from 20261211_scammer_bans.sql, 20261211_app_only_trading.sql,
---   20261211_metro_catalog.sql and 20261210_prelaunch_hardening.sql (storage policy).
+-- Rollback: restore the functions from 20261211090339_scammer_bans.sql, 20261211094133_app_only_trading.sql,
+--   20261211100316_metro_catalog.sql and 20261210184620_prelaunch_hardening.sql (storage policy).
 
 -- 1 -------------------------------------------------------------------------------------------
 drop policy if exists "own folder delete" on storage.objects;

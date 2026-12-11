@@ -2,7 +2,7 @@
 -- special traits per item kind (up to 4, like the game), a rarity colour chosen by the seller,
 -- and a «full stash» listing that sells many items at once.
 -- Rollback: drop the new listings columns and metro_items columns; restore listing_matches,
---   search_listings and listings_metro_guard from 20261211_metro_filter.sql / review_fixes_1.sql.
+--   search_listings and listings_metro_guard from 20261211100502_metro_filter.sql / review_fixes_1.sql.
 
 alter table public.metro_items
   add column if not exists weapon_class text

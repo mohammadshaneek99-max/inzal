@@ -1,6 +1,6 @@
 // The escrow ("الوسيط المضمون") flow as the buyer sees it, and the inspection checklist.
 // Checklist keys must match private.required_checklist in the database
-// (supabase/migrations/20261210_phase3_escrow_flow.sql): the server refuses to confirm
+// (supabase/migrations/20261210174529_phase3_escrow_flow.sql): the server refuses to confirm
 // an order unless every required key is sent.
 import type { OrderStatus } from './mock';
 
