@@ -1,63 +1,96 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import { Field, requireAuth } from '../../src/components/kit';
-import { Button, Card, Label, Num, Screen, ScreenHeader } from '../../src/components/ui';
-import { closeTicket, fetchTicket, replyTicket } from '../../src/data/api';
+import { useEffect, useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { requireAuth } from '../../src/components/kit';
+import { Label, Num, Screen, ScreenHeader } from '../../src/components/ui';
+import { closeTicket, fetchTicket, replyTicket, subscribeTicket } from '../../src/data/api';
 import { useAuth } from '../../src/lib/auth';
 import { errorText } from '../../src/lib/errors';
+import { isLive } from '../../src/lib/supabase';
+import { textStart } from '../../src/lib/rtl';
 import { useQuery } from '../../src/lib/useQuery';
-import { colors, radius, space } from '../../src/theme';
+import { colors, fonts, radius, space } from '../../src/theme';
 
+/** A support ticket as a live chat: replies from «دعم إنزال» arrive as they're sent. */
 function TicketScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { session } = useAuth();
   const { data: t, reload } = useQuery(() => fetchTicket(id, session?.user.id), null as Awaited<ReturnType<typeof fetchTicket>>, [id, session?.user.id]);
   const [text, setText] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const scroller = useRef<ScrollViewInstance>(null);
 
-  const act = async (fn: () => Promise<void>) => {
-    setBusy(true); setError(null);
-    try { await fn(); await reload(); } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
+  useEffect(() => (isLive && id ? subscribeTicket(id, () => { reload(); }) : undefined), [id, reload]);
+
+  const send = async () => {
+    const body = text.trim();
+    if (!body || !t) return;
+    setText(''); setSending(body); setError(null);
+    try { await replyTicket(t.id, body); await reload(); }
+    catch (e) { setError(errorText(e)); setText(body); }
+    finally { setSending(null); }
   };
 
-  if (!t) return <Screen><ScreenHeader title="تذكرة" /><Label color={colors.muted} align="center">...</Label></Screen>;
+  if (!t) return <Screen><ScreenHeader title="الدعم" /><Label color={colors.muted} align="center">...</Label></Screen>;
+  const open = t.status !== 'closed';
   return (
-    <Screen>
-      <ScreenHeader title={t.subject} />
-      <View style={styles.meta}>
-        <Num size={13} color={colors.muted}>{t.number}</Num>
-        {t.orderNumber && <Num size={13} color={colors.muted}>{t.orderNumber}</Num>}
+    <Screen scroll={false}>
+      <View style={{ paddingHorizontal: space(4) }}><ScreenHeader title={t.subject} /></View>
+      <View style={styles.head}>
+        <View style={styles.badge}><Ionicons name="headset" size={18} color={colors.primary} /></View>
+        <View style={{ flex: 1 }}>
+          <Label size={14} weight="heavy">دعم إنزال</Label>
+          <Label size={11} color={colors.muted}>{open ? 'منرد عليك بأسرع وقت، والرد بيوصلك هون مباشرة' : 'المحادثة مسكّرة'}</Label>
+        </View>
+        <Num size={12} color={colors.muted}>{t.number}</Num>
       </View>
-      <View style={{ gap: space(2) }}>
+      <ScrollView ref={scroller} contentContainerStyle={{ padding: space(4), gap: space(2) }}
+        onContentSizeChange={() => scroller.current?.scrollToEnd({ animated: true })}>
+        {t.orderNumber && <Label size={12} color={colors.muted} align="center">{`عن الطلب ${t.orderNumber}`}</Label>}
         {t.messages.map((m) => (
           <View key={m.id} style={[styles.bubble, m.fromSupport ? styles.support : m.mine ? styles.mine : styles.support]}>
             {m.fromSupport && <Label size={12} weight="heavy" color={colors.gold}>دعم إنزال</Label>}
-            <Label size={14}>{m.body}</Label>
+            <Label size={15}>{m.body}</Label>
             <Label size={11} color={colors.muted} align="end">{m.when}</Label>
           </View>
         ))}
-      </View>
-      {error && <Label size={13} color={colors.danger} align="center" style={{ marginTop: space(3) }}>{error}</Label>}
-      {t.status !== 'closed' ? (
-        <Card style={{ gap: space(3), marginTop: space(4) }}>
-          <Field multiline placeholder="اكتب ردّك" value={text} onChangeText={setText} />
-          <Button label={busy ? '...' : 'أرسل'} icon="send" onPress={busy || !text.trim() ? undefined : () => act(async () => { await replyTicket(t.id, text.trim()); setText(''); })} />
-          <Pressable accessibilityRole="button" onPress={() => act(() => closeTicket(t.id))}>
-            <Label size={13} color={colors.muted} align="center" style={{ textDecorationLine: 'underline' }}>انحلّت مشكلتي، سكّر التذكرة</Label>
+        {sending && (
+          <View style={[styles.bubble, styles.mine, { opacity: 0.6 }]}>
+            <Label size={15}>{sending}</Label>
+            <Label size={11} color={colors.muted} align="end">عم تنبعت...</Label>
+          </View>
+        )}
+        {error && <Label size={13} color={colors.danger} align="center">{error}</Label>}
+        {open && (
+          <Pressable accessibilityRole="button" onPress={() => closeTicket(t.id).then(reload).catch((e) => setError(errorText(e)))} style={{ alignSelf: 'center', padding: space(2) }}>
+            <Label size={12} color={colors.muted} style={{ textDecorationLine: 'underline' }}>انحلّت مشكلتي، سكّر المحادثة</Label>
           </Pressable>
-        </Card>
-      ) : <Label size={13} color={colors.muted} align="center" style={{ marginTop: space(4) }}>التذكرة مسكّرة.</Label>}
+        )}
+      </ScrollView>
+      {open ? (
+        <View style={styles.composer}>
+          <TextInput value={text} onChangeText={setText} placeholder="اكتب رسالتك للدعم" placeholderTextColor={colors.muted}
+            style={[styles.input, { maxHeight: 120 }]} multiline accessibilityLabel="رسالة للدعم" />
+          <Pressable accessibilityRole="button" accessibilityLabel="أرسل" onPress={send} style={[styles.sendBtn, !text.trim() && { opacity: 0.5 }]}>
+            <Ionicons name="send" size={18} color={colors.onPrimary} style={{ transform: [{ scaleX: -1 }] }} />
+          </Pressable>
+        </View>
+      ) : <Label size={13} color={colors.muted} align="center" style={{ padding: space(4) }}>المحادثة مسكّرة. افتح وحدة جديدة إذا احتجت.</Label>}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  meta: { flexDirection: 'row', gap: space(3), marginBottom: space(3) },
-  bubble: { maxWidth: '88%', padding: space(3), borderRadius: radius.lg, gap: 4 },
-  mine: { alignSelf: 'flex-end', backgroundColor: colors.primarySoft, borderWidth: 1, borderColor: colors.lineStrong },
-  support: { alignSelf: 'flex-start', backgroundColor: colors.goldSoft, borderWidth: 1, borderColor: colors.gold + '55' },
+  head: { flexDirection: 'row', alignItems: 'center', gap: space(3), marginHorizontal: space(4), padding: space(3), borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
+  badge: { width: 38, height: 38, borderRadius: 19, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
+  bubble: { maxWidth: '85%', paddingHorizontal: space(3), paddingVertical: space(2), borderRadius: radius.lg, gap: 3 },
+  mine: { alignSelf: 'flex-end', backgroundColor: colors.surfaceHigh, borderBottomEndRadius: 4 },
+  support: { alignSelf: 'flex-start', backgroundColor: colors.goldSoft, borderWidth: 1, borderColor: colors.gold + '55', borderBottomStartRadius: 4 },
+  composer: { flexDirection: 'row', alignItems: 'center', gap: space(2), paddingHorizontal: space(3), paddingVertical: space(2), borderTopWidth: 1, borderColor: colors.line, backgroundColor: colors.tabBar },
+  input: { flex: 1, minHeight: 44, borderRadius: radius.pill, paddingHorizontal: space(4), paddingVertical: space(2), backgroundColor: colors.surface, color: colors.text, fontFamily: fonts.regular, fontSize: 15, textAlign: textStart, outlineStyle: 'none' } as never,
+  sendBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
 });
 
-export default requireAuth(TicketScreen, 'تذكرة');
+export default requireAuth(TicketScreen, 'الدعم');

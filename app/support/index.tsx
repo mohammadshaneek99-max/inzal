@@ -1,9 +1,10 @@
+import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Chip, EmptyState, Field, requireAuth } from '../../src/components/kit';
 import { Button, Card, Label, Num, Pill, Screen, ScreenHeader } from '../../src/components/ui';
-import { fetchTickets, openTicket, type Ticket } from '../../src/data/api';
+import { fetchTickets, openLiveSupport, openTicket, type Ticket } from '../../src/data/api';
 import { useAuth } from '../../src/lib/auth';
 import { errorText } from '../../src/lib/errors';
 import { useQuery } from '../../src/lib/useQuery';
@@ -38,6 +39,7 @@ function SupportScreen() {
   return (
     <Screen>
       <ScreenHeader title="الدعم الفني" />
+      {!creating && <LiveSupport />}
       {creating ? (
         <Card style={{ gap: space(4) }}>
           <Label size={15} weight="heavy">تذكرة جديدة</Label>
@@ -52,7 +54,7 @@ function SupportScreen() {
           </View>
         </Card>
       ) : (
-        <Button label="افتح تذكرة جديدة" icon="add-circle" onPress={() => setCreating(true)} />
+        <Button label="تذكرة مفصّلة (طلب، دفع، حساب...)" icon="document-text-outline" variant="outline" onPress={() => setCreating(true)} />
       )}
       <View style={{ gap: space(2), marginTop: space(4) }}>
         {!loading && tickets.length === 0 && !creating && <EmptyState text="ما عندك تذاكر" icon="help-buoy-outline" />}
@@ -75,7 +77,34 @@ function SupportScreen() {
   );
 }
 
+/** «تكلم مع الدعم الآن»: one message opens a live conversation with support. */
+function LiveSupport() {
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const start = async () => {
+    setBusy(true); setError(null);
+    try { const id = await openLiveSupport(msg.trim()); if (id) router.push(`/support/${id}`); setMsg(''); }
+    catch (e) { setError(errorText(e)); } finally { setBusy(false); }
+  };
+  return (
+    <Card style={{ gap: space(3), marginBottom: space(3), borderColor: colors.primary }}>
+      <View style={styles.row}>
+        <View style={styles.live}><Ionicons name="headset" size={20} color={colors.primary} /></View>
+        <View style={{ flex: 1 }}>
+          <Label size={16} weight="heavy">تكلم مع الدعم الآن</Label>
+          <Label size={12} color={colors.textSoft}>محادثة مباشرة، والرد بيوصلك فوراً.</Label>
+        </View>
+      </View>
+      <Field multiline value={msg} onChangeText={setMsg} placeholder="شو بتحتاج؟ (10 حروف على الأقل)" />
+      {error && <Label size={13} color={colors.danger}>{error}</Label>}
+      <Button label={busy ? '...' : 'ابدأ المحادثة'} icon="chatbubbles" onPress={busy || msg.trim().length < 10 ? undefined : start} />
+    </Card>
+  );
+}
+
 const styles = StyleSheet.create({
+  live: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space(2) },
   row: { flexDirection: 'row', alignItems: 'center', gap: space(2) },
 });

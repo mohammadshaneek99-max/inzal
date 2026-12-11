@@ -107,11 +107,19 @@ export const conversations: Conversation[] = [
   { id: 'c2', name: 'متجر الأسطورة', last: 'البدلات كلها موجودة بالحساب', when: 'أمس', unread: 0, online: false, image: require('../../assets/x/chest-sm.png') },
   { id: 'c3', name: 'دعم إنزال', last: 'أهلًا، كيف بنقدر نساعدك؟', when: 'الإثنين', unread: 0, online: true, image: require('../../assets/icon.png') },
 ];
-export type ChatMessage = { id: string; mine: boolean; body: string; at: string; system?: boolean; support?: boolean; attachments?: string[] };
+export type ChatMessage = {
+  id: string; mine: boolean; body: string; at: string; system?: boolean; support?: boolean; attachments?: string[];
+  /** ISO time, for «seen» ticks. */
+  createdAt?: string;
+  /** The message this one answers, with a short preview. */
+  replyTo?: string | null; replyBody?: string | null; replyMine?: boolean;
+  /** Local only: still sending, or failed (tap to retry). */
+  pending?: boolean; failed?: boolean;
+};
 export const chatMessages: ChatMessage[] = [
   { id: 'm0', mine: false, system: true, body: 'تم إنشاء الطلب INZ-482915 والمبلغ محجوز بأمان', at: '10:24 م' },
   { id: 'm1', mine: false, body: 'أهلًا، استلمت طلبك، بجهز الحساب هسه', at: '10:30 م' },
-  { id: 'm2', mine: true, body: 'تمام، الربط على بريد وهاتف صح؟', at: '10:31 م' },
+  { id: 'm2', mine: true, body: 'تمام، الربط على بريد وهاتف صح؟', at: '10:31 م', createdAt: '2026-01-01T00:00:00Z' },
   { id: 'm3', mine: false, body: 'أيوا، رح أبعثلك بيانات الدخول هون بالمحادثة', at: '10:33 م' },
   { id: 'm4', mine: false, system: true, body: 'البائع سلّم الطلب. افحص الحساب وأكّد الاستلام', at: '11:05 م' },
   { id: 'm5', mine: false, body: 'تم التسليم، تأكد من الحساب وأكّد الطلب', at: '11:06 م' },

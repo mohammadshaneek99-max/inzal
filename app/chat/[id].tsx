@@ -2,9 +2,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from 'react-native';
-import { Label, Num, Screen, ScreenHeader } from '../../src/components/ui';
+import { Label, Num, Screen, ScreenHeader, tick } from '../../src/components/ui';
 import {
-  fetchBlockState, fetchConversation, fetchMessages, markConversationRead, MESSAGES_PAGE, sendMessage, setBlocked, subscribeMessages,
+  fetchBlockState, fetchConversation, fetchMessages, fetchPeerRead, markConversationRead, MESSAGES_PAGE, sendMessage, setBlocked, subscribeMessages,
+  typingChannel,
   type ConversationDetail,
 } from '../../src/data/api';
 import { ReportButton } from '../../src/components/ReportButton';
@@ -32,7 +33,7 @@ function Attachments({ paths }: { paths: string[] }) {
   );
 }
 
-function Bubble({ m }: { m: ChatMessage }) {
+function Bubble({ m, seen, onReply, onRetry }: { m: ChatMessage; seen: boolean; onReply: () => void; onRetry: () => void }) {
   if (m.system) {
     return (
       <View style={styles.system}>
@@ -54,11 +55,25 @@ function Bubble({ m }: { m: ChatMessage }) {
     );
   }
   return (
-    <View style={[styles.bubble, m.mine ? styles.mine : styles.theirs]}>
+    <Pressable onLongPress={m.pending || m.failed ? undefined : () => { tick(); onReply(); }} delayLongPress={280}
+      onPress={m.failed ? onRetry : undefined} accessibilityHint={m.failed ? 'اضغط لإعادة الإرسال' : 'اضغط مطوّل للرد'}
+      style={[styles.bubble, m.mine ? styles.mine : styles.theirs, m.pending && { opacity: 0.6 }, m.failed && { borderWidth: 1, borderColor: colors.danger }]}>
+      {m.replyTo && (
+        <View style={styles.quote}>
+          <Label size={11} weight="bold" color={colors.primary}>{m.replyMine ? 'إنت' : 'هو'}</Label>
+          <Label size={12} color={colors.textSoft} numberOfLines={2}>{m.replyBody ?? 'رسالة'}</Label>
+        </View>
+      )}
       {m.attachments && m.attachments.length > 0 && <Attachments paths={m.attachments} />}
       <Label size={15}>{m.body}</Label>
-      <Label size={11} color={colors.muted} align={m.mine ? 'end' : 'start'}>{m.at}</Label>
-    </View>
+      <View style={[styles.meta, m.mine ? { alignSelf: 'flex-end' } : { alignSelf: 'flex-start' }]}>
+        <Label size={11} color={m.failed ? colors.danger : colors.muted}>{m.failed ? 'ما انبعتت • اضغط لإعادة الإرسال' : m.pending ? 'عم تنبعت...' : m.at}</Label>
+        {m.mine && !m.pending && !m.failed && (
+          <Ionicons name={seen ? 'checkmark-done' : 'checkmark'} size={15} color={seen ? colors.primary : colors.muted}
+            accessibilityLabel={seen ? 'انقرأت' : 'انبعتت'} />
+        )}
+      </View>
+    </Pressable>
   );
 }
 
@@ -88,10 +103,34 @@ function ChatScreen() {
   const [confirmBlock, setConfirmBlock] = useState(false);
   const scroller = useRef<ScrollViewInstance>(null);
   const stick = useRef(true);
+  const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
+  const [peerRead, setPeerRead] = useState<string | null>(null);
+  const [peerTyping, setPeerTyping] = useState(false);
+  const typing = useRef<{ ping: () => void; close: () => void } | null>(null);
+  const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // «يكتب الآن»: shown for 4 seconds after the other side's last keystroke.
+  useEffect(() => {
+    if (!isLive || !uid) return;
+    typing.current = typingChannel(id, uid, () => {
+      setPeerTyping(true);
+      if (typingTimer.current) clearTimeout(typingTimer.current);
+      typingTimer.current = setTimeout(() => setPeerTyping(false), 4000);
+    });
+    return () => { typing.current?.close(); typing.current = null; };
+  }, [id, uid]);
+  // ✓✓ once the other side has opened the chat after a message: checked now, on news, and every 8 s.
+  useEffect(() => {
+    let alive = true;
+    const check = () => fetchPeerRead(id).then((t) => { if (alive) setPeerRead(t); }).catch(() => {});
+    check();
+    const t = setInterval(check, 8000);
+    return () => { alive = false; clearInterval(t); };
+  }, [id, latest.length]);
 
   useEffect(() => { setOlder([]); setHasOlder(true); }, [id]);
   useEffect(() => { if (latest.length < MESSAGES_PAGE) setHasOlder(false); }, [latest.length]);
-  useEffect(() => subscribeMessages(id, () => { setLocal([]); stick.current = true; reload(); }), [id, reload]);
+  useEffect(() => subscribeMessages(id, () => { setLocal((l) => l.filter((m) => m.failed)); setPeerTyping(false); stick.current = true; reload(); }), [id, reload]);
   // Opening the chat (and every new message while it is open) counts as read.
   const { reload: reloadBell } = useNotifications();
   useEffect(() => { if (uid) markConversationRead(id).then(reloadBell).catch(() => undefined); }, [id, uid, latest.length, reloadBell]);
@@ -107,24 +146,40 @@ function ChatScreen() {
     } catch (e) { setError(errorText(e)); } finally { setLoadingOlder(false); }
   };
 
+  // Shows the message straight away (faded while sending); a failed one stays, marked, and resends on tap.
+  const deliver = async (local: ChatMessage, body: string, replyId: string | null) => {
+    try {
+      setError(null);
+      await sendMessage(id, body, [], replyId);
+      setLocal((l) => l.filter((m) => m.id !== local.id));
+      reload();
+    } catch (e) {
+      setLocal((l) => l.map((m) => (m.id === local.id ? { ...m, pending: false, failed: true } : m)));
+      setError(errorText(e));
+    }
+  };
   const send = async () => {
     const body = text.trim();
     if (!body) return;
     setText('');
     stick.current = true;
-    if (!isLive) { setLocal((m) => [...m, { id: String(Date.now()), mine: true, body, at: 'الآن' }]); return; }
-    try {
-      setError(null);
-      await sendMessage(id, body);
-      reload();
-    } catch (e) {
-      setError(errorText(e));
-      setText(body);
-    }
-  };
-  const sendPhoto = async () => {
+    const rep = replyTo;
+    setReplyTo(null);
+    const local: ChatMessage = {
+      id: `local-${Date.now()}`, mine: true, body, at: 'الآن', pending: isLive,
+      replyTo: rep?.id ?? null, replyBody: rep?.body ?? null, replyMine: rep?.mine ?? false,
+    };
+    setLocal((m) => [...m, local]);
     if (!isLive) return;
-    const picked = await pickMedia({ max: 3 });
+    await deliver(local, body, rep?.id ?? null);
+  };
+  const retry = (m: ChatMessage) => {
+    setLocal((l) => l.map((x) => (x.id === m.id ? { ...x, failed: false, pending: true } : x)));
+    deliver(m, m.body, m.replyTo ?? null);
+  };
+  const sendPhoto = async (camera = false) => {
+    if (!isLive) return;
+    const picked = await pickMedia(camera ? { camera: true } : { max: 3 });
     if (!picked.length) return;
     try {
       setError(null); stick.current = true;
@@ -185,7 +240,16 @@ function ChatScreen() {
             <Ionicons name="lock-closed" size={16} color={colors.warn} />
             <Label size={12} color={colors.textSoft} style={{ flex: 1 }}>{ar.chats.safety}</Label>
           </View>
-          {shown.map((m) => <Bubble key={m.id} m={m} />)}
+          {shown.map((m) => (
+            <Bubble key={m.id} m={m} seen={!!peerRead && !!m.createdAt && m.createdAt <= peerRead}
+              onReply={() => setReplyTo(m)} onRetry={() => retry(m)} />
+          ))}
+          {peerTyping && (
+            <View style={[styles.bubble, styles.theirs, { flexDirection: 'row', alignItems: 'center', gap: 6 }]}>
+              <Ionicons name="ellipsis-horizontal" size={18} color={colors.primary} />
+              <Label size={12} color={colors.textSoft}>يكتب الآن</Label>
+            </View>
+          )}
           {error && <Label size={13} color={colors.danger} align="center">{error}</Label>}
         </ScrollView>
         {blocked ? (
@@ -202,11 +266,26 @@ function ChatScreen() {
               {QUICK_REPLIES.map((q) => <Chip key={q} label={q.length > 28 ? `${q.slice(0, 28)}…` : q} onPress={() => setText(q)} />)}
             </ScrollView>
           )}
+          {replyTo && (
+            <View style={styles.replyBar}>
+              <View style={styles.replyLine} />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Label size={12} weight="bold" color={colors.primary}>{replyTo.mine ? 'رد على رسالتك' : 'رد على رسالته'}</Label>
+                <Label size={12} color={colors.textSoft} numberOfLines={1}>{replyTo.body}</Label>
+              </View>
+              <Pressable accessibilityRole="button" accessibilityLabel="إلغاء الرد" hitSlop={10} onPress={() => setReplyTo(null)}>
+                <Ionicons name="close" size={18} color={colors.muted} />
+              </Pressable>
+            </View>
+          )}
           <View style={styles.composer}>
-            <Pressable accessibilityRole="button" accessibilityLabel="أرفق صورة" style={styles.iconBtn} onPress={sendPhoto}>
+            <Pressable accessibilityRole="button" accessibilityLabel="صوّر" style={styles.iconBtn} onPress={() => sendPhoto(true)}>
+              <Ionicons name="camera-outline" size={22} color={colors.textSoft} />
+            </Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="أرفق صورة" style={styles.iconBtn} onPress={() => sendPhoto(false)}>
               <Ionicons name="image-outline" size={22} color={colors.textSoft} />
             </Pressable>
-            <TextInput value={text} onChangeText={setText} placeholder={ar.chats.placeholder} placeholderTextColor={colors.muted}
+            <TextInput value={text} onChangeText={(t) => { setText(t); if (t) typing.current?.ping(); }} placeholder={ar.chats.placeholder} placeholderTextColor={colors.muted}
               style={[styles.input, { maxHeight: 120 }]} multiline accessibilityLabel={ar.chats.placeholder} />
             <Pressable accessibilityRole="button" accessibilityLabel={ar.chats.send} onPress={send} style={styles.sendBtn}>
               <Ionicons name="send" size={18} color={colors.onPrimary} style={{ transform: [{ scaleX: -1 }] }} />
@@ -238,6 +317,10 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill, backgroundColor: colors.surfaceRaised, marginVertical: space(1), maxWidth: '90%',
   },
   bubble: { maxWidth: '80%', paddingHorizontal: space(3), paddingVertical: space(2), borderRadius: radius.lg, gap: 2 },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  quote: { borderStartWidth: 3, borderStartColor: colors.primary, paddingStart: space(2), paddingVertical: 2, marginBottom: 4, borderRadius: 4, backgroundColor: 'rgba(0,0,0,0.18)' },
+  replyBar: { flexDirection: 'row', alignItems: 'center', gap: space(2), paddingHorizontal: space(3), paddingVertical: space(2), backgroundColor: colors.surface, borderTopWidth: 1, borderColor: colors.line },
+  replyLine: { width: 3, alignSelf: 'stretch', borderRadius: 2, backgroundColor: colors.primary },
   mine: { alignSelf: 'flex-end', backgroundColor: colors.surfaceHigh, borderBottomEndRadius: 4 },
   theirs: { alignSelf: 'flex-start', backgroundColor: colors.surfaceRaised, borderBottomStartRadius: 4, borderWidth: 1, borderColor: colors.line },
   support: { borderColor: colors.gold + '88', backgroundColor: colors.goldSoft },

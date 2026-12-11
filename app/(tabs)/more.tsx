@@ -48,7 +48,10 @@ export default function MoreScreen() {
           {hasStore
             ? <MenuRow icon="storefront" label={ar.more.myStore} tone="gold" onPress={() => router.push('/seller')} />
             : <MenuRow icon="storefront" label={ar.more.openStore} tone="gold" onPress={() => router.push('/apply')} />}
+          {hasStore && <MenuRow icon="paper-plane" label="تليجرام والمسودات" onPress={() => router.push('/seller/telegram')} />}
           <MenuRow icon="heart" label={ar.more.favorites} onPress={() => router.push(session ? '/favorites' : '/login')} />
+          <MenuRow icon="cart" label="السلة" onPress={() => router.push('/cart')} />
+          <MenuRow icon="logo-usd" label="حوّل رصيدك لشدات" tone="gold" onPress={() => router.push('/uc')} />
         </Card>
       )}
       {isAdmin && !needsSignIn && (
@@ -77,8 +80,12 @@ export default function MoreScreen() {
       )}
       <Card style={styles.group}>
         <MenuRow icon="business" label="كل المتاجر" onPress={() => router.push('/stores')} />
+        <MenuRow icon="flash" label="عروض لفترة محدودة" onPress={() => router.push('/offers')} />
+        <MenuRow icon="search" label="البحث" onPress={() => router.push('/search')} />
+      </Card>
+      <Card style={styles.group}>
+        {!needsSignIn && <MenuRow icon="headset" label="تكلم مع الدعم" tone="gold" onPress={() => router.push('/support')} />}
         <MenuRow icon="help-circle" label="مركز المساعدة" onPress={() => router.push('/help')} />
-        {!needsSignIn && <MenuRow icon="chatbubbles" label="الدعم الفني" onPress={() => router.push('/support')} />}
         <MenuRow icon="document-text" label={ar.more.terms} onPress={() => router.push('/legal/terms')} />
         <MenuRow icon="shield" label="سياسة الخصوصية" onPress={() => router.push('/legal/privacy')} />
         {!needsSignIn && (

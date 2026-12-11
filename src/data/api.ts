@@ -743,8 +743,8 @@ export async function orderIdByNumber(number: string): Promise<string | null> {
 // Conversations
 // ---------------------------------------------------------------------------
 export async function fetchConversations(userId: string | undefined): Promise<Conversation[]> {
-  if (!userId) return [];
   if (!isLive) return mock.conversations;
+  if (!userId) return [];
   const { data, error } = await db().from('conversations')
     .select(`id, buyer_id, last_message_at, created_at, store:stores(name, owner_id, ${STORE_PIC}), buyer:profiles!conversations_buyer_id_fkey(display_name, avatar_url)`)
     .order('last_message_at', { ascending: false, nullsFirst: false }).limit(50);
@@ -778,8 +778,8 @@ export type ConversationDetail = {
   listingId: string | null; listingTitle: string | null;
 };
 export async function fetchConversation(id: string, userId: string | undefined): Promise<ConversationDetail | null> {
-  if (!userId) return null;
   if (!isLive) return { id, name: 'متجر النخبة', storeId: 'nakhba', iAmBuyer: true, order: 'INZ-482915', listingId: null, listingTitle: null };
+  if (!userId) return null;
   const { data, error } = await db().from('conversations')
     .select('id, buyer_id, store_id, listing_id, store:stores(name), buyer:profiles!conversations_buyer_id_fkey(display_name), listing:listings(title)')
     .eq('id', id).maybeSingle();
@@ -798,24 +798,57 @@ export const markConversationRead = (id: string) => (isLive ? rpc('mark_conversa
 export const MESSAGES_PAGE = 50;
 /** The newest messages (oldest first on screen); pass `beforeId` to load the page above. */
 export async function fetchMessages(conversationId: string, userId: string | undefined, beforeId?: number): Promise<ChatMessage[]> {
-  if (!userId) return [];
   if (!isLive) return mock.chatMessages;
-  let q = db().from('messages').select('id, sender_id, body, created_at, kind, attachment_paths')
+  if (!userId) return [];
+  let q = db().from('messages').select('id, sender_id, body, created_at, kind, attachment_paths, reply_to, reply:messages!reply_to(body, sender_id)')
     .eq('conversation_id', conversationId).order('id', { ascending: false }).limit(MESSAGES_PAGE);
   if (beforeId) q = q.lt('id', beforeId);
   const { data, error } = await q;
   if (error) throw error;
-  return (data ?? []).reverse().map((m) => ({
-    id: String(m.id), mine: m.sender_id === userId, body: m.body ?? '📷', at: clock(m.created_at) ?? '',
-    system: m.kind === 'system', support: m.kind === 'support', attachments: m.attachment_paths ?? [],
-  }));
+  return (data ?? []).reverse().map((m: Record<string, any>) => {
+    const r = Array.isArray(m.reply) ? m.reply[0] : m.reply;
+    return {
+      id: String(m.id), mine: m.sender_id === userId, body: m.body ?? '📷', at: clock(m.created_at) ?? '', createdAt: m.created_at,
+      system: m.kind === 'system', support: m.kind === 'support', attachments: m.attachment_paths ?? [],
+      replyTo: m.reply_to != null ? String(m.reply_to) : null, replyBody: r?.body ?? null, replyMine: r ? r.sender_id === userId : false,
+    };
+  });
 }
 
-export async function sendMessage(conversationId: string, body: string, attachments: string[] = []) {
+export async function sendMessage(conversationId: string, body: string, attachments: string[] = [], replyTo?: string | null) {
   const { error } = await db().from('messages').insert({
     conversation_id: conversationId, body, ...(attachments.length ? { attachment_paths: attachments } : {}),
+    ...(replyTo ? { reply_to: Number(replyTo) } : {}),
   });
   if (error) throw error;
+}
+
+/** When the other side last read this conversation (null if never), for the ✓✓ ticks. */
+export async function fetchPeerRead(conversationId: string): Promise<string | null> {
+  if (!isLive) return new Date().toISOString();
+  const { data } = await db().rpc('conversation_peer_read', { p_conversation: conversationId });
+  return (data as string | null) ?? null;
+}
+
+/**
+ * «يكتب الآن»: an ephemeral broadcast on the conversation's channel (nothing is stored). Returns
+ * a function to announce my typing, and the unsubscribe.
+ */
+export function typingChannel(conversationId: string, me: string, onPeerTyping: () => void) {
+  if (!supabase) return { ping: () => {}, close: () => {} };
+  const ch = supabase.channel(`typing:${conversationId}`, { config: { broadcast: { self: false } } })
+    .on('broadcast', { event: 'typing' }, (msg) => { if ((msg.payload as { u?: string })?.u !== me) onPeerTyping(); })
+    .subscribe();
+  let last = 0;
+  return {
+    ping: () => {
+      const now = Date.now();
+      if (now - last < 2500) return;
+      last = now;
+      ch.send({ type: 'broadcast', event: 'typing', payload: { u: me } }).catch(() => {});
+    },
+    close: () => { supabase!.removeChannel(ch); },
+  };
 }
 
 export function subscribeMessages(conversationId: string, onNew: () => void) {
@@ -1182,6 +1215,20 @@ export async function openTicket(topic: string, subject: string, body: string, o
   return data as string;
 }
 export const replyTicket = (id: string, body: string) => rpc('reply_ticket', { p_ticket_id: id, p_body: body });
+/** «تكلم مع الدعم الآن»: opens a conversation-style ticket and returns its id to open it straight away. */
+export async function openLiveSupport(body: string): Promise<string | null> {
+  const number = await openTicket('other', 'محادثة مباشرة مع الدعم', body);
+  const { data } = await db().from('support_tickets').select('id').eq('number', number).maybeSingle();
+  return (data?.id as string | undefined) ?? null;
+}
+/** Calls back on every new message in a support ticket (support replies arrive live). */
+export function subscribeTicket(ticketId: string, onNew: () => void) {
+  if (!supabase) return () => {};
+  const ch = supabase.channel(`ticket:${ticketId}`)
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'support_messages', filter: `ticket_id=eq.${ticketId}` }, onNew)
+    .subscribe();
+  return () => { supabase!.removeChannel(ch); };
+}
 export const closeTicket = (id: string) => rpc('close_ticket', { p_ticket_id: id });
 
 // ---------------------------------------------------------------------------
