@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppOnlyNotice, Chip, Field, requireAuth } from '../../src/components/kit';
 import { Button, Card, Label, Screen, ScreenHeader } from '../../src/components/ui';
@@ -135,6 +135,9 @@ function NewListing() {
 
   const videoProblem = videoUrlProblem(videoUrl);
 
+  // A post forwarded to the bot fills the form by itself (same reader as «اللصق الذكي»).
+  const draftFilled = useRef(false);
+
   // Fills every field the ad mentions; fields it does not mention are left as they are.
   const autofill = () => {
     const r = parseAd(pasted, rates);
@@ -154,6 +157,12 @@ function NewListing() {
       ? ` السعر ${r.priceOriginal.amount} ${r.priceOriginal.currency === 'JOD' ? 'دينار' : 'ريال'} = $${r.priceUsd}.` : '';
     setPasteResult(`عبّينا ${filled} حقل.${price}${r.removedContacts ? ` وشلنا ${r.removedContacts} وسيلة تواصل.` : ''} راجع الحقول قبل النشر.`);
   };
+  useEffect(() => {
+    if (!tgDraft || draftFilled.current || !pasted.trim()) return;
+    draftFilled.current = true;
+    autofill();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tgDraft, pasted]);
 
   const addPhotos = async () => {
     const fromTg = tgDraft?.photos.length ?? 0;
