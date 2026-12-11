@@ -213,3 +213,8 @@ export const storeKinds = [
   { key: 'service', label: 'خدمات ورفع كونكر' },
 ] as const;
 export const storeKindName = (key: string) => storeKinds.find((k) => k.key === key)?.label ?? key;
+
+/** The highest collection level the game has today; anything above it is a typo or a lie. */
+export const MAX_COLLECTION_LEVEL = 101;
+export const COLLECTION_LEVEL_ERROR = 'ليفل المجموعات غلط';
+export const collectionLevelBad = (v: string | number | undefined | null) => Number(v) > MAX_COLLECTION_LEVEL;

@@ -134,6 +134,7 @@ const messages: Record<string, string> = {
   already_seller: 'عندك متجر أصلاً.',
   store_not_found: 'ما لقينا متجرك.',
   rate_limited: 'طلبات كثير ورا بعض. استنى شوي وجرّب كمان مرة.',
+  collection_level_invalid: 'ليفل المجموعات غلط. أعلى ليفل باللعبة 101.',
   admin_mfa_required: 'لازم تفعّل التحقق بخطوتين وتدخل الرمز قبل ما تستعمل لوحة الإدارة.',
 };
 

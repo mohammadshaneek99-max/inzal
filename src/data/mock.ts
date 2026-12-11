@@ -86,9 +86,9 @@ export type AccountListing = {
 };
 export const accountListings: AccountListing[] = [
   { id: 'acc-7741', title: 'حساب مميز', price: 89.99, level: 75, collection: 98, rank: 'conqueror', xSuits: 3, upgradedGuns: 18, popularity: 22_000_000, image: require('../../assets/x/chest-hero.png'), store: 'متجر النخبة', verified: true },
-  { id: 'acc-7742', title: 'حساب بدلات X نادرة', price: 640, level: 82, collection: 140, rank: 'ace_dominator', xSuits: 7, upgradedGuns: 31, popularity: 5_400_000, image: require('../../assets/p/xsuits.webp'), store: 'متجر الأسطورة', verified: true },
+  { id: 'acc-7742', title: 'حساب بدلات X نادرة', price: 640, level: 82, collection: 96, rank: 'ace_dominator', xSuits: 7, upgradedGuns: 31, popularity: 5_400_000, image: require('../../assets/p/xsuits.webp'), store: 'متجر الأسطورة', verified: true },
   { id: 'acc-7743', title: 'حساب أسلحة مطورة', price: 215, level: 70, collection: 88, rank: 'ace_master', xSuits: 1, upgradedGuns: 24, popularity: 900_000, image: require('../../assets/p/karambit.webp'), store: 'متجر الصقر', verified: false },
-  { id: 'acc-7744', title: 'حساب سيارات تعاون', price: 1250, level: 88, collection: 170, rank: 'conqueror', xSuits: 9, upgradedGuns: 40, popularity: 31_000_000, image: require('../../assets/p/coop.webp'), store: 'متجر النخبة', verified: true },
+  { id: 'acc-7744', title: 'حساب سيارات تعاون', price: 1250, level: 88, collection: 101, rank: 'conqueror', xSuits: 9, upgradedGuns: 40, popularity: 31_000_000, image: require('../../assets/p/coop.webp'), store: 'متجر النخبة', verified: true },
 ];
 
 export type OrderStatus = 'paid' | 'accepted' | 'delivered' | 'completed' | 'disputed' | 'refunded' | 'cancelled';

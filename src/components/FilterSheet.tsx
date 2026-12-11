@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  emptyFilters, filterRanks, gunCatalog, linkLabels, maxedSteps, mythicSteps, upgradedSteps, vehicleSteps, warrantySteps, xSuitSteps,
+  COLLECTION_LEVEL_ERROR, MAX_COLLECTION_LEVEL, collectionLevelBad, emptyFilters, filterRanks, gunCatalog, linkLabels, maxedSteps, mythicSteps, upgradedSteps, vehicleSteps, warrantySteps, xSuitSteps,
   type CatalogFilters, type LinkKind,
 } from '../data/filters';
 import { fetchRareItems, type RareItem } from '../data/api';
@@ -73,7 +73,8 @@ export function FilterSheet({ visible, value, accounts, onApply, onClose }: {
   }, [visible, value, rate]);
 
   const set = (patch: Partial<CatalogFilters>) => setF((cur) => ({ ...cur, ...patch }));
-  const apply = () => onApply({
+  const collectionBad = collectionLevelBad(toNum(text.collectionMin)) || collectionLevelBad(toNum(text.collectionMax));
+  const apply = () => !collectionBad && onApply({
     ...f, priceMin: toUsd(text.priceMin), priceMax: toUsd(text.priceMax),
     levelMin: toNum(text.levelMin), levelMax: toNum(text.levelMax),
     collectionMin: toNum(text.collectionMin), collectionMax: toNum(text.collectionMax),
@@ -116,6 +117,7 @@ export function FilterSheet({ visible, value, accounts, onApply, onClose }: {
                 <View style={{ flex: 1 }}><Field placeholder="من" keyboardType="number-pad" value={text.collectionMin} onChangeText={(v) => setText((t) => ({ ...t, collectionMin: v }))} accessibilityLabel="أقل مستوى مجموعات" /></View>
                 <View style={{ flex: 1 }}><Field placeholder="إلى" keyboardType="number-pad" value={text.collectionMax} onChangeText={(v) => setText((t) => ({ ...t, collectionMax: v }))} accessibilityLabel="أعلى مستوى مجموعات" /></View>
               </View>
+              {collectionBad && <Label size={13} weight="bold" color={colors.danger}>{COLLECTION_LEVEL_ERROR}. أعلى ليفل باللعبة {MAX_COLLECTION_LEVEL}.</Label>}
             </Section>
 
             <Section title="النوادر (لازم تكون كلها موجودة)">
