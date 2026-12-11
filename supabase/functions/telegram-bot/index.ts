@@ -7,7 +7,7 @@
 //   POST {action:'draft_video_link', draft}   seller only: a signed 30-minute link to the draft's video
 //                                             on the Cloudflare relay (cloudflare/tg-relay/worker.js).
 //   GET  /telegram-bot/v/<listing>                         a listing's video (byte ranges)
-//   GET  /telegram-bot/d/<draft>?f=&exp=&sig=              a draft's video (signed link)
+//   GET  /telegram-bot/d/<draft>?f=&s=&exp=&sig=           a draft's video (signed link)
 //
 // Same paths as cloudflare/tg-relay/worker.js: the app reads the relay base from
 // tg_relay_url(), so moving videos to Cloudflare or a VPS is one database update.
@@ -70,12 +70,12 @@ const T = {
   howToLink: 'أهلاً! هاد بوت «إنزال - وصلك مضمون» للتجار.\nعشان تربط متجرك: افتح تطبيق إنزال ← لوحة البائع ← «ربط تليجرام»، واكبس الزر. الرابط صالح 15 دقيقة.',
   badCode: 'الرابط منتهي أو مستعمل. افتح التطبيق ← لوحة البائع ← «ربط تليجرام» واطلب رابط جديد.',
   linked: (store: string) => `تم ربط متجر «${store}» ✅\n\nهلأ ابعتلي أو حوّللي إعلاناتك (نص، صور، فيديو) وبتوصلك بالتطبيق كمسودات. بتفتحها من: لوحة البائع ← مسودات تليجرام، بتراجعها وبتحط السعر وبتنشر.\n\nالأوامر: /help المساعدة • /unlink فك الربط`,
-  help: 'ابعتلي الإعلان زي ما هو: نص وصور وفيديو، أو حوّله من قناتك. كل إعلان بيصير مسودة بالتطبيق.\n\n• الصور: لحد 15 صورة للإعلان.\n• الفيديو: ابعته كفيديو (مش كملف) عشان تليجرام يضغطه. الحد حالياً 20 ميغا.\n• الرسائل اللي بتكتبها ورا بعض خلال دقيقتين بتنضم لنفس المسودة.\n\nبعدين افتح التطبيق ← لوحة البائع ← مسودات تليجرام.\n/unlink لفك ربط المتجر.',
+  help: 'ابعتلي الإعلان زي ما هو: نص وصور وفيديو، أو حوّله من قناتك. كل إعلان بيصير مسودة بالتطبيق.\n\n• الصور: لحد 15 صورة للإعلان.\n• الفيديو: ابعته كفيديو (مش كملف) عشان يشتغل بسرعة على كل الجوالات.\n• الرسائل اللي بتكتبها ورا بعض خلال دقيقتين بتنضم لنفس المسودة.\n\nبعدين افتح التطبيق ← لوحة البائع ← مسودات تليجرام.\n/unlink لفك ربط المتجر.',
   notLinked: 'هالحساب مش مربوط بمتجر، أو المتجر موقوف. افتح التطبيق ← لوحة البائع ← «ربط تليجرام».',
   unlinked: 'تم فك الربط. بتقدر تربط من جديد من التطبيق.',
   draft: (photos: number, video: boolean) => `وصلت المسودة ✅${photos ? ` • ${photos} صورة` : ''}${video ? ' • فيديو' : ''}\nكمّلها من التطبيق: لوحة البائع ← مسودات تليجرام.`,
   draftLimit: 'عندك 30 مسودة مش منشورة. انشر أو احذف من التطبيق وبعدين ابعت.',
-  videoTooBig: (mb: number) => `الفيديو حجمه ${mb} ميغا، والحد حالياً 20 ميغا، فما انضاف للمسودة. ابعته كفيديو مش كملف (تليجرام بيضغطه)، أو قصّره، أو حط رابط يوتيوب/تيك توك بالتطبيق.`,
+  videoTooBig: (mb: number, max: number) => `الفيديو حجمه ${mb} ميغا، والحد حالياً ${max} ميغا، فما انضاف للمسودة. ابعته كفيديو مش كملف (تليجرام بيضغطه)، أو قصّره، أو حط رابط يوتيوب/تيك توك بالتطبيق.`,
   photoTooBig: 'في صورة أكبر من 5 ميغا ما انضافت. ابعتها كصورة مش كملف.',
   failed: 'صار خطأ وما انحفظت الرسالة. جرّب مرة ثانية بعد شوي.',
 };
@@ -138,7 +138,10 @@ async function onMessage(msg: any) {
   const v = msg.video ?? (msg.document?.mime_type?.startsWith('video/') ? msg.document : null);
   if (v) {
     const bytes = Number(v.file_size ?? 0);
-    if (bytes > MAX_RELAY) await say(chatId, T.videoTooBig(Math.round(bytes / 1024 / 1024)));
+    // 20 MB while videos go through this function; the Oracle relay raises it (max_video_mb).
+    const { data: maxMb } = await admin.rpc('bot_max_video_mb');
+    const max = Number(maxMb ?? 20);
+    if (bytes > max * 1024 * 1024) await say(chatId, T.videoTooBig(Math.round(bytes / 1024 / 1024), max));
     else video = { file_id: v.file_id, seconds: v.duration ?? null, bytes: bytes || null, vertical: v.height && v.width ? v.height > v.width : null };
   }
   if (photoFailed) await say(chatId, T.photoTooBig);
@@ -187,13 +190,15 @@ async function draftVideoLink(req: Request, draft: string) {
   const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
   const { data: u } = await admin.auth.getUser(token);
   if (!u?.user || !UUID.test(draft)) return json(403, { error: 'forbidden' });
-  const { data: fileId } = await admin.rpc('bot_draft_video', { p_draft: draft, p_owner: u.user.id });
-  if (!fileId) return json(404, { error: 'not_found' });
+  const { data: rows } = await admin.rpc('bot_draft_video_info', { p_draft: draft, p_owner: u.user.id });
+  const v = rows?.[0] as { file_id: string; bytes: number | null } | undefined;
+  if (!v) return json(404, { error: 'not_found' });
   const { data: relayUrl } = await admin.rpc('bot_relay_url');
   if (!relayUrl) return json(503, { error: 'relay_not_configured' });
   const exp = Math.floor(Date.now() / 1000) + 30 * 60;
-  const sig = await hmacHex(`draft:${draft}:${fileId}:${exp}`);
-  const q = new URLSearchParams({ f: fileId as string, exp: String(exp), sig });
+  const size = v.bytes ? String(v.bytes) : '';
+  const sig = await hmacHex(`draft:${draft}:${v.file_id}:${size}:${exp}`);
+  const q = new URLSearchParams({ f: v.file_id, s: size, exp: String(exp), sig });
   return json(200, { url: `${String(relayUrl).replace(/\/$/, '')}/d/${draft}?${q}` });
 }
 
@@ -241,8 +246,9 @@ async function serveVideo(req: Request): Promise<Response> {
   if (kind === 'd' && UUID.test(id)) {
     const f = url.searchParams.get('f') ?? '';
     const exp = Number(url.searchParams.get('exp') ?? 0);
+    const size = url.searchParams.get('s') ?? '';
     const sig = url.searchParams.get('sig') ?? '';
-    if (!f || exp < Date.now() / 1000 || !sameText(sig, await hmacHex(`draft:${id}:${f}:${exp}`))) return json(403, { error: 'forbidden' });
+    if (!f || exp < Date.now() / 1000 || !sameText(sig, await hmacHex(`draft:${id}:${f}:${size}:${exp}`))) return json(403, { error: 'forbidden' });
     return relay(req, f, 'private, max-age=600');
   }
   return json(404, { error: 'not_found' });

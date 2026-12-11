@@ -4,7 +4,7 @@
 // the video from Telegram and streams it back with byte ranges so the iPhone player can seek.
 //
 //   GET /v/<listing-uuid>                                  a listing's video (public, like the listing)
-//   GET /d/<draft-uuid>?f=<file_id>&exp=<unix>&sig=<hex>   a draft's video, link signed by the
+//   GET /d/<draft-uuid>?f=<file_id>&s=<bytes>&exp=<unix>&sig=<hex>   a draft's video, link signed by the
 //                                                          telegram-bot edge function (30 minutes)
 //
 // Settings (Cloudflare dashboard → Worker → Settings → Variables):
@@ -97,9 +97,10 @@ export default {
     if (kind === 'd' && UUID.test(id || '')) {
       const f = url.searchParams.get('f') || '';
       const exp = Number(url.searchParams.get('exp') || 0);
+      const size = url.searchParams.get('s') || '';
       const sig = url.searchParams.get('sig') || '';
       if (!f || exp < Date.now() / 1000) return text(403, 'expired');
-      if (!same(sig, await hmacHex(env.TELEGRAM_BOT_TOKEN, `draft:${id}:${f}:${exp}`))) return text(403, 'forbidden');
+      if (!same(sig, await hmacHex(env.TELEGRAM_BOT_TOKEN, `draft:${id}:${f}:${size}:${exp}`))) return text(403, 'forbidden');
       return relay(env, req, f, 'private, max-age=600');
     }
     return text(404, 'not found');

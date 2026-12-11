@@ -395,3 +395,54 @@ grant execute on function public.bot_relay_url() to service_role;
 insert into private.telegram_settings (key, value)
 values ('relay_url', 'https://dliyimzbwjzokspgaxcv.supabase.co/functions/v1/telegram-bot')
 on conflict (key) do update set value = excluded.value, updated_at = now();
+
+-- ---------------------------------------------------------------------------- Oracle VM relay
+-- Applied live as telegram_relay_vm and telegram_draft_video_info. The VM (server/tg-relay) reads
+-- video info with the anon key, fetches the Telegram secrets from the relay-config edge function
+-- with its own key (only the hash is stored here; the key is set once in the VM's cloud-init),
+-- and registers its address, which also raises the bot's video limit.
+create or replace function public.listing_tg_video(p_listing uuid)
+returns table (file_id text, bytes bigint)
+language sql stable security definer set search_path = '' as $$
+  select v.file_id, v.bytes from private.listing_tg_videos v
+  join public.listings l on l.id = v.listing_id and l.status in ('active', 'sold', 'paused')
+  where v.listing_id = p_listing;
+$$;
+revoke all on function public.listing_tg_video(uuid) from public;
+grant execute on function public.listing_tg_video(uuid) to anon, authenticated, service_role;
+
+-- relay_key_hash is inserted live (not in the repo).
+create or replace function public.relay_register(p_key text, p_host text)
+returns boolean language plpgsql security definer set search_path = '' as $$
+begin
+  if p_key is null or encode(extensions.digest(p_key, 'sha256'), 'hex')
+       <> (select t.value from private.telegram_settings t where t.key = 'relay_key_hash') then
+    return false;
+  end if;
+  if p_host ~ '^[a-z0-9.-]{4,120}$' then
+    insert into private.telegram_settings (key, value) values ('relay_url', 'https://' || p_host)
+    on conflict (key) do update set value = excluded.value, updated_at = now();
+    insert into private.telegram_settings (key, value) values ('max_video_mb', '1900')
+    on conflict (key) do update set value = excluded.value, updated_at = now();
+  end if;
+  return true;
+end;
+$$;
+revoke all on function public.relay_register(text, text) from public, anon, authenticated;
+grant execute on function public.relay_register(text, text) to service_role;
+
+create or replace function public.bot_max_video_mb()
+returns int language sql stable security definer set search_path = '' as $$
+  select coalesce((select t.value::int from private.telegram_settings t where t.key = 'max_video_mb'), 20);
+$$;
+revoke all on function public.bot_max_video_mb() from public, anon, authenticated;
+grant execute on function public.bot_max_video_mb() to service_role;
+
+create or replace function public.bot_draft_video_info(p_draft uuid, p_owner uuid)
+returns table (file_id text, bytes bigint)
+language sql stable security definer set search_path = '' as $$
+  select d.video_file_id, d.video_bytes from private.listing_drafts d
+  where d.id = p_draft and d.owner_id = p_owner and d.status = 'pending' and d.video_file_id is not null;
+$$;
+revoke all on function public.bot_draft_video_info(uuid, uuid) from public, anon, authenticated;
+grant execute on function public.bot_draft_video_info(uuid, uuid) to service_role;

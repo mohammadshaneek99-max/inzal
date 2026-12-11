@@ -1,0 +1,44 @@
+#cloud-config
+# Oracle Cloud Always Free VM (Ubuntu 22.04/24.04, ARM or AMD): Inzal Telegram video relay.
+# Paste into "Initialization script" when creating the instance. Installs everything, opens
+# ports 80/443, gets an HTTPS certificate for <public-ip>.sslip.io and registers the address
+# with Supabase. No owner secrets here: the bot token and Telegram API id/hash are fetched at start
+# from the relay-config edge function using RELAY_KEY (a key for this VM only).
+package_update: true
+packages: [python3-venv, python3-pip, curl, debian-keyring, debian-archive-keyring, apt-transport-https, gnupg, iptables-persistent]
+write_files:
+  - path: /etc/inzal/relay.env
+    permissions: "0600"
+    content: |
+      SUPABASE_URL=https://dliyimzbwjzokspgaxcv.supabase.co
+      SUPABASE_ANON_KEY=__ANON_KEY__
+      RELAY_KEY=__RELAY_KEY__
+      CACHE_DIR=/var/cache/inzal
+      CACHE_MAX_GB=60
+  - path: /etc/systemd/system/inzal-relay.service
+    content: |
+      [Unit]
+      Description=Inzal Telegram video relay
+      After=network-online.target
+      Wants=network-online.target
+      [Service]
+      User=inzal
+      ExecStart=/opt/inzal/venv/bin/python /opt/inzal/relay.py
+      Restart=always
+      RestartSec=5
+      [Install]
+      WantedBy=multi-user.target
+runcmd:
+  - useradd --system --home /var/lib/inzal --create-home inzal || true
+  - mkdir -p /opt/inzal /var/cache/inzal && chown inzal /var/cache/inzal /var/lib/inzal && chown inzal /etc/inzal/relay.env
+  - curl -fsSL https://raw.githubusercontent.com/mohammadshaneek99-max/inzal/main/server/tg-relay/relay.py -o /opt/inzal/relay.py
+  - python3 -m venv /opt/inzal/venv && /opt/inzal/venv/bin/pip install -q aiohttp==3.10.10 kurigram tgcrypto
+  # Oracle's Ubuntu images block everything but SSH in iptables: open web ports.
+  - iptables -I INPUT 5 -p tcp --dport 80 -j ACCEPT && iptables -I INPUT 5 -p tcp --dport 443 -j ACCEPT && netfilter-persistent save
+  - IP=$(curl -fsS https://api.ipify.org) && echo "PUBLIC_HOST=$(echo $IP | tr . -).sslip.io" >> /etc/inzal/relay.env
+  - curl -1sLf https://dl.cloudsmith.io/public/caddy/stable/gpg.key | gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+  - curl -1sLf https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt -o /etc/apt/sources.list.d/caddy-stable.list
+  - apt-get update && apt-get install -y caddy
+  - HOST=$(grep PUBLIC_HOST /etc/inzal/relay.env | cut -d= -f2) && printf '%s {\n  reverse_proxy 127.0.0.1:8080 {\n    flush_interval -1\n  }\n}\n' "$HOST" > /etc/caddy/Caddyfile
+  - systemctl restart caddy
+  - systemctl daemon-reload && systemctl enable --now inzal-relay
