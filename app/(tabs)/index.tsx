@@ -2,9 +2,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { Card, IconButton, Label, Num, Pill, Rating, Screen, SectionTitle, Tap, VerifiedBadge, money, CountingMoney } from '../../src/components/ui';
 import { Avatar, storeLevel } from '../../src/components/Avatar';
+import { SearchBox } from '../../src/components/SearchBox';
 import { emptyWallet, fetchOffers, fetchTopStores, lastSeenText, fetchWallet, type ListingCardData } from '../../src/data/api';
 import { ListingCard } from '../../src/components/ListingCard';
 import { categoryIcons, categoryOrder, type CategoryKey } from '../../src/data/mock';
@@ -12,8 +13,7 @@ import { useAuth } from '../../src/lib/auth';
 import { isLive } from '../../src/lib/supabase';
 import { useQuery } from '../../src/lib/useQuery';
 import { ar } from '../../src/i18n/ar';
-import { colors, fonts, radius, space } from '../../src/theme';
-import { textStart } from '../../src/lib/rtl';
+import { colors, radius, space } from '../../src/theme';
 import { useCurrency } from '../../src/lib/currency';
 import { useNotifications } from '../../src/lib/notifications';
 import { useCart } from '../../src/lib/cart';
@@ -59,12 +59,9 @@ export default function Home() {
         </View>
       </View>
 
-      <View style={styles.search}>
-        <Ionicons name="search" size={20} color={colors.muted} />
-        <TextInput placeholder={ar.searchPlaceholder} placeholderTextColor={colors.muted} returnKeyType="search"
-          value={search} onChangeText={setSearch}
-          onSubmitEditing={() => { if (search.trim()) router.push({ pathname: '/search', params: { q: search.trim() } }); }}
-          style={styles.searchInput} accessibilityLabel={ar.searchPlaceholder} />
+      <View style={{ marginTop: space(2) }}>
+        <SearchBox value={search} onChangeText={setSearch}
+          onSubmit={(t) => router.push({ pathname: '/search', params: { q: t } })} />
       </View>
 
       {showBalance ? <Tap label={`${ar.home.myBalance} ${money(wallet.available)}`}
@@ -84,7 +81,7 @@ export default function Home() {
       </View>
 
       {stores.length > 0 && <>
-      <SectionTitle title="أبرز المتاجر" />
+      <SectionTitle title="أبرز المتاجر" action="كل المتاجر" onAction={() => router.push('/stores')} />
       <View style={{ gap: space(2) }}>
         {stores.slice(0, 4).map((store) => {
           const seen = lastSeenText(store.lastActive);
@@ -128,11 +125,6 @@ const styles = StyleSheet.create({
     position: 'absolute', top: -2, end: -4, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: colors.danger,
     alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.bg,
   },
-  search: {
-    flexDirection: 'row', alignItems: 'center', gap: space(2), height: 50, borderRadius: radius.pill, marginTop: space(2),
-    backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, paddingHorizontal: space(4),
-  },
-  searchInput: { flex: 1, color: colors.text, fontFamily: fonts.regular, fontSize: 15, textAlign: textStart, outlineStyle: 'none' } as never,
   balance: {
     flexDirection: 'row', alignItems: 'center', gap: space(3), alignSelf: 'center', marginTop: space(4),
     paddingHorizontal: space(5), height: 50, borderRadius: radius.pill, backgroundColor: colors.surfaceRaised,

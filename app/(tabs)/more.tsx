@@ -72,6 +72,7 @@ export default function MoreScreen() {
         </Card>
       )}
       <Card style={styles.group}>
+        <MenuRow icon="business" label="كل المتاجر" onPress={() => router.push('/stores')} />
         <MenuRow icon="help-circle" label="مركز المساعدة" onPress={() => router.push('/help')} />
         {!needsSignIn && <MenuRow icon="chatbubbles" label="الدعم الفني" onPress={() => router.push('/support')} />}
         <MenuRow icon="document-text" label={ar.more.terms} onPress={() => router.push('/legal/terms')} />

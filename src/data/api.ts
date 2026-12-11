@@ -1301,6 +1301,42 @@ export async function fetchTopStores(): Promise<StoreCard[]> {
   }));
 }
 
+export type StoreSort = 'all' | 'rated' | 'sales';
+
+const demoStores: StoreCard[] = [
+  { id: 'nakhba', name: 'متجر النخبة', rating: 4.9, reviews: '12.5K', deals: 1284, verified: true, image: require('../../assets/x/shop.png'), lastActive: new Date().toISOString() },
+  { id: 'demo-falcon', name: 'متجر الصقر', rating: 4.7, reviews: '860', deals: 140, verified: true, image: require('../../assets/x/n_accounts.png'), lastActive: null },
+  { id: 'demo-metro', name: 'مترو برو', rating: 4.5, reviews: '210', deals: 42, verified: true, image: require('../../assets/x/n_metro.png'), lastActive: null },
+  { id: 'demo-uc', name: 'شدات السريع', rating: 4.0, reviews: '35', deals: 9, verified: false, image: require('../../assets/x/n_uc.png'), lastActive: null },
+  { id: 'demo-new', name: 'متجر جديد', rating: 0, reviews: '0', deals: 0, verified: false, image: require('../../assets/x/shop.png'), lastActive: null },
+];
+
+/**
+ * The stores directory: search by name, and three orders. «الأعلى تقييماً» only lists stores with
+ * at least 3 reviews, so a single 5-star review can't top the list.
+ */
+export async function fetchStores(q: string, sort: StoreSort, offset = 0, limit = 20): Promise<StoreCard[]> {
+  // Only letters, digits and spaces reach the filter, so typed % or , can't widen or break it.
+  const term = q.replace(/[^\p{L}\p{N}\s]/gu, '').trim().slice(0, 40);
+  if (!isLive) {
+    if (offset > 0) return [];
+    const rows = demoStores.filter((x) => (!term || x.name.includes(term)) && (sort !== 'rated' || x.deals >= 3));
+    return [...rows].sort((a, b) => sort === 'rated' ? b.rating - a.rating : sort === 'sales' ? b.deals - a.deals : 0);
+  }
+  let query = db().from('stores').select(`id, name, tier, rating_weighted, reviews_count, completed_deals, id_verified, last_active_at, ${STORE_PIC}`)
+    .eq('status', 'active');
+  if (term) query = query.ilike('name', `%${term}%`);
+  if (sort === 'rated') query = query.gte('reviews_count', 3).order('rating_weighted', { ascending: false, nullsFirst: false }).order('reviews_count', { ascending: false });
+  else if (sort === 'sales') query = query.order('completed_deals', { ascending: false });
+  else query = query.order('last_active_at', { ascending: false, nullsFirst: false });
+  const { data, error } = await query.order('id').range(offset, offset + limit - 1);
+  if (error) throw error;
+  return (data ?? []).map((s) => ({
+    id: s.id, name: s.name, rating: Number(s.rating_weighted ?? 0), reviews: String(s.reviews_count ?? 0), deals: s.completed_deals ?? 0,
+    verified: s.tier !== 'new', image: storeImage(s as never), idVerified: !!s.id_verified, lastActive: s.last_active_at ?? null,
+  }));
+}
+
 export async function fetchStore(id: string): Promise<{ store: StoreCard | null; listings: AccountListing[] }> {
   if (!isLive) {
     const s = mock.featuredStores[0];
@@ -1604,12 +1640,44 @@ function toCard(l: Record<string, any>): ListingCardData {
 }
 
 /** Search across every category by words in the title and description. */
+/**
+ * Every typed word matches as a word start («سي» finds «سيف»), and all words must match.
+ * Only letters and digits reach the query, so typed symbols can't break or widen it.
+ */
+export function prefixQuery(term: string): string {
+  const words = term.split(/\s+/).map((w) => w.replace(/[^\p{L}\p{N}]/gu, '')).filter(Boolean).slice(0, 6);
+  return words.map((w) => `${w}:*`).join(' & ');
+}
+
+export type Suggestion = { kind: 'listing' | 'metro' | 'store'; label: string; ref: string };
+
+const demoSuggestions: Suggestion[] = [
+  ...mock.accountListings.map((a) => ({ kind: 'listing' as const, label: a.title, ref: 'accounts' })),
+  ...mock.featuredStores.map((s) => ({ kind: 'store' as const, label: s.name, ref: s.id })),
+  { kind: 'metro', label: 'سيف حاكم الرعد', ref: 'metro' }, { kind: 'metro', label: 'المخلب', ref: 'metro' },
+  { kind: 'listing', label: 'سيارة ماكلارين', ref: 'cars' }, { kind: 'listing', label: 'شدات 660', ref: 'uc' },
+  { kind: 'listing', label: 'شعبية 100 ألف', ref: 'popularity' }, { kind: 'listing', label: 'سكن M416 الثلجي', ref: 'accounts' },
+];
+
+/** Up to ten suggestions while typing: titles and Metro items whose words start with the text, and stores (global only). */
+export async function fetchSuggestions(q: string, category?: string | null): Promise<Suggestion[]> {
+  const term = q.trim();
+  if (!term) return [];
+  if (!isLive) {
+    const starts = (t: string) => t.startsWith(term) || t.includes(` ${term}`);
+    return demoSuggestions.filter((x) => starts(x.label) && (!category || (x.kind !== 'store' && x.ref === category))).slice(0, 8);
+  }
+  const { data, error } = await db().rpc('search_suggest', { p_q: term, p_category: category ?? null });
+  if (error) return [];
+  return (data ?? []) as Suggestion[];
+}
+
 export async function searchAll(q: string, offset = 0, limit = 20): Promise<ListingCardData[]> {
   const term = q.trim();
   if (!term || !isLive) return [];
   const { data, error } = await db().from('listings').select(CARD_COLS)
     .eq('status', 'active').eq('store.status', 'active')
-    .textSearch('search_text', term, { type: 'plain', config: 'simple' })
+    .textSearch('search_text', prefixQuery(term), { config: 'simple' })
     .order('ownership_verified', { ascending: false }).order('published_at', { ascending: false })
     .range(offset, offset + limit - 1);
   if (error) throw error;

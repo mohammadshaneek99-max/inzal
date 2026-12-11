@@ -1,21 +1,21 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { FilterSheet } from '../../src/components/FilterSheet';
 import { Chip, EmptyState, LoadMore } from '../../src/components/kit';
 import { Countdown, InstantSupportTag, ListingCard } from '../../src/components/ListingCard';
-import { Card, Label, Num, Screen, ScreenHeader } from '../../src/components/ui';
+import { Card, Label, Num, Screen, ScreenHeader, Tap } from '../../src/components/ui';
+import { SearchBox } from '../../src/components/SearchBox';
 import { fetchActiveSeason, fetchRareItems, searchCatalog, type CatalogItem, type RareItem } from '../../src/data/api';
 import {
-  activeFilterCount, categoryKeyFor, emptyFilters, hasAccountFilters, sorts, subTypes, type CatalogFilters,
+  activeFilterCount, categoryKeyFor, categorySlug, emptyFilters, hasAccountFilters, sorts, subTypes, type CatalogFilters,
 } from '../../src/data/filters';
 import { type CategoryKey } from '../../src/data/mock';
 import { ar } from '../../src/i18n/ar';
-import { textStart } from '../../src/lib/rtl';
 import { usePaged } from '../../src/lib/usePaged';
 import { useQuery } from '../../src/lib/useQuery';
-import { colors, fonts, radius, space } from '../../src/theme';
+import { colors, radius, space } from '../../src/theme';
 import { useCurrency } from '../../src/lib/currency';
 import { SkeletonGrid } from '../../src/components/Skeleton';
 import { MetroBrowse } from '../../src/components/metro/MetroBrowse';
@@ -86,16 +86,14 @@ function CategoryList({ k }: { k: CategoryKey }) {
         </Card>
       )}
 
-      <View style={styles.search}>
-        <Ionicons name="search" size={20} color={colors.muted} />
-        <TextInput value={qInput} onChangeText={setQInput} placeholder={ar.searchPlaceholder}
-          placeholderTextColor={colors.muted} style={styles.input} accessibilityLabel={ar.searchPlaceholder} returnKeyType="search" />
-        <Pressable accessibilityRole="button" accessibilityLabel={`الفلاتر${active ? `، ${active} مفعّلة` : ''}`}
-          onPress={() => setSheet(true)} hitSlop={8} style={styles.filterBtn}>
-          <Ionicons name="options-outline" size={22} color={colors.icon} />
-          {active > 0 && <View style={styles.badge}><Num size={10} color={colors.onPrimary}>{active}</Num></View>}
-        </Pressable>
-      </View>
+      <SearchBox value={qInput} onChangeText={setQInput} category={categorySlug[k]}
+        onSubmit={(t) => setFilters((f) => ({ ...f, q: t }))} onPick={(sg) => setFilters((f) => ({ ...f, q: sg.label }))}
+        trailing={
+          <Tap label={`الفلاتر${active ? `، ${active} مفعّلة` : ''}`} onPress={() => setSheet(true)} hitSlop={8} style={styles.filterBtn} scaleTo={0.85}>
+            <Ionicons name="options-outline" size={22} color={active ? colors.primary : colors.icon} />
+            {active > 0 && <View style={styles.badge}><Num size={10} color={colors.onPrimary}>{active}</Num></View>}
+          </Tap>
+        } />
 
       {/* Quick toggles; everything else is in the sheet. */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsRow}
@@ -157,11 +155,6 @@ export default function CategoryScreen() {
 
 const styles = StyleSheet.create({
   banner: { flexDirection: 'row', alignItems: 'center', gap: space(3), marginBottom: space(3) },
-  search: {
-    flexDirection: 'row', alignItems: 'center', gap: space(2), height: 50, borderRadius: radius.pill,
-    backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, paddingHorizontal: space(4),
-  },
-  input: { flex: 1, color: colors.text, fontFamily: fonts.regular, fontSize: 15, textAlign: textStart, outlineStyle: 'none' } as never,
   filterBtn: { padding: 2 },
   badge: {
     position: 'absolute', top: -6, end: -8, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4,
