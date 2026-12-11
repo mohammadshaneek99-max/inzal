@@ -88,6 +88,7 @@ function NewListing() {
   const [existing, setExisting] = useState({ photos: 0, cover: false });
   const [subcategory, setSubcategory] = useState<PopularityType | null>(null);
   const [subOption, setSubOption] = useState<string | null>(null);
+  const [ucAmount, setUcAmount] = useState('');
   const { data: myStore } = useQuery(() => fetchMyStoreIdentity(profile?.store_id), null, [profile?.store_id]);
   const international = !!myStore && myStore.country !== 'JO' && !myStore.idVerified;
 
@@ -125,6 +126,7 @@ function NewListing() {
       if (editId) { setExisting({ photos: (d.media ?? []).length, cover: !!d.cover_path }); setVideoUrl(d.video_url ?? ''); }
       setSubcategory((d.subcategory ?? null) as PopularityType | null);
       setSubOption(d.sub_option ?? null);
+      setUcAmount(d.uc_amount != null ? String(d.uc_amount) : '');
       setMetro({ item: d.metro_item_key ?? null, variant: d.metro_variant ?? null, traits: d.metro_traits ?? [], rarity: d.metro_rarity ?? 'gold' });
       if (d.metro_stash) setStash(d.metro_stash as MetroStash);
       const sp = Array.isArray(d.specs) ? d.specs[0] : d.specs;
@@ -199,6 +201,8 @@ function NewListing() {
     if (cat === 'accounts' && !/^\d{5,15}$/.test(pid)) { setError('اكتب الـ Player ID تبع الحساب (أرقام بس، من 5 لـ 15 رقم). ما بيظهر للمشترين.'); return; }
     const subs = subTypes[cat];
     if (subs && (!subcategory || !subs.some((t) => t.key === subcategory))) { setError(`اختار النوع داخل القسم: ${subs.map((t) => t.label).join('، ')}.`); return; }
+    const ucPack = cat === 'uc' && (subcategory === 'uc_topup' || subcategory === 'uc_code');
+    if (ucPack && !(Number(ucAmount) >= 10)) { setError('اكتب كمية الشدات بالرقم (مثلاً 660).'); return; }
     const opts = subcategory ? subOptions[subcategory] : undefined;
     if (opts && (!subOption || !opts.some((o) => o.key === subOption))) { setError(`اختار التفصيل: ${opts.map((o) => o.label).join('، ')}.`); return; }
     const metroGear = cat === 'metro' && subcategory === 'gear';
@@ -219,6 +223,7 @@ function NewListing() {
         photos, videoUrl: videoUrl.trim(),
         subcategory: subTypes[cat] && subcategory ? subcategory : undefined,
         subOption: subcategory && subOptions[subcategory] ? subOption : null,
+        ucAmount: cat === 'uc' && (subcategory === 'uc_topup' || subcategory === 'uc_code') ? Math.floor(Number(ucAmount)) : null,
         deliveryMethod: delivery, listingType, stock: listingType === 'package' && stock.trim() ? Math.floor(Number(stock)) : null,
         playerId: cat === 'accounts' ? pid : undefined,
         metroItemKey: cat === 'metro' ? (metroGear ? metro.item : null) : undefined,
@@ -268,6 +273,10 @@ function NewListing() {
               ))}
             </View>
             {subTypes[cat]!.find((t) => t.key === subcategory)?.hint && <Label size={12} color={colors.gold}>{subTypes[cat]!.find((t) => t.key === subcategory)!.hint}</Label>}
+            {cat === 'uc' && (subcategory === 'uc_topup' || subcategory === 'uc_code') && (
+              <Field label="كمية الشدات" icon="logo-usd" keyboardType="number-pad" value={ucAmount}
+                onChangeText={(t) => setUcAmount(t.replace(/\D/g, '').slice(0, 6))} placeholder="مثلاً 660" />
+            )}
             {subcategory && subOptions[subcategory] && (
               <View style={{ gap: space(2), marginTop: space(1) }}>
                 <Label size={14} weight="bold">التفصيل</Label>

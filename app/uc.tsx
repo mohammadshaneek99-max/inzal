@@ -1,0 +1,92 @@
+import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { Chip, EmptyState, requireAuth } from '../src/components/kit';
+import { Card, CountingMoney, Label, Num, Screen, ScreenHeader, Tap, money } from '../src/components/ui';
+import { SkeletonRows } from '../src/components/Skeleton';
+import { emptyWallet, fetchMyPlayerIdentity, fetchUcOffers, fetchWallet, type PlayerIdentity, type UcOffer } from '../src/data/api';
+import { useAuth } from '../src/lib/auth';
+import { useCurrency } from '../src/lib/currency';
+import { useQuery } from '../src/lib/useQuery';
+import { colors, radius, space } from '../src/theme';
+
+const packs = [0, 60, 325, 660, 1800, 3850, 8100];
+
+/**
+ * «حوّل رصيدك لشدات»: the wallet balance buys a UC pack from a seller, cheapest per 100 UC first,
+ * through the usual escrow, so the money only moves once the UC arrive on the player's own ID.
+ */
+function UcScreen() {
+  useCurrency();
+  const { session } = useAuth();
+  const uid = session?.user.id;
+  const [min, setMin] = useState(0);
+  const { data: wallet } = useQuery(() => fetchWallet(uid), emptyWallet, [uid]);
+  const { data: me } = useQuery(fetchMyPlayerIdentity, null as PlayerIdentity | null);
+  const { data: offers, loading } = useQuery(() => fetchUcOffers(min), [] as UcOffer[], [min]);
+
+  return (
+    <Screen>
+      <ScreenHeader title="حوّل رصيدك لشدات" />
+      <Card style={styles.balance}>
+        <View style={{ gap: 2 }}>
+          <Label size={12} color={colors.muted}>رصيدك</Label>
+          <CountingMoney value={wallet.available} size={26} />
+        </View>
+        <View style={{ flex: 1 }} />
+        {me && (
+          <View style={{ alignItems: 'flex-end', gap: 2 }}>
+            <Label size={12} color={colors.muted}>بتنشحن على</Label>
+            <Num size={15}>{me.playerId}</Num>
+          </View>
+        )}
+      </Card>
+      <Label size={12} color={colors.textSoft} style={{ marginTop: space(2) }}>
+        الشدات بتنشحن على الـ ID تبعك. فلوسك محجوزة عند إنزال لحد ما توصلك الشدات وتأكد.
+      </Label>
+
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -space(4), marginTop: space(4) }}
+        contentContainerStyle={{ paddingHorizontal: space(4), gap: space(2) }}>
+        {packs.map((p) => <Chip key={p} label={p === 0 ? 'كل الكميات' : `${p.toLocaleString('en-US')}+`} active={min === p} onPress={() => setMin(p)} />)}
+      </ScrollView>
+
+      <View style={{ gap: space(2), marginTop: space(4) }}>
+        {offers.map((o, i) => (
+          <Tap key={o.id} label={`${o.uc} شدة بـ ${money(o.price)}`} onPress={() => router.push(`/listing/${o.id}`)} scaleTo={0.98}>
+            <Card style={[styles.offer, i === 0 && { borderColor: colors.primary }]}>
+              <View style={styles.uc}>
+                <Num size={17} color={colors.gold}>{o.uc.toLocaleString('en-US')}</Num>
+                <Label size={10} color={colors.muted}>شدة</Label>
+              </View>
+              <View style={{ flex: 1, gap: 3 }}>
+                <Label size={14} weight="bold" numberOfLines={1}>{o.title}</Label>
+                <View style={styles.row}>
+                  <Label size={12} color={colors.muted}>{o.storeName}</Label>
+                  {o.instant && <View style={styles.row}><Ionicons name="flash" size={12} color={colors.success} /><Label size={11} color={colors.success}>فوري</Label></View>}
+                  <Label size={11} color={colors.muted}>{o.kind === 'uc_code' ? 'كود' : 'على الـ ID'}</Label>
+                </View>
+                {i === 0 && <Label size={11} weight="bold" color={colors.primary}>الأرخص لكل 100 شدة</Label>}
+              </View>
+              <View style={{ alignItems: 'flex-end', gap: 2 }}>
+                <Num size={16}>{money(o.price)}</Num>
+                <Label size={10} color={colors.muted}>{`${money(o.perHundred)} / 100`}</Label>
+              </View>
+            </Card>
+          </Tap>
+        ))}
+      </View>
+      {loading && offers.length === 0 && <SkeletonRows />}
+      {!loading && offers.length === 0 && <EmptyState text="ما في عروض شدات هسه بهالكمية." icon="logo-usd" />}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  balance: { flexDirection: 'row', alignItems: 'center', marginTop: space(2) },
+  offer: { flexDirection: 'row', alignItems: 'center', gap: space(3), paddingVertical: space(3), borderRadius: radius.xl },
+  uc: { width: 62, height: 62, borderRadius: 31, backgroundColor: colors.goldSoft, alignItems: 'center', justifyContent: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+});
+
+export default requireAuth(UcScreen, 'حوّل رصيدك لشدات');

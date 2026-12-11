@@ -83,6 +83,7 @@ export default function WalletScreen() {
         <Button label={ar.wallet.topup} icon="add" style={{ flex: 1 }} onPress={() => router.push('/topup')} />
         <Button label={ar.wallet.withdraw} icon="arrow-up-circle-outline" variant="outline" style={{ flex: 1 }} onPress={() => router.push('/withdraw')} />
       </View>
+      <Button label="حوّل رصيدك لشدات" icon="logo-usd" variant="outline" style={{ marginTop: space(3) }} onPress={() => router.push('/uc')} />
 
       <View style={{ gap: space(2), marginTop: space(4) }}>
         <Bucket icon="lock-closed" tone={colors.primaryBright} title="محجوز بطلباتك" amount={sum.escrow}

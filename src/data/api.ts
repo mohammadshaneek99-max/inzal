@@ -876,6 +876,8 @@ export type ListingInput = {
   subcategory?: PopularityType;
   /** The option inside the sub-type, where it has options (see filters.subOptions). */
   subOption?: string | null;
+  /** UC packs (self top-up and codes): how many UC, so offers can be ranked by price per UC. */
+  ucAmount?: number | null;
   deliveryMethod?: string;
   /** single = one item (sold after one order); package = several units with an optional stock. */
   listingType?: 'single' | 'package';
@@ -923,7 +925,7 @@ export async function createListing(p: ListingInput, onCreated?: (id: string) =>
     store_id: p.storeId, category_id: cat, title: p.title, price_usdt: p.price, description: p.description ?? null, status: 'draft',
     ...(p.deliveryMethod ? { delivery_method: p.deliveryMethod } : {}),
     ...(p.listingType ? { listing_type: p.listingType, stock: p.listingType === 'package' ? p.stock ?? null : null } : {}),
-    ...(p.subcategory ? { subcategory: p.subcategory, sub_option: p.subOption ?? null } : {}),
+    ...(p.subcategory ? { subcategory: p.subcategory, sub_option: p.subOption ?? null, uc_amount: p.ucAmount ?? null } : {}),
     ...(p.warrantyDays != null ? { warranty_days: p.warrantyDays } : {}),
     ...(p.etaMinutes != null ? { delivery_eta_minutes: p.etaMinutes } : {}),
     ...(p.metroItemKey !== undefined ? { metro_item_key: p.metroItemKey } : {}),
@@ -947,7 +949,7 @@ export async function updateListing(id: string, p: Omit<ListingInput, 'storeId' 
   const { error } = await db().from('listings').update({
     title: p.title, price_usdt: p.price, description: p.description ?? null,
     warranty_days: p.warrantyDays ?? null, delivery_eta_minutes: p.etaMinutes ?? null,
-    ...(p.subcategory ? { subcategory: p.subcategory, sub_option: p.subOption ?? null } : {}),
+    ...(p.subcategory ? { subcategory: p.subcategory, sub_option: p.subOption ?? null, uc_amount: p.ucAmount ?? null } : {}),
     ...(p.deliveryMethod ? { delivery_method: p.deliveryMethod } : {}),
     ...(p.listingType ? { listing_type: p.listingType, stock: p.listingType === 'package' ? p.stock ?? null : null } : {}),
     ...(p.metroItemKey !== undefined ? { metro_item_key: p.metroItemKey } : {}),
@@ -984,7 +986,7 @@ export async function setListingStatus(id: string, status: 'active' | 'paused' |
 /** Raw listing fields for the edit form. */
 export async function fetchListingForEdit(id: string) {
   const { data, error } = await db().from('listings')
-    .select('id, title, price_usdt, description, warranty_days, delivery_eta_minutes, cover_path, video_url, subcategory, sub_option, delivery_method, listing_type, stock, metro_item_key, metro_variant, metro_traits, metro_rarity, metro_stash, category:categories(slug), specs:account_specs(*), media:listing_media(id)')
+    .select('id, title, price_usdt, description, warranty_days, delivery_eta_minutes, cover_path, video_url, subcategory, sub_option, uc_amount, delivery_method, listing_type, stock, metro_item_key, metro_variant, metro_traits, metro_rarity, metro_stash, category:categories(slug), specs:account_specs(*), media:listing_media(id)')
     .eq('id', id).maybeSingle();
   if (error) throw error;
   return data as Record<string, any> | null;
@@ -1309,7 +1311,7 @@ export async function fetchAdminQueues() {
   if (!isLive) return mock.adminQueues;
   const [t, w, d, l] = await Promise.all([
     db().from('topups').select('id, reference, amount, method, local_method, local_amount, transfer_ref, chain_tx_hash, sender_name, proof_path, auto_note, created_at, owner:profiles!topups_user_id_fkey(display_name)').eq('status', 'pending').is('expires_at', null).order('created_at'),
-    db().from('withdrawals').select('id, reference, amount, fee, method, provider, destination, created_at, user:profiles(display_name)').eq('status', 'pending').order('created_at'),
+    db().from('withdrawals').select('id, reference, amount, fee, method, provider, destination, holder_name, created_at, user:profiles(display_name)').eq('status', 'pending').order('created_at'),
     db().from('orders').select('id, number, dispute_reason, total, disputed_at, conversation_id').eq('status', 'disputed').order('disputed_at'),
     db().from('orders').select('id, number, total, listing_snapshot, created_at').gte('total', 1000).in('status', ['paid', 'accepted', 'delivered']).order('created_at', { ascending: false }),
   ]);
@@ -1320,7 +1322,7 @@ export async function fetchAdminQueues() {
         ? `TXID ${x.chain_tx_hash ?? ''}${String(x.auto_note ?? '').startsWith('review:') ? ` • ⚠️ ${usdtReviewNote(x.auto_note)}` : ' • الفحص التلقائي شغال'}`
         : x.method === 'cliq' ? `كليك • ${Number(x.local_amount ?? 0).toFixed(2)} دينار` : x.local_method ?? '',
       amount: Number(x.amount), ref: x.transfer_ref ?? x.reference, when: ago(x.created_at), proofPath: (x.proof_path ?? null) as string | null })),
-    withdrawals: (w.data ?? []).map((x: Record<string, any>) => ({ id: x.id, user: x.user?.display_name ?? '', amount: Number(x.amount), fee: Number(x.fee ?? 0), method: String(x.provider ?? x.method), address: String(x.destination), when: ago(x.created_at) })),
+    withdrawals: (w.data ?? []).map((x: Record<string, any>) => ({ id: x.id, user: x.user?.display_name ?? '', amount: Number(x.amount), fee: Number(x.fee ?? 0), method: String(x.provider ?? x.method), address: x.holder_name ? `${x.destination} • باسم ${x.holder_name}` : String(x.destination), when: ago(x.created_at) })),
     disputes: (d.data ?? []).map((x: Record<string, any>) => ({ id: x.id, order: x.number, reason: x.dispute_reason ?? '', amount: Number(x.total), when: ago(x.disputed_at), conversationId: (x.conversation_id ?? null) as string | null })),
     largeOrders: (l.data ?? []).map((x: Record<string, any>) => ({ id: x.id, order: x.number, amount: Number(x.total), title: x.listing_snapshot?.title ?? '', when: ago(x.created_at) })),
   };
@@ -2077,4 +2079,33 @@ export async function fetchStorePlayerIdentity(storeId: string): Promise<PlayerI
   const { data, error } = await db().rpc('store_player_identity', { p_store: storeId });
   if (error) return null;
   return toIdentity(data as Record<string, any> | null);
+}
+
+// ---------------------------------------------------------------------------
+// Wallet → UC: buy a UC pack with the wallet balance, through the normal escrow
+// ---------------------------------------------------------------------------
+export type UcOffer = { id: string; title: string; uc: number; price: number; perHundred: number; storeName: string; instant: boolean; kind: 'uc_topup' | 'uc_code' };
+
+const demoUcOffers: UcOffer[] = [
+  { id: 'u1', title: 'شدات 660 فوري', uc: 660, price: 8.9, perHundred: 1.35, storeName: 'شدات السريع', instant: true, kind: 'uc_topup' },
+  { id: 'u2', title: '325 شدة', uc: 325, price: 4.6, perHundred: 1.42, storeName: 'متجر النخبة', instant: true, kind: 'uc_topup' },
+  { id: 'u3', title: 'كود 1800 شدة', uc: 1800, price: 23.5, perHundred: 1.31, storeName: 'متجر الصقر', instant: false, kind: 'uc_code' },
+  { id: 'u4', title: '60 شدة', uc: 60, price: 0.95, perHundred: 1.58, storeName: 'شدات السريع', instant: true, kind: 'uc_topup' },
+];
+
+/** Active UC packs, cheapest per 100 UC first; optionally only packs of at least `minUc`. */
+export async function fetchUcOffers(minUc = 0): Promise<UcOffer[]> {
+  const rank = (rows: UcOffer[]) => rows.filter((r) => r.uc >= minUc).sort((a, b) => a.perHundred - b.perHundred);
+  if (!isLive) return rank(demoUcOffers);
+  const cat = await categoryId('uc');
+  if (cat == null) return [];
+  const { data, error } = await db().from('listings')
+    .select('id, title, price_usdt, uc_amount, subcategory, delivery_method, delivery_eta_minutes, store:stores!inner(name, status)')
+    .eq('category_id', cat).eq('status', 'active').eq('store.status', 'active').not('uc_amount', 'is', null)
+    .gte('uc_amount', minUc).order('price_usdt').limit(60);
+  if (error) throw error;
+  return rank((data ?? []).map((r: Record<string, any>) => ({
+    id: r.id, title: r.title, uc: r.uc_amount, price: Number(r.price_usdt), perHundred: Number(r.price_usdt) / r.uc_amount * 100,
+    storeName: r.store?.name ?? '', instant: (r.delivery_eta_minutes ?? 999) <= 15, kind: r.subcategory,
+  })));
 }

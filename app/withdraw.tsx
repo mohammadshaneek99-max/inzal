@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Field, requireAuth } from '../src/components/kit';
 import { Button, Card, Label, Num, Screen, ScreenHeader, usd } from '../src/components/ui';
 import {
+  fetchMyVerification, type MyVerification,
   emptyWallet, fetchPaymentMethods, fetchPayoutDestination, fetchWallet, quoteWithdrawal, requestWithdrawal,
   setPayoutDestination, type PaymentMethod, type WithdrawalQuote,
 } from '../src/data/api';
@@ -35,6 +36,7 @@ function WithdrawScreen() {
   const { data: wallet, reload: reloadWallet } = useQuery(() => fetchWallet(uid), emptyWallet, [uid]);
   const { data: dest, reload: reloadDest } = useQuery(() => fetchPayoutDestination(uid), null as Awaited<ReturnType<typeof fetchPayoutDestination>>, [uid]);
   const { data: methods } = useQuery(fetchPaymentMethods, [] as PaymentMethod[]);
+  const { data: verif } = useQuery(() => (uid ? fetchMyVerification() : Promise.resolve(null)), null as MyVerification, [uid]);
   const withdrawMethods = methods.filter((m) => m.withdraw && m.active);
 
   const [editing, setEditing] = useState(false);
@@ -116,6 +118,15 @@ function WithdrawScreen() {
             ))}
           </View>
           {provider && <>
+            {current?.channel !== 'usdt' && (
+              <View style={styles.hint}>
+                <Ionicons name="lock-closed" size={16} color={colors.gold} />
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Label size={12} color={colors.muted}>اسم صاحب الحساب (من هويتك الموثّقة)</Label>
+                  <Label size={15} weight="bold">{verif?.status === 'approved' && verif.legalName ? verif.legalName : 'وثّق هويتك أول'}</Label>
+                </View>
+              </View>
+            )}
             <Field label={destLabel(current)} icon="wallet-outline" value={address} onChangeText={setAddress} autoCapitalize="none"
               placeholder={current?.channel === 'usdt' ? 'T...' : 'مثال: AHMAD.JO أو 0791234567'} />
             <View style={styles.hint}>

@@ -12,7 +12,7 @@ import { Button, Card, Label, Num, Pill, Screen, ScreenHeader, usd, VerifiedBadg
 import { ReportButton } from '../../src/components/ReportButton';
 import { askPushOnce } from '../../src/lib/push';
 import {
-  emptyWallet, fetchAdminListingHistory, firstLinkNames, isFavorite, lastSeenText, startConversation, toggleFavorite, type FirstLink, fetchListing, fetchListingHistory, fetchRareItems, recordListingView, fetchWallet, placeOrder,
+  emptyWallet, fetchAdminListingHistory, firstLinkNames, isFavorite, lastSeenText, startConversation, toggleFavorite, type FirstLink, fetchListing, fetchListingHistory, fetchMyPlayerIdentity, fetchRareItems, recordListingView, type PlayerIdentity, fetchWallet, placeOrder,
   type AdminListingHistory, type ListingDetail, type RareItem,
 } from '../../src/data/api';
 import { gunLabel, linkLabels, type LinkKind } from '../../src/data/filters';
@@ -199,6 +199,9 @@ function ListingScreen() {
   const { data: l, loading, reload: reloadListing } = useQuery<ListingDetail | null>(() => fetchListing(id), null, [id]);
   const { data: wallet, reload: reloadWallet } = useQuery(() => fetchWallet(uid), emptyWallet, [uid]);
   const [playerUid, setPlayerUid] = useState('');
+  // The buyer's own locked PUBG ID fills in by itself; they can still type another (a gift).
+  const { data: myPlayer } = useQuery(() => (uid ? fetchMyPlayerIdentity() : Promise.resolve(null)), null as PlayerIdentity | null, [uid]);
+  useEffect(() => { if (myPlayer && !playerUid) setPlayerUid(myPlayer.playerId); }, [myPlayer]); // eslint-disable-line react-hooks/exhaustive-deps
   const [qty, setQty] = useState(1);
   const [asking, setAsking] = useState(false);
   const { data: favInit } = useQuery(() => isFavorite(uid, id), false, [uid, id]);
