@@ -1,13 +1,13 @@
-// Telegram bot for Inzal sellers, and the video relay the app plays Telegram videos through.
+// Telegram bot for Inzal sellers: webhook, store linking, ads → drafts. Videos are relayed by Cloudflare, not here.
 //
 //   POST (from Telegram)   webhook: linking with a one-time code, ads → private drafts.
 //                          Checked with the secret_token Telegram sends back on every call.
 //   POST {action:'setup'}  admin only (MFA): registers the webhook, commands and description.
-//   POST {action:'draft_video_link', draft}   seller only: a signed 30-minute link to preview a draft video.
-//   GET  ?listing=<uuid>                      a listing's video (public, like the listing itself).
-//   GET  ?draft=<uuid>&u=<owner>&exp=<ts>&sig=<hex>   a draft's video, with a link from draft_video_link.
+//   POST {action:'draft_video_link', draft}   seller only: a signed 30-minute link to the draft's video
+//                                             on the Cloudflare relay (cloudflare/tg-relay/worker.js).
 //
-// The phone app never talks to Telegram (it is blocked in Jordan and Iraq): everything goes through here.
+// Videos never pass through Supabase: the Cloudflare Worker streams them (free bandwidth).
+// The phone app never talks to Telegram (it is blocked in Jordan and Iraq).
 // Secret: TELEGRAM_BOT_TOKEN (set by the owner in Supabase Secrets). Every other secret is derived from it.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
@@ -18,13 +18,12 @@ const admin = createClient(URL_BASE, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
 const TG = `https://api.telegram.org/bot${TOKEN}`;
 const TG_FILE = `https://api.telegram.org/file/bot${TOKEN}`;
 const MAX_PHOTO = 5 * 1024 * 1024; // listing-media bucket limit
-const MAX_RELAY = 20 * 1024 * 1024; // Bot API getFile limit
+const MAX_RELAY = 20 * 1024 * 1024; // Bot API getFile limit (the relay can't serve bigger files)
 const IMAGE_TYPES: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, apikey, content-type, range',
-  'Access-Control-Expose-Headers': 'content-range, content-length, accept-ranges',
+  'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
 };
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
@@ -185,74 +184,20 @@ async function draftVideoLink(req: Request, draft: string) {
   if (!u?.user || !UUID.test(draft)) return json(403, { error: 'forbidden' });
   const { data: fileId } = await admin.rpc('bot_draft_video', { p_draft: draft, p_owner: u.user.id });
   if (!fileId) return json(404, { error: 'not_found' });
+  const { data: relayUrl } = await admin.rpc('bot_relay_url');
+  if (!relayUrl) return json(503, { error: 'relay_not_configured' });
   const exp = Math.floor(Date.now() / 1000) + 30 * 60;
-  const owner = u.user.id;
-  const sig = await hmacHex(`draft:${draft}:${owner}:${exp}`);
-  return json(200, { url: `${URL_BASE}/functions/v1/telegram-bot?draft=${draft}&u=${owner}&exp=${exp}&sig=${sig}` });
-}
-
-// ---------------------------------------------------------------------------- video relay
-function parseRange(h: string | null, size: number): [number, number] | null {
-  const m = h?.match(/^bytes=(\d*)-(\d*)$/);
-  if (!m || (!m[1] && !m[2])) return null;
-  let start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));
-  let end = m[1] && m[2] ? Number(m[2]) : size - 1;
-  if (!m[1]) end = size - 1;
-  end = Math.min(end, size - 1);
-  if (start > end || start >= size) return null;
-  return [start, end];
-}
-
-async function relay(req: Request, fileId: string, cache: string) {
-  const f = await fileUrl(fileId);
-  if (!f) return new Response('video unavailable', { status: 404, headers: CORS });
-  if (f.size > MAX_RELAY) return new Response('video too large', { status: 413, headers: CORS });
-  const range = req.headers.get('Range');
-  const up = await fetch(f.url, { headers: range ? { Range: range } : {} });
-  if (!up.ok || !up.body) return new Response('upstream error', { status: 502, headers: CORS });
-  const base = { ...CORS, 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes', 'Cache-Control': cache };
-
-  if (up.status === 206 || !range) {
-    const h: Record<string, string> = { ...base };
-    for (const k of ['content-length', 'content-range']) { const v = up.headers.get(k); if (v) h[k] = v; }
-    return new Response(up.body, { status: up.status, headers: h });
-  }
-  // Telegram ignored the Range header: serve the requested slice ourselves (files are ≤ 20 MB).
-  const all = new Uint8Array(await up.arrayBuffer());
-  const r = parseRange(range, all.length);
-  if (!r) return new Response(null, { status: 416, headers: { ...base, 'Content-Range': `bytes */${all.length}` } });
-  const [s, e] = r;
-  return new Response(all.slice(s, e + 1), {
-    status: 206, headers: { ...base, 'Content-Range': `bytes ${s}-${e}/${all.length}`, 'Content-Length': String(e - s + 1) },
-  });
+  const sig = await hmacHex(`draft:${draft}:${fileId}:${exp}`);
+  const q = new URLSearchParams({ f: fileId as string, exp: String(exp), sig });
+  return json(200, { url: `${String(relayUrl).replace(/\/$/, '')}/d/${draft}?${q}` });
 }
 
 // ---------------------------------------------------------------------------- entry
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
   if (!TOKEN) return json(503, { error: 'telegram_not_configured' });
-  const url = new URL(req.url);
 
-  if (req.method === 'GET' || req.method === 'HEAD') {
-    const listing = url.searchParams.get('listing');
-    if (listing) {
-      if (!UUID.test(listing)) return json(400, { error: 'bad_request' });
-      const { data: fileId } = await admin.rpc('bot_listing_video', { p_listing: listing });
-      if (!fileId) return json(404, { error: 'not_found' });
-      return relay(req, fileId as string, 'public, max-age=3600');
-    }
-    const draft = url.searchParams.get('draft') ?? '';
-    const owner = url.searchParams.get('u') ?? '';
-    const exp = Number(url.searchParams.get('exp') ?? 0);
-    const sig = url.searchParams.get('sig') ?? '';
-    if (UUID.test(draft) && UUID.test(owner) && exp > Date.now() / 1000
-        && sameText(sig, await hmacHex(`draft:${draft}:${owner}:${exp}`))) {
-      const { data: fileId } = await admin.rpc('bot_draft_video', { p_draft: draft, p_owner: owner });
-      if (!fileId) return json(404, { error: 'not_found' });
-      return relay(req, fileId as string, 'private, max-age=600');
-    }
-    return json(400, { error: 'bad_request' });
-  }
+  if (req.method === 'GET' || req.method === 'HEAD') return json(410, { error: 'videos_moved_to_relay' });
 
   if (req.method !== 'POST') return json(405, { error: 'method' });
 

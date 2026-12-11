@@ -231,6 +231,7 @@ export async function fetchListing(id: string): Promise<ListingDetail | null> {
   const d = data as Record<string, any>;
   const s = Array.isArray(d.specs) ? d.specs[0] : d.specs;
   const slug = d.category?.slug;
+  const relay = d.tg_video_seconds != null ? await tgRelayBase() : null;
 
   // Cover first, then the extra photos in the seller's order.
   const media: ListingDetail['media'] = [];
@@ -250,7 +251,7 @@ export async function fetchListing(id: string): Promise<ListingDetail | null> {
     id: d.id, title: d.title, price: Number(d.price_usdt), description: d.description, categorySlug: slug, media,
     subcategory: (d.subcategory ?? null) as PopularityType | null,
     video: parseVideoUrl(d.video_url),
-    tgVideo: d.tg_video_seconds != null ? { url: tgVideoUrl(d.id), seconds: d.tg_video_seconds } : null,
+    tgVideo: d.tg_video_seconds != null && relay ? { url: `${relay}/v/${d.id}`, seconds: d.tg_video_seconds } : null,
     deliveryMethod: d.delivery_method, etaMinutes: d.delivery_eta_minutes,
     instant: isInstantDelivery(d.delivery_method, d.delivery_eta_minutes),
     warrantyDays: d.warranty_days ?? d.category?.default_warranty_days ?? 0,
@@ -1758,8 +1759,14 @@ export async function discardListingDraft(id: string) {
 export const attachListingDraft = (draftId: string, listingId: string) => rpc('use_listing_draft', { p_draft: draftId, p_listing: listingId });
 export const removeListingTgVideo = (listingId: string) => rpc('remove_listing_tg_video', { p_listing: listingId });
 
-/** Public relay URL for a listing's Telegram video. */
-export const tgVideoUrl = (listingId: string) => `${process.env.EXPO_PUBLIC_SUPABASE_URL}/functions/v1/telegram-bot?listing=${listingId}`;
+/** Videos stream from the Cloudflare relay (free bandwidth), never from Supabase. Its address is set by the admin. */
+let relayBase: Promise<string | null> | null = null;
+async function tgRelayBase(): Promise<string | null> {
+  relayBase ??= Promise.resolve(db().rpc('tg_relay_url')).then(({ data }) => (data ? String(data).replace(/\/$/, '') : null), () => null);
+  const v = await relayBase;
+  if (!v) relayBase = null; // try again next time
+  return v;
+}
 /** Signed 30-minute URL to preview a draft's video (seller only). */
 export async function draftVideoUrl(draftId: string): Promise<string> {
   const { data, error } = await db().functions.invoke('telegram-bot', { body: { action: 'draft_video_link', draft: draftId } });

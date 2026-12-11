@@ -359,3 +359,32 @@ grant execute on function public.bot_unlink_chat(bigint) to service_role;
 grant execute on function public.bot_add_draft(bigint, text, text, text, jsonb, boolean) to service_role;
 grant execute on function public.bot_listing_video(uuid) to service_role;
 grant execute on function public.bot_draft_video(uuid, uuid) to service_role;
+
+-- ---------------------------------------------------------------------------- relay on Cloudflare
+-- Applied live as telegram_relay_worker. Videos are relayed by a Cloudflare Worker (free, no
+-- bandwidth billing) instead of Supabase. The Worker reads a listing's Telegram file id with the
+-- public anon key: a file id is useless without the bot token, which only the Worker and the edge
+-- function hold.
+create or replace function public.listing_tg_file(p_listing uuid)
+returns text language sql stable security definer set search_path = '' as $$
+  select v.file_id from private.listing_tg_videos v
+  join public.listings l on l.id = v.listing_id and l.status in ('active', 'sold', 'paused')
+  where v.listing_id = p_listing;
+$$;
+revoke all on function public.listing_tg_file(uuid) from public;
+grant execute on function public.listing_tg_file(uuid) to anon, authenticated, service_role;
+
+-- Where the app sends video requests (set once the Worker exists). Null = no Telegram video playback.
+create or replace function public.tg_relay_url()
+returns text language sql stable security definer set search_path = '' as $$
+  select t.value from private.telegram_settings t where t.key = 'relay_url';
+$$;
+revoke all on function public.tg_relay_url() from public;
+grant execute on function public.tg_relay_url() to anon, authenticated, service_role;
+
+create or replace function public.bot_relay_url()
+returns text language sql stable security definer set search_path = '' as $$
+  select t.value from private.telegram_settings t where t.key = 'relay_url';
+$$;
+revoke all on function public.bot_relay_url() from public, anon, authenticated;
+grant execute on function public.bot_relay_url() to service_role;
