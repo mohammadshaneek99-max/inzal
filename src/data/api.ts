@@ -1055,6 +1055,11 @@ export async function submitOwnershipProof(listingId: string, proof: Picked) {
 export const setListingPlayerId = (listingId: string, playerId: string) =>
   rpc('set_listing_player_id', { p_listing_id: listingId, p_player_id: playerId });
 
+export async function recordListingView(listingId: string): Promise<void> {
+  if (!isLive) return;
+  await db().rpc('record_listing_view', { p_listing_id: listingId }).then(() => undefined, () => undefined);
+}
+
 export type ListingHistory = { known: boolean; soldCount: number; hadDispute: boolean };
 export async function fetchListingHistory(listingId: string): Promise<ListingHistory | null> {
   if (!isLive) return { known: true, soldCount: 1, hadDispute: false };

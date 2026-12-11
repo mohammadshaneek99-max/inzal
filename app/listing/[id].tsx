@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { AppOnlyNotice, EmptyState, Field } from '../../src/components/kit';
 import { DeliveryTag, IdVerifiedTag } from '../../src/components/ListingCard';
@@ -11,7 +11,7 @@ import { Button, Card, Label, Num, Pill, Screen, ScreenHeader, usd, VerifiedBadg
 import { ReportButton } from '../../src/components/ReportButton';
 import { askPushOnce } from '../../src/lib/push';
 import {
-  emptyWallet, fetchAdminListingHistory, firstLinkNames, isFavorite, lastSeenText, startConversation, toggleFavorite, type FirstLink, fetchListing, fetchListingHistory, fetchRareItems, fetchWallet, placeOrder,
+  emptyWallet, fetchAdminListingHistory, firstLinkNames, isFavorite, lastSeenText, startConversation, toggleFavorite, type FirstLink, fetchListing, fetchListingHistory, fetchRareItems, recordListingView, fetchWallet, placeOrder,
   type AdminListingHistory, type ListingDetail, type RareItem,
 } from '../../src/data/api';
 import { gunLabel, linkLabels, type LinkKind } from '../../src/data/filters';
@@ -201,6 +201,8 @@ function ListingScreen() {
   const [qty, setQty] = useState(1);
   const [asking, setAsking] = useState(false);
   const { data: favInit } = useQuery(() => isFavorite(uid, id), false, [uid, id]);
+  // One view per signed-in user per day; the server ignores the owner and repeats.
+  useEffect(() => { if (uid && id) recordListingView(id); }, [uid, id]);
   const [fav, setFav] = useState<boolean | null>(null);
   const faved = fav ?? favInit;
   const flipFav = async () => {
