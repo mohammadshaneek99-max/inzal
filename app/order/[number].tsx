@@ -7,7 +7,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { ConfirmDialog, EmptyState, Field, requireAuth, StatusPill } from '../../src/components/kit';
 import { Button, Card, Label, Num, Screen, ScreenHeader, money } from '../../src/components/ui';
 import {
-  acceptOrder, cancelOrder, confirmOrder, declineOrder, fetchOrder, markDelivered, respondDispute, submitOrderReview, subscribeOrder,
+  acceptOrder, cancelOrder, confirmOrder, declineOrder, fetchOrder, fetchOrderAccountPlayerId, markDelivered, respondDispute, submitOrderReview, subscribeOrder,
   type OrderDetail,
 } from '../../src/data/api';
 import { checklistFor, stagesFor, type ChecklistItem, type Stage } from '../../src/data/escrow';
@@ -80,8 +80,17 @@ const DELIVERY_LABEL: Record<string, string> = {
 };
 
 /** What to deliver and to whom: the buyer's Player ID and the quantity, with a copy button. */
-function DeliveryInfo({ o }: { o: OrderDetail }) {
+function DeliveryInfo({ o, accountId }: { o: OrderDetail; accountId: string | null }) {
   const [copied, setCopied] = useState(false);
+  if (accountId) {
+    return (
+      <Card style={[styles.info, { borderColor: colors.gold + '88' }]}>
+        <Label size={14} weight="heavy">الـ Player ID تبع الحساب اللي اشتريته</Label>
+        <Num size={20} color={colors.gold}>{accountId}</Num>
+        <Label size={12} color={colors.textSoft}>افتح الحساب وتأكد إنه نفس الرقم بالضبط. إذا مختلف لا تأكد الاستلام وافتح نزاع.</Label>
+      </Card>
+    );
+  }
   if (!o.playerUid && o.quantity <= 1) {
     return (
       <Card style={styles.info}>
@@ -160,6 +169,8 @@ function OrderScreen() {
   const [evidence, setEvidence] = useState<Picked[]>([]);
   const [confirmDecline, setConfirmDecline] = useState(false);
   const [justReviewed, setJustReviewed] = useState(false);
+  const wantsAccountId = !!o && o.isBuyer && o.deliveryMethod === 'account_handover' && ['accepted', 'delivered', 'disputed', 'completed'].includes(o.status);
+  const { data: accountId } = useQuery(() => (wantsAccountId && o ? fetchOrderAccountPlayerId(o.id) : Promise.resolve(null)), null as string | null, [o?.id, wantsAccountId]);
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -278,7 +289,7 @@ function OrderScreen() {
         <Image source={o.image} style={styles.itemImage} contentFit="cover" />
       </Card>
 
-      <DeliveryInfo o={o} />
+      <DeliveryInfo o={o} accountId={accountId} />
 
       <View style={{ marginTop: space(5) }}><Stepper stages={stages} /></View>
 

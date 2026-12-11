@@ -8,9 +8,10 @@ import { DeliveryTag, IdVerifiedTag } from '../../src/components/ListingCard';
 import { countryName } from '../../src/data/countries';
 import { VideoEmbed } from '../../src/components/VideoEmbed';
 import { Button, Card, Label, Num, Pill, Screen, ScreenHeader, usd, VerifiedBadge, money, type IconName } from '../../src/components/ui';
+import { ReportButton } from '../../src/components/ReportButton';
 import { askPushOnce } from '../../src/lib/push';
 import {
-  emptyWallet, fetchAdminListingHistory, fetchListing, fetchListingHistory, fetchRareItems, fetchWallet, placeOrder,
+  emptyWallet, fetchAdminListingHistory, firstLinkNames, startConversation, type FirstLink, fetchListing, fetchListingHistory, fetchRareItems, fetchWallet, placeOrder,
   type AdminListingHistory, type ListingDetail, type RareItem,
 } from '../../src/data/api';
 import { gunLabel, linkLabels, type LinkKind } from '../../src/data/filters';
@@ -160,6 +161,7 @@ function ListingScreen() {
   const { data: wallet, reload: reloadWallet } = useQuery(() => fetchWallet(uid), emptyWallet, [uid]);
   const [playerUid, setPlayerUid] = useState('');
   const [qty, setQty] = useState(1);
+  const [asking, setAsking] = useState(false);
   const [popOpen, setPopOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -184,12 +186,20 @@ function ListingScreen() {
   // Coming back from the top-up screen: refresh the balance so the buyer can carry on.
   useFocusEffect(useCallback(() => { if (uid) { reloadWallet(); setShortBy(null); } }, [uid, reloadWallet]));
 
+  // Questions before buying go to a conversation tied to this listing.
+  const askSeller = async () => {
+    if (!l) return;
+    if (!session) { router.push({ pathname: '/login', params: { returnTo: `/listing/${id}` } }); return; }
+    setAsking(true); setError(null);
+    try { router.push(`/chat/${await startConversation(l.storeId, l.id)}`); } catch (e) { setError(errorText(e)); } finally { setAsking(false); }
+  };
+
   const goTopup = () => router.push({ pathname: '/topup', params: { returnTo: `/listing/${id}`, need: shortBy?.toFixed(2) ?? '' } });
 
   const buy = async () => {
     if (!l) return;
     if (!isLive) { router.push('/order/INZ-482915'); return; }
-    if (!session) { router.push('/login'); return; }
+    if (!session) { router.push({ pathname: '/login', params: { returnTo: `/listing/${id}` } }); return; }
     setError(null);
     // Friendly early check only; the server checks the balance again inside the same
     // transaction that holds the money, and nothing is reserved if it falls short.
@@ -341,6 +351,12 @@ function ListingScreen() {
             );
           })}
           {s.thirdLinkFree && <Label size={12} color={colors.success}>في خانة ربط ثالثة فاضية تربط عليها حسابك.</Label>}
+          {s.firstLink && (
+            <View style={styles.linkRow}>
+              <Label size={14} style={{ flex: 1 }}>طريقة التأسيس (أول ربط)</Label>
+              <Label size={13} weight="bold" color={colors.gold}>{firstLinkNames[s.firstLink as FirstLink] ?? s.firstLink}</Label>
+            </View>
+          )}
         </Card>
         {l.categorySlug === 'accounts' && <AccountHistory listingId={l.id} isAdmin={profile?.role === 'admin'} />}
       </>}
@@ -422,6 +438,11 @@ function ListingScreen() {
           </View>
         </Card>
       </Pressable>
+      {!isOwn && (
+        <Button label={asking ? '...' : 'اسأل البائع قبل ما تشتري'} icon="chatbubble-ellipses-outline" variant="outline" style={{ marginTop: space(3) }}
+          onPress={asking ? undefined : askSeller} />
+      )}
+      {!isOwn && <ReportButton storeId={l.storeId} listingId={l.id} label="بلّغ عن هالإعلان" />}
 
       {l.reviews.length > 0 && (
         <View style={{ gap: space(2), marginTop: space(3) }}>

@@ -76,6 +76,8 @@ const messages: Record<string, string> = {
   invalid_evidence: 'في صورة دليل ما ارتفعت صح، جرّب ترفعها مرة ثانية.',
   too_many_files: 'أقصى إشي 6 صور.',
   review_window_closed: 'خلصت مدة التقييم لهالطلب.',
+  conversation_blocked: 'ما بتقدر تبعت رسائل بهالمحادثة لأنه في حظر بينكم.',
+  report_limit: 'بعثت بلاغات كثير اليوم، جرّب بكرا.',
   rate_limited: 'طلبات كثير ورا بعض. استنى شوي وجرّب كمان مرة.',
   admin_mfa_required: 'لازم تفعّل التحقق بخطوتين وتدخل الرمز قبل ما تستعمل لوحة الإدارة.',
 };

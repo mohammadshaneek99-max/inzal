@@ -196,7 +196,7 @@ export type ListingDetail = {
   specs: null | {
     region: string | null; level: number; collection: number; rank: Rank | null; xSuits: number; mythic: number; rares: string[];
     upgradedGuns: number; maxedGuns: number; guns: string[]; vehicles: number; killMessages: number; popularity: number;
-    links: { email: string; phone: string; facebook: string; twitter: string }; thirdLinkFree: boolean;
+    links: { email: string; phone: string; facebook: string; twitter: string }; thirdLinkFree: boolean; firstLink?: string | null;
   };
 };
 
@@ -257,7 +257,7 @@ export async function fetchListing(id: string): Promise<ListingDetail | null> {
       mythic: s.mythic_items ?? 0, rares: s.rare_items ?? [], upgradedGuns: s.upgradable_guns ?? 0, maxedGuns: s.maxed_guns ?? 0, guns: s.upgraded_gun_list ?? [],
       vehicles: s.upgraded_vehicles ?? 0, killMessages: s.kill_messages ?? 0, popularity: Number(s.popularity ?? 0),
       links: { email: s.link_email, phone: s.link_phone, facebook: s.link_facebook, twitter: s.link_twitter },
-      thirdLinkFree: !!s.third_link_free,
+      thirdLinkFree: !!s.third_link_free, firstLink: s.first_link ?? null,
     } : null,
   };
 }
@@ -604,6 +604,39 @@ export const openDispute = async (id: string, reason: string, files: Picked[] = 
   rpc('open_dispute', { p_order_id: id, p_reason: reason, p_evidence_paths: await uploadEvidence(files) });
 export const respondDispute = async (id: string, response: string, files: Picked[] = []) =>
   rpc('seller_respond_dispute', { p_order_id: id, p_response: response, p_evidence_paths: await uploadEvidence(files) });
+/** The game account's Player ID, shown to the buyer once the seller has accepted. */
+export async function fetchOrderAccountPlayerId(orderId: string): Promise<string | null> {
+  if (!isLive) return null;
+  const { data } = await db().rpc('order_account_player_id', { p_order_id: orderId });
+  return (data as string | null) ?? null;
+}
+
+// Reports and blocking
+export type ReportReason = 'account_reclaimed' | 'not_delivered' | 'not_as_described' | 'fake_listing' | 'abuse' | 'other';
+export const reportReasonNames: Record<ReportReason, string> = {
+  fake_listing: 'إعلان وهمي أو نصب', not_as_described: 'مختلف عن الوصف', account_reclaimed: 'استرجع الحساب بعد البيع',
+  not_delivered: 'ما سلّم', abuse: 'إساءة أو تهديد', other: 'إشي ثاني',
+};
+export const createReport = (p: { storeId: string; reason: ReportReason; details: string; listingId?: string | null }) =>
+  rpc('create_report', { p_store_id: p.storeId, p_reason: p.reason, p_details: p.details, p_listing_id: p.listingId ?? null, p_deal_id: null, p_evidence_paths: [] });
+export async function fetchBlockState(conversationId: string): Promise<{ iBlocked: boolean; blockedMe: boolean }> {
+  if (!isLive) return { iBlocked: false, blockedMe: false };
+  const { data } = await db().rpc('conversation_block_state', { p_conversation_id: conversationId });
+  const d = (data ?? {}) as Record<string, boolean>;
+  return { iBlocked: !!d.i_blocked, blockedMe: !!d.blocked_me };
+}
+export const setBlocked = (conversationId: string, block: boolean) => rpc('set_conversation_block', { p_conversation_id: conversationId, p_block: block });
+
+// Banned store: the owner may appeal once within the appeal window.
+export type MyBan = { reason: string; appealUntil: string | null; appealedAt: string | null; final: boolean };
+export async function fetchMyBan(storeId: string | null | undefined): Promise<MyBan | null> {
+  if (!isLive || !storeId) return null;
+  const { data } = await db().from('store_bans').select('public_reason, appeal_until, appealed_at, is_final').eq('store_id', storeId).maybeSingle();
+  if (!data) return null;
+  return { reason: data.public_reason ?? '', appealUntil: data.appeal_until ?? null, appealedAt: data.appealed_at ?? null, final: !!data.is_final };
+}
+export const appealBan = (note: string) => rpc('appeal_ban', { p_note: note });
+
 export const submitOrderReview = (orderId: string, rating: number, tags: string[], comment: string) =>
   rpc('submit_order_review', { p_order_id: orderId, p_rating: rating, p_tags: tags, p_comment: comment || null });
 
@@ -626,7 +659,10 @@ export async function fetchConversations(userId: string | undefined): Promise<Co
   const ids = (data ?? []).map((c) => c.id);
   const lastByConv: Record<string, string> = {};
   const orderByConv: Record<string, string> = {};
+  const unreadByConv: Record<string, number> = {};
   if (ids.length) {
+    const { data: unread } = await db().rpc('my_unread_counts');
+    for (const u of (unread ?? []) as { conversation_id: string; unread: number }[]) unreadByConv[u.conversation_id] = u.unread;
     const { data: msgs } = await db().from('messages').select('conversation_id, body, id').in('conversation_id', ids).order('id', { ascending: false }).limit(200);
     for (const m of msgs ?? []) if (!lastByConv[m.conversation_id]) lastByConv[m.conversation_id] = m.body ?? '📷';
     const { data: ords } = await db().from('orders').select('conversation_id, number, created_at').in('conversation_id', ids)
@@ -637,18 +673,45 @@ export async function fetchConversations(userId: string | undefined): Promise<Co
     const iAmBuyer = c.buyer_id === userId;
     return {
       id: c.id, name: iAmBuyer ? c.store?.name : c.buyer?.display_name ?? 'مشتري', last: lastByConv[c.id] ?? '',
-      when: ago(c.last_message_at ?? c.created_at), unread: 0, online: false, image: storeArt, order: orderByConv[c.id],
+      when: ago(c.last_message_at ?? c.created_at), unread: unreadByConv[c.id] ?? 0, online: false, image: storeArt, order: orderByConv[c.id],
     };
   });
 }
 
-export async function fetchMessages(conversationId: string, userId: string | undefined): Promise<ChatMessage[]> {
+/** One conversation by id, whatever its age (the list only loads the latest 50). */
+export type ConversationDetail = {
+  id: string; name: string; storeId: string; iAmBuyer: boolean; order: string | null;
+  listingId: string | null; listingTitle: string | null;
+};
+export async function fetchConversation(id: string, userId: string | undefined): Promise<ConversationDetail | null> {
+  if (!userId) return null;
+  if (!isLive) return { id, name: 'متجر النخبة', storeId: 'nakhba', iAmBuyer: true, order: 'INZ-482915', listingId: null, listingTitle: null };
+  const { data, error } = await db().from('conversations')
+    .select('id, buyer_id, store_id, listing_id, store:stores(name), buyer:profiles!conversations_buyer_id_fkey(display_name), listing:listings(title)')
+    .eq('id', id).maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+  const c = data as Record<string, any>;
+  const { data: ord } = await db().from('orders').select('number').eq('conversation_id', id).order('created_at', { ascending: false }).limit(1);
+  const iAmBuyer = c.buyer_id === userId;
+  return {
+    id: c.id, name: iAmBuyer ? c.store?.name ?? '' : c.buyer?.display_name ?? 'مشتري', storeId: c.store_id, iAmBuyer,
+    order: ord?.[0]?.number ?? null, listingId: c.listing_id ?? null, listingTitle: c.listing?.title ?? null,
+  };
+}
+export const markConversationRead = (id: string) => (isLive ? rpc('mark_conversation_read', { p_conversation_id: id }) : Promise.resolve());
+
+export const MESSAGES_PAGE = 50;
+/** The newest messages (oldest first on screen); pass `beforeId` to load the page above. */
+export async function fetchMessages(conversationId: string, userId: string | undefined, beforeId?: number): Promise<ChatMessage[]> {
   if (!userId) return [];
   if (!isLive) return mock.chatMessages;
-  const { data, error } = await db().from('messages').select('id, sender_id, body, created_at, kind, attachment_paths')
-    .eq('conversation_id', conversationId).order('id', { ascending: true }).limit(200);
+  let q = db().from('messages').select('id, sender_id, body, created_at, kind, attachment_paths')
+    .eq('conversation_id', conversationId).order('id', { ascending: false }).limit(MESSAGES_PAGE);
+  if (beforeId) q = q.lt('id', beforeId);
+  const { data, error } = await q;
   if (error) throw error;
-  return (data ?? []).map((m) => ({
+  return (data ?? []).reverse().map((m) => ({
     id: String(m.id), mine: m.sender_id === userId, body: m.body ?? '📷', at: clock(m.created_at) ?? '',
     system: m.kind === 'system', support: m.kind === 'support', attachments: m.attachment_paths ?? [],
   }));
@@ -701,6 +764,13 @@ type ListingSpecsInput = {
   rank: Rank; level: number; collection: number; xSuits: number; guns: number; region: 'global' | 'korea';
   mythic: number; gunList: string[]; links: Record<'email' | 'phone' | 'facebook' | 'twitter', 'changeable' | 'delayed' | 'locked' | 'none'>;
   maxed: number; vehicles: number; rares: string[];
+  /** How the account was first created (its founding link). */
+  firstLink?: FirstLink | null;
+};
+export type FirstLink = 'email' | 'facebook' | 'twitter' | 'google' | 'game_center' | 'apple' | 'phone' | 'vk' | 'guest' | 'other';
+export const firstLinkNames: Record<FirstLink, string> = {
+  email: 'إيميل', facebook: 'فيسبوك', twitter: 'تويتر', google: 'Google Play', game_center: 'Game Center', apple: 'Apple',
+  phone: 'رقم جوال', vk: 'VK', guest: 'ضيف (Guest)', other: 'غير ذلك',
 };
 export type ListingInput = {
   storeId: string; categorySlug: string; title: string; price: number; description?: string;
@@ -724,6 +794,7 @@ const specsRow = (s: ListingSpecsInput) => ({
   mythic_items: s.mythic, upgraded_gun_list: s.gunList, maxed_guns: s.maxed, upgraded_vehicles: s.vehicles, rare_items: s.rares,
   link_email: s.links.email, link_phone: s.links.phone, link_facebook: s.links.facebook, link_twitter: s.links.twitter,
   third_link_free: Object.values(s.links).some((v) => v === 'none'),
+  first_link: s.firstLink ?? null,
 });
 
 /** Photos go to listing-media/<uid>/<listing id>/…; the first one becomes the cover. */
@@ -1206,11 +1277,12 @@ export type DisputeDetail = {
   id: string; number: string; title: string; total: number; status: OrderStatus; buyer: string; store: string;
   reason: string | null; sellerResponse: string | null; deliveryNote: string | null; proofPaths: string[]; evidencePaths: string[];
   conversationId: string | null; deliveredAt: string | null; disputedAt: string | null; resolutionNote: string | null; refunded: number;
+  listingId: string | null; deliveryMethod: string; checklist: string[]; snapshotSpecs: Record<string, any> | null; snapshotDescription: string | null;
 };
 export async function fetchDisputeDetail(number: string): Promise<DisputeDetail | null> {
   if (!isLive) return null;
   const { data, error } = await db().from('orders')
-    .select('id, number, listing_snapshot, total, status, dispute_reason, seller_response, delivery_note, delivery_proof_paths, dispute_evidence_paths, conversation_id, delivered_at, disputed_at, resolution_note, refunded_amount, buyer:profiles!orders_buyer_id_fkey(display_name), store:stores(name)')
+    .select('id, number, listing_id, delivery_method, inspection_checklist, listing_snapshot, total, status, dispute_reason, seller_response, delivery_note, delivery_proof_paths, dispute_evidence_paths, conversation_id, delivered_at, disputed_at, resolution_note, refunded_amount, buyer:profiles!orders_buyer_id_fkey(display_name), store:stores(name)')
     .eq('number', number).maybeSingle();
   if (error) throw error;
   if (!data) return null;
@@ -1221,6 +1293,8 @@ export async function fetchDisputeDetail(number: string): Promise<DisputeDetail 
     deliveryNote: o.delivery_note, proofPaths: (o.delivery_proof_paths ?? []).filter((p: string) => p !== 'chat'),
     evidencePaths: o.dispute_evidence_paths ?? [], conversationId: o.conversation_id, deliveredAt: o.delivered_at,
     disputedAt: o.disputed_at, resolutionNote: o.resolution_note, refunded: Number(o.refunded_amount ?? 0),
+    listingId: o.listing_id ?? null, deliveryMethod: o.delivery_method, checklist: o.inspection_checklist ?? [],
+    snapshotSpecs: o.listing_snapshot?.specs ?? null, snapshotDescription: o.listing_snapshot?.description ?? null,
   };
 }
 

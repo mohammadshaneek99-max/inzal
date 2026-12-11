@@ -6,7 +6,7 @@ import { Chip, Field, requireAuth } from '../../src/components/kit';
 import { Button, Card, Label, Screen, ScreenHeader } from '../../src/components/ui';
 import { categoryIcons, categoryOrder, rankNames, type CategoryKey, type Rank } from '../../src/data/mock';
 import {
-  createListing, fetchListingForEdit, fetchMyOwnership, fetchMyStoreIdentity, fetchRareItems, MAX_LISTING_PHOTOS, updateListing,
+  createListing, fetchListingForEdit, firstLinkNames, type FirstLink, fetchMyOwnership, fetchMyStoreIdentity, fetchRareItems, MAX_LISTING_PHOTOS, updateListing,
   type RareItem,
 } from '../../src/data/api';
 import { parseVideoUrl, videoUrlProblem } from '../../src/lib/videoLinks';
@@ -48,6 +48,7 @@ function NewListing() {
   // Kept private with the listing: buyers only see this account's past sales and disputes on Inzal.
   const [gamePlayerId, setGamePlayerId] = useState('');
   const [delivery, setDelivery] = useState<Delivery>('account_handover');
+  const [firstLink, setFirstLink] = useState<FirstLink | null>(null);
   const [listingType, setListingType] = useState<'single' | 'package'>('single');
   const [stock, setStock] = useState('');
   const [createdId, setCreatedId] = useState<string | null>(null);
@@ -105,6 +106,7 @@ function NewListing() {
         setXSuits(String(sp.x_suits ?? '')); setGuns(String(sp.upgradable_guns ?? '')); setMaxed(String(sp.maxed_guns ?? '')); setVehicles(String(sp.upgraded_vehicles ?? '')); setRares(sp.rare_items ?? []);
         setMythic(String(sp.mythic_items ?? '')); setGunList(sp.upgraded_gun_list ?? []);
         setLinks({ email: sp.link_email, phone: sp.link_phone, facebook: sp.link_facebook, twitter: sp.link_twitter });
+        setFirstLink((sp.first_link ?? null) as FirstLink | null);
       }
     }).catch((e) => setError(errorText(e)));
     fetchMyOwnership(editId).then((o) => setGamePlayerId(o.playerId ?? '')).catch(() => undefined);
@@ -154,6 +156,7 @@ function NewListing() {
     if (!(priceN > 0)) { setError('اكتب سعر صحيح أكبر من صفر.'); return; }
     if (listingType === 'package' && stock.trim() && !(Number(stock) >= 1)) { setError('الكمية المتوفرة لازم تكون 1 أو أكثر، أو خلّيها فاضية إذا مفتوحة.'); return; }
     const pid = gamePlayerId.replace(/\s/g, '');
+    if (cat === 'accounts' && !firstLink) { setError('اختار طريقة التأسيس (أول ربط انعمل فيه الحساب). هاي بتحمي المشتري من الاسترجاع.'); return; }
     if (cat === 'accounts' && !/^\d{5,15}$/.test(pid)) { setError('اكتب الـ Player ID تبع الحساب (أرقام بس، من 5 لـ 15 رقم). ما بيظهر للمشترين.'); return; }
     if (cat === 'popularity' && !subcategory) { setError('اختار نوع الشعبية: طيارات، سيارات وهدايا كبيرة، أو متفرقات.'); return; }
     setBusy(true); setError(null);
@@ -165,7 +168,7 @@ function NewListing() {
         specs: cat === 'accounts' ? {
           rank, level: Number(level) || 1, collection: Number(collection) || 0, xSuits: Number(xSuits) || 0, guns: Number(guns) || 0,
           region: 'global' as const, mythic: Number(mythic) || 0, gunList, links, maxed: Number(maxed) || 0,
-          vehicles: Number(vehicles) || 0, rares,
+          vehicles: Number(vehicles) || 0, rares, firstLink,
         } : undefined,
         photos, videoUrl: videoUrl.trim(),
         subcategory: cat === 'popularity' && subcategory ? subcategory : undefined,
@@ -268,6 +271,11 @@ function NewListing() {
             <Field label="Player ID تبع الحساب (خاص، ما بيظهر للمشترين)" icon="lock-closed-outline" keyboardType="number-pad"
               placeholder="5123456789" value={gamePlayerId} onChangeText={setGamePlayerId} />
             <Label size={12} color={colors.muted}>بنستعمله عشان نعرض للمشتري إذا الحساب انباع قبل على إنزال أو كان عليه نزاع، بدون ما نكشف الرقم.</Label>
+            <Label size={14} weight="bold" color={colors.textSoft}>طريقة التأسيس (أول ربط انعمل فيه الحساب)</Label>
+            <View style={styles.wrap}>
+              {(Object.keys(firstLinkNames) as FirstLink[]).map((k) => <Chip key={k} label={firstLinkNames[k]} active={firstLink === k} onPress={() => setFirstLink(k)} />)}
+            </View>
+            <Label size={12} color={colors.muted}>لازم تسلّمها للمشتري مع الحساب. إذا ضلت معك، بتقدر تسترجع الحساب، وهاد بيفتح نزاع ضدك.</Label>
             <View style={styles.two}>
               <View style={{ flex: 1 }}><Field label="مستوى المجموعات" keyboardType="number-pad" placeholder="92" value={collection} onChangeText={setCollection} /></View>
               <View style={{ flex: 1 }}><Field label="عدد الميثيك" keyboardType="number-pad" placeholder="0" value={mythic} onChangeText={setMythic} /></View>

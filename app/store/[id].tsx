@@ -6,6 +6,7 @@ import { StyleSheet, View } from 'react-native';
 import { AccountCard } from '../../src/components/kit';
 import { Button, Card, Label, Num, Pill, Screen, ScreenHeader, SectionTitle, VerifiedBadge } from '../../src/components/ui';
 import { fetchStore, startConversation } from '../../src/data/api';
+import { ReportButton } from '../../src/components/ReportButton';
 import { errorText } from '../../src/lib/errors';
 import { isLive } from '../../src/lib/supabase';
 import { useQuery } from '../../src/lib/useQuery';
@@ -73,6 +74,7 @@ export default function StoreScreen() {
       {error && <Label size={14} color={colors.danger} align="center" style={{ marginTop: space(3) }}>{error}</Label>}
       <SectionTitle title={ar.store.listings} />
       <View style={styles.grid}>{items.map((a) => <AccountCard key={a.id} a={a} />)}</View>
+      {isLive && <ReportButton storeId={id} label="بلّغ عن هالمتجر" />}
     </Screen>
   );
 }

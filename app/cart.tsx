@@ -62,7 +62,7 @@ export default function CartScreen() {
   const groups = useMemo(() => groupByStore(cart.lines), [cart.lines]);
 
   const pay = async () => {
-    if (!session) { router.push('/login'); return; }
+    if (!session) { router.push({ pathname: '/login', params: { returnTo: '/cart' } }); return; }
     if (!payable.length) return;
     if (!idOk) { setError('اكتب الـ ID تبعك بببجي (أرقام بس، من 5 لـ 15 رقم).'); return; }
     if (hasPopularity && !popOpen) { setError('أكّد إنه الشعبية مفتوحة عندك قبل الدفع.'); return; }

@@ -1,7 +1,7 @@
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Field, latinDigits } from '../src/components/kit';
@@ -17,6 +17,9 @@ import { colors, fonts, radius, space } from '../src/theme';
 export default function LoginScreen() {
   const [signup, setSignup] = useState(false);
   const [name, setName] = useState('');
+  // Where to go after signing in: the screen that sent the guest here (a listing, the cart…).
+  const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
+  const done = () => router.replace((returnTo && /^\/[A-Za-z0-9/_\-()]*$/.test(returnTo) ? returnTo : '/') as never);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -32,7 +35,7 @@ export default function LoginScreen() {
     setBusy(true); setMessage(null);
     try {
       const result = provider === 'apple' ? await signInWithApple() : await signInWithGoogle();
-      if (result === 'ok') { askPushOnce(); router.replace('/'); }
+      if (result === 'ok') { askPushOnce(); done(); }
     } catch (e) {
       setMessage({ ok: false, text: errorText(e) });
     } finally { setBusy(false); }
@@ -45,7 +48,7 @@ export default function LoginScreen() {
       const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'signup' });
       if (error) throw error;
       askPushOnce();
-      router.replace('/');
+      done();
     } catch (e) {
       const msg = (e as { message?: string })?.message ?? '';
       setMessage({ ok: false, text: /expired|invalid/i.test(msg) ? 'الرمز غلط أو انتهت صلاحيته.' : errorText(e) });
@@ -78,7 +81,7 @@ export default function LoginScreen() {
         if (error) throw error;
       }
       askPushOnce();
-      router.replace('/');
+      done();
     } catch (e) {
       setMessage({ ok: false, text: errorText(e) });
     } finally {

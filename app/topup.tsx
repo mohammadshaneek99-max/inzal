@@ -244,7 +244,7 @@ function Topup() {
   const { data: cliq, loading: cliqLoading } = useQuery(fetchCliqDeposit, null as CliqDeposit | null);
   // Sent here from a product the buyer could not afford yet: offer the way back to it.
   const { returnTo, need } = useLocalSearchParams<{ returnTo?: string; need?: string }>();
-  const backTo = typeof returnTo === 'string' && /^\/listing\/[\w-]+$/.test(returnTo) ? returnTo : null;
+  const backTo = typeof returnTo === 'string' && (/^\/listing\/[\w-]+$/.test(returnTo) || returnTo === '/cart') ? returnTo : null;
   const goBack = () => (router.canGoBack() ? router.back() : backTo && router.replace(backTo as never));
 
   return (

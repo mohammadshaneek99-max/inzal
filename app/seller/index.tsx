@@ -2,10 +2,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Switch, View } from 'react-native';
-import { OrderCard, requireAuth } from '../../src/components/kit';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Field, OrderCard, requireAuth } from '../../src/components/kit';
 import { Button, Card, Label, Num, Screen, ScreenHeader, SectionTitle, money } from '../../src/components/ui';
-import { acceptOrder, declineOrder, emptySellerStats, fetchMyOrders, fetchSellerStats } from '../../src/data/api';
+import { acceptOrder, appealBan, declineOrder, emptySellerStats, fetchMyBan, fetchMyOrders, fetchSellerStats, type MyBan } from '../../src/data/api';
 import { useAuth } from '../../src/lib/auth';
 import { errorText } from '../../src/lib/errors';
 import { isLive } from '../../src/lib/supabase';
@@ -14,14 +14,42 @@ import { ar } from '../../src/i18n/ar';
 import { colors, radius, space } from '../../src/theme';
 import { useCurrency } from '../../src/lib/currency';
 
+/** A banned store sees why, and may appeal once before the appeal window closes. */
+function BanCard({ ban, onDone }: { ban: MyBan; onDone: () => void }) {
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const canAppeal = !ban.final && !ban.appealedAt && !!ban.appealUntil && new Date(ban.appealUntil) > new Date();
+  const send = async () => {
+    setBusy(true); setErr(null);
+    try { await appealBan(note.trim()); onDone(); } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
+  };
+  return (
+    <Card style={{ gap: space(2), borderColor: colors.danger, backgroundColor: colors.dangerSoft, marginBottom: space(3) }}>
+      <Label size={16} weight="heavy" color={colors.danger}>متجرك محظور</Label>
+      <Label size={13} color={colors.textSoft}>{`السبب: ${ban.reason}`}</Label>
+      {ban.final && <Label size={13} color={colors.textSoft}>القرار نهائي.</Label>}
+      {ban.appealedAt && !ban.final && <Label size={13} color={colors.gold}>وصل اعتراضك، والإدارة بتراجعه.</Label>}
+      {canAppeal && (
+        <>
+          <Label size={12} color={colors.muted}>{`بتقدر تعترض لحد ${new Date(ban.appealUntil!).toLocaleString('ar-JO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}`}</Label>
+          <Field multiline placeholder="اشرح موقفك وأي دليل عندك" value={note} onChangeText={setNote} />
+          {err && <Label size={12} color={colors.danger}>{err}</Label>}
+          <Button label={busy ? '...' : 'أرسل الاعتراض'} icon="send" variant="outline" onPress={busy || note.trim().length < 10 ? undefined : send} />
+        </>
+      )}
+    </Card>
+  );
+}
+
 function SellerDashboard() {
   useCurrency();
-  const [online, setOnline] = useState(true);
   const { session, profile } = useAuth();
   const uid = session?.user.id;
   const storeId = profile?.store_id;
   const { data: sellerStats, reload: reloadStats } = useQuery(() => fetchSellerStats(uid, storeId), emptySellerStats, [uid, storeId]);
   const { data: myOrders, reload } = useQuery(() => fetchMyOrders(uid, storeId), [] as Awaited<ReturnType<typeof fetchMyOrders>>, [uid, storeId]);
+  const { data: ban, reload: reloadBan } = useQuery(() => fetchMyBan(storeId), null as MyBan | null, [storeId]);
   const [error, setError] = useState<string | null>(null);
   const toAccept = myOrders.filter((o) => o.side === 'sell' && o.status === 'paid');
   const active = myOrders.filter((o) => o.side === 'sell' && o.status !== 'paid');
@@ -34,11 +62,7 @@ function SellerDashboard() {
   return (
     <Screen>
       <ScreenHeader title={ar.seller.title} />
-      <Card style={styles.online}>
-        <View style={[styles.dot, { backgroundColor: online ? colors.success : colors.muted }]} />
-        <Label size={15} weight="bold" style={{ flex: 1 }}>{ar.seller.online}</Label>
-        <Switch value={online} onValueChange={setOnline} trackColor={{ true: colors.success, false: colors.surfaceHigh }} thumbColor="#fff" />
-      </Card>
+      {ban && <BanCard ban={ban} onDone={reloadBan} />}
 
       <View style={styles.cards}>
         <Card glow style={styles.money}>

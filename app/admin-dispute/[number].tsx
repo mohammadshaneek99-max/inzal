@@ -5,7 +5,8 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Chip, ConfirmDialog, EmptyState, Field, requireAuth } from '../../src/components/kit';
 import { Button, Card, Label, Num, Screen, ScreenHeader, usd } from '../../src/components/ui';
-import { fetchDisputeDetail, resolveDispute, type DisputeDetail } from '../../src/data/api';
+import { fetchAdminListingHistory, fetchDisputeDetail, resolveDispute, type AdminListingHistory, type DisputeDetail } from '../../src/data/api';
+import { checklistFor } from '../../src/data/escrow';
 import { useAuth } from '../../src/lib/auth';
 import { errorText } from '../../src/lib/errors';
 import { AdminMfaGate } from '../../src/components/AdminMfaGate';
@@ -32,6 +33,7 @@ function AdminDisputeScreen() {
   const [note, setNote] = useState('');
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [history, setHistory] = useState<AdminListingHistory | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   if (profile?.role !== 'admin') return <Screen><ScreenHeader title="ملف النزاع" /><EmptyState text="للإدارة بس" icon="lock-closed-outline" /></Screen>;
@@ -62,6 +64,46 @@ function AdminDisputeScreen() {
           <Label size={14} color={colors.textSoft}>{d.deliveryNote ?? '—'}</Label>
           {proofs.some(Boolean) && <View style={styles.images}>{proofs.filter(Boolean).map((u) => <Image key={u} source={{ uri: u }} style={styles.img} contentFit="cover" />)}</View>}
         </Section>
+        <Section title="قائمة الفحص (اللي أشّر عليه المشتري)">
+          {checklistFor(d.deliveryMethod).map((it) => {
+            const on = d.checklist.includes(it.key);
+            return (
+              <View key={it.key} style={styles.row}>
+                <Ionicons name={on ? 'checkmark-circle' : 'ellipse-outline'} size={16} color={on ? colors.success : colors.muted} />
+                <Label size={13} color={on ? colors.text : colors.muted}>{it.label}</Label>
+              </View>
+            );
+          })}
+          {d.checklist.length === 0 && <Label size={12} color={colors.muted}>ما أكّد الاستلام (النزاع انفتح قبل).</Label>}
+        </Section>
+        {d.snapshotSpecs && (
+          <Section title="المواصفات وقت الشراء">
+            <Label size={13} color={colors.textSoft}>
+              {[`مستوى ${d.snapshotSpecs.account_level ?? '-'}`, `مجموعات ${d.snapshotSpecs.collection_level ?? '-'}`, `ميثك ${d.snapshotSpecs.mythic_items ?? 0}`,
+                `بدلات X ${d.snapshotSpecs.x_suits ?? 0}`, `أسلحة مطورة ${d.snapshotSpecs.upgradable_guns ?? 0}`, `رتبة ${d.snapshotSpecs.highest_rank ?? '-'}`,
+                d.snapshotSpecs.first_link ? `التأسيس: ${d.snapshotSpecs.first_link}` : null].filter(Boolean).join(' • ')}
+            </Label>
+            {d.snapshotDescription && <Label size={12} color={colors.muted}>{d.snapshotDescription}</Label>}
+          </Section>
+        )}
+        {d.listingId && (
+          <Section title="الحساب">
+            <Button label="افتح الإعلان" icon="pricetag-outline" variant="outline" onPress={() => router.push(`/listing/${d.listingId}`)} />
+            {!history ? (
+              <Button label="اعرض سجل الحساب (Player ID والبيعات السابقة)" icon="time-outline" variant="outline"
+                onPress={() => fetchAdminListingHistory(d.listingId!).then(setHistory).catch((e) => setError(errorText(e)))} />
+            ) : (
+              <View style={{ gap: 4 }}>
+                <Label size={13} color={colors.textSoft}>{`Player ID: ${history.playerId ?? 'غير مسجّل'}`}</Label>
+                {history.orders.map((o) => (
+                  <Label key={o.number} size={12} color={o.disputed ? colors.danger : colors.muted}>
+                    {`${o.number} • ${o.store} • ${o.status} • ${o.when}${o.disputed ? ` • نزاع: ${o.disputeReason ?? ''}` : ''}`}
+                  </Label>
+                ))}
+              </View>
+            )}
+          </Section>
+        )}
         {evidence.some(Boolean) && (
           <Section title="أدلة النزاع"><View style={styles.images}>{evidence.filter(Boolean).map((u) => <Image key={u} source={{ uri: u }} style={styles.img} contentFit="cover" />)}</View></Section>
         )}

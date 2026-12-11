@@ -8,6 +8,8 @@ export type ChecklistItem = { key: string; label: string; hint: string };
 
 const accountItems: ChecklistItem[] = [
   { key: 'specs_match', label: 'المواصفات مطابقة للإعلان', hint: 'الرتبة، المستوى، البدلات والأسلحة زي ما هي مكتوبة.' },
+  { key: 'player_id_match', label: 'الـ Player ID مطابق', hint: 'نفس الرقم اللي ظاهرلك بشاشة الطلب، يعني نفس الحساب المعروض.' },
+  { key: 'founding_link', label: 'استلمت طريقة التأسيس (أول ربط)', hint: 'الإيميل أو الحساب اللي انعمل فيه الحساب أول مرة صار إلك. هاد أهم بند ضد الاسترجاع.' },
   { key: 'social_unbound', label: 'فكّيت ربط فيسبوك وتويتر وجوجل تبع البائع', hint: 'من إعدادات الحساب داخل اللعبة ← الربط.' },
   { key: 'seller_email_removed', label: 'شلت إيميل البائع', hint: 'ما ضل أي إيميل للبائع مربوط بالحساب.' },
   { key: 'email_phone_changed', label: 'ربطت إيميلي ورقم جوالي', hint: 'الإيميل والجوال الجداد إلك أنت.' },
