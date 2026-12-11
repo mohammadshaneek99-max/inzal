@@ -57,7 +57,14 @@ async function tg(method: string, body: Record<string, unknown>) {
   const data = await r.json().catch(() => ({ ok: false }));
   return data as { ok: boolean; result?: any; description?: string };
 }
-const say = (chatId: number, text: string) => tg('sendMessage', { chat_id: chatId, text, disable_web_page_preview: true });
+// Linked sellers get a keyboard of buttons under the chat; everyone else gets none.
+const BTN = { drafts: '📋 مسوداتي', help: '❓ كيف بنشر؟', unlink: '🔌 فك ربط المتجر' } as const;
+const KEYBOARD = { keyboard: [[{ text: BTN.drafts }, { text: BTN.help }], [{ text: BTN.unlink }]], resize_keyboard: true, is_persistent: true };
+const NO_KEYBOARD = { remove_keyboard: true };
+const say = (chatId: number, text: string, keyboard?: 'on' | 'off') => tg('sendMessage', {
+  chat_id: chatId, text, disable_web_page_preview: true,
+  ...(keyboard === 'on' ? { reply_markup: KEYBOARD } : keyboard === 'off' ? { reply_markup: NO_KEYBOARD } : {}),
+});
 
 async function fileUrl(fileId: string): Promise<{ url: string; size: number } | null> {
   const r = await tg('getFile', { file_id: fileId });
@@ -67,24 +74,29 @@ async function fileUrl(fileId: string): Promise<{ url: string; size: number } | 
 
 // ---------------------------------------------------------------------------- texts
 const T = {
-  howToLink: 'أهلاً! هاد بوت «إنزال - وصلك مضمون» للتجار.\nعشان تربط متجرك: افتح تطبيق إنزال ← لوحة البائع ← «ربط تليجرام»، واكبس الزر. الرابط صالح 15 دقيقة.',
-  badCode: 'الرابط منتهي أو مستعمل. افتح التطبيق ← لوحة البائع ← «ربط تليجرام» واطلب رابط جديد.',
-  linked: (store: string) => `تم ربط متجر «${store}» ✅\n\nهلأ ابعتلي أو حوّللي إعلاناتك (نص، صور، فيديو) وبتوصلك بالتطبيق كمسودات. بتفتحها من: لوحة البائع ← مسودات تليجرام، بتراجعها وبتحط السعر وبتنشر.\n\nالأوامر: /help المساعدة • /unlink فك الربط`,
-  help: 'ابعتلي الإعلان زي ما هو: نص وصور وفيديو، أو حوّله من قناتك. كل إعلان بيصير مسودة بالتطبيق.\n\n• الصور: لحد 15 صورة للإعلان.\n• الفيديو: ابعته كفيديو (مش كملف) عشان يشتغل بسرعة على كل الجوالات.\n• الرسائل اللي بتكتبها ورا بعض خلال دقيقتين بتنضم لنفس المسودة.\n\nبعدين افتح التطبيق ← لوحة البائع ← مسودات تليجرام.\n/unlink لفك ربط المتجر.',
+  howToLink: 'أهلاً فيك ببوت «إنزال - وصلك مضمون» 👋\n\nهاد البوت للتجار: بتحوّلله إعلاناتك من قناتك، وبتنزل بمتجرك على إنزال بكبسة.\n\nعشان تربط متجرك:\n1. افتح تطبيق إنزال من موبايلك\n2. لوحة البائع ← «ربط تليجرام»\n3. اكبس الزر، وبيرجعك لهون مربوط ✅\n\nالرابط صالح 15 دقيقة.',
+  badCode: 'الرابط هاد منتهي أو مستعمل ⏱️\nافتح التطبيق ← لوحة البائع ← «ربط تليجرام» واطلب رابط جديد.',
+  linked: (store: string) => `تم ربط متجر «${store}» ✅\n\nهلأ حوّللي أي إعلان من قناتك (نص وصور وفيديو)، وبيوصلك مسودة بالتطبيق.\nبتفتحها من: لوحة البائع ← مسودات تليجرام، بتحط السعر وبتنشر.\n\nالأزرار تحت بتساعدك 👇`,
+  welcomeBack: (store: string) => `أهلاً من جديد 👋 متجرك «${store}» مربوط.\nحوّللي إعلاناتك وبتوصل مسودات بالتطبيق.`,
+  help: 'كيف بتنشر من هون:\n\n1️⃣ حوّل الإعلان من قناتك لهون (Forward) زي ما هو.\n2️⃣ أو ابعته بإيدك: النص والصور والفيديو ورا بعض خلال دقيقتين، وبينضموا لنفس المسودة.\n3️⃣ افتح التطبيق ← لوحة البائع ← مسودات تليجرام، حط السعر واكبس نشر.\n\n📸 الصور: لحد 15 صورة للإعلان.\n🎬 الفيديو: ابعته كـ «فيديو» مش كـ «ملف».',
   refused: {
-    code: 'الرابط منتهي أو مستعمل. افتح التطبيق ← لوحة البائع ← «ربط تليجرام» واطلب رابط جديد.',
-    store: 'لازم يكون عندك متجر مفعّل على إنزال عشان تستعمل البوت.',
-    banned: 'هالحساب محظور من البيع على إنزال.',
-    flagged: 'حسابك تحت المراجعة حالياً. بتقدر تربط البوت بعد ما تخلص المراجعة.',
-    app: 'لازم تفوت مرة على تطبيق إنزال من جوالك (آيفون) عشان نتأكد من جهازك، وبعدين اطلب رابط الربط من التطبيق.',
+    code: 'الرابط هاد منتهي أو مستعمل ⏱️\nافتح التطبيق ← لوحة البائع ← «ربط تليجرام» واطلب رابط جديد.',
+    store: 'لازم يكون عندك متجر مفعّل على إنزال عشان تستعمل البوت. افتح التطبيق وقدّم طلب فتح متجر.',
+    banned: '⛔ هالحساب محظور من البيع على إنزال.',
+    flagged: 'حسابك تحت المراجعة حالياً ⏳ بتقدر تربط البوت بعد ما تخلص المراجعة.',
+    app: 'لازم تفوت مرة على تطبيق إنزال من موبايلك عشان نتأكد من جهازك 📱، وبعدين اطلب رابط الربط من التطبيق.',
   } as Record<string, string>,
-  notLinked: 'هالحساب مش مربوط بمتجر، أو ما عاد مسموحله ينشر (متجر موقوف، حظر، مراجعة). افتح التطبيق ← لوحة البائع ← «ربط تليجرام».',
-  unlinked: 'تم فك الربط. بتقدر تربط من جديد من التطبيق.',
+  notLinked: 'هالحساب مش مربوط بمتجر، أو المتجر ما عاد مسموحله ينشر.\nافتح التطبيق ← لوحة البائع ← «ربط تليجرام».',
+  unlinkAsk: 'متأكد بدك تفك ربط متجرك من البوت؟\nإذا متأكد ابعت: /unlink_yes\n(المسودات اللي وصلت بتضل بالتطبيق)',
+  unlinked: 'تم فك الربط 🔌 بتقدر تربط من جديد من التطبيق.',
+  drafts: (n: number) => n === 0
+    ? 'ما عندك مسودات مستنية ✅ حوّللي إعلان جديد وبيوصلك بالتطبيق.'
+    : `عندك ${n} ${n === 1 ? 'مسودة مستنية' : n <= 10 ? 'مسودات مستنية' : 'مسودة مستنية'} 📋\nافتح التطبيق ← لوحة البائع ← مسودات تليجرام، حط السعر وانشر.`,
   draft: (photos: number, video: boolean) => `وصلت المسودة ✅${photos ? ` • ${photos} صورة` : ''}${video ? ' • فيديو' : ''}\nكمّلها من التطبيق: لوحة البائع ← مسودات تليجرام.`,
-  draftLimit: 'عندك 30 مسودة مش منشورة. انشر أو احذف من التطبيق وبعدين ابعت.',
-  videoTooBig: (mb: number, max: number) => `الفيديو حجمه ${mb} ميغا، والحد حالياً ${max} ميغا، فما انضاف للمسودة. ابعته كفيديو مش كملف (تليجرام بيضغطه)، أو قصّره، أو حط رابط يوتيوب/تيك توك بالتطبيق.`,
-  photoTooBig: 'في صورة أكبر من 5 ميغا ما انضافت. ابعتها كصورة مش كملف.',
-  failed: 'صار خطأ وما انحفظت الرسالة. جرّب مرة ثانية بعد شوي.',
+  draftLimit: 'عندك 30 مسودة مش منشورة ✋ انشر أو احذف من التطبيق، وبعدين ابعت.',
+  videoTooBig: (mb: number, max: number) => `الفيديو حجمه ${mb} ميغا، والحد حالياً ${max} ميغا، فما انضاف للمسودة 🎬\nابعته كـ «فيديو» مش كـ «ملف» (تليجرام بيضغطه)، أو قصّره.`,
+  photoTooBig: 'في صورة أكبر من 5 ميغا ما انضافت 📸 ابعتها كـ «صورة» مش كـ «ملف».',
+  failed: 'صار خطأ وما انحفظت الرسالة 😕 جرّب كمان شوي.',
 };
 
 // ---------------------------------------------------------------------------- webhook
@@ -102,6 +114,13 @@ async function savePhoto(ownerId: string, fileId: string, uniqueId: string, ext:
   return error ? null : path;
 }
 
+async function sendDrafts(chatId: number) {
+  const { data: linked } = await admin.rpc('bot_chat_store', { p_chat_id: chatId });
+  if (!linked?.length) { await say(chatId, T.notLinked, 'off'); return; }
+  const { data } = await admin.rpc('bot_chat_drafts', { p_chat_id: chatId });
+  await say(chatId, T.drafts(Number(data?.[0]?.pending ?? 0)));
+}
+
 async function onMessage(msg: any) {
   const chatId: number = msg.chat?.id;
   if (!chatId || msg.chat?.type !== 'private') return;
@@ -113,20 +132,31 @@ async function onMessage(msg: any) {
       if (arg) {
         const { data: res } = await admin.rpc('bot_link', { p_code: arg, p_chat_id: chatId, p_username: msg.from?.username ?? null });
         const r = String(res ?? 'err:code');
-        await say(chatId, r.startsWith('ok:') ? T.linked(r.slice(3)) : (T.refused[r.slice(4) as keyof typeof T.refused] ?? T.badCode));
+        if (r.startsWith('ok:')) await say(chatId, T.linked(r.slice(3)), 'on');
+        else await say(chatId, T.refused[r.slice(4) as keyof typeof T.refused] ?? T.badCode, 'off');
         return;
       }
       const { data: linked } = await admin.rpc('bot_chat_store', { p_chat_id: chatId });
-      await say(chatId, linked?.length ? T.help : T.howToLink);
+      if (linked?.length) await say(chatId, T.welcomeBack(linked[0].store_name), 'on');
+      else await say(chatId, T.howToLink, 'off');
       return;
     }
-    if (cmd === '/unlink') { await admin.rpc('bot_unlink_chat', { p_chat_id: chatId }); await say(chatId, T.unlinked); return; }
+    if (cmd === '/unlink') { await say(chatId, T.unlinkAsk); return; }
+    if (cmd === '/unlink_yes') { await admin.rpc('bot_unlink_chat', { p_chat_id: chatId }); await say(chatId, T.unlinked, 'off'); return; }
     if (cmd === '/help') { await say(chatId, T.help); return; }
+    if (cmd === '/drafts') { await sendDrafts(chatId); return; }
+  }
+  // The keyboard buttons.
+  if (msg.text && !msg.forward_origin && !msg.forward_date) {
+    const t = text.trim();
+    if (t === BTN.help) { await say(chatId, T.help); return; }
+    if (t === BTN.unlink) { await say(chatId, T.unlinkAsk); return; }
+    if (t === BTN.drafts) { await sendDrafts(chatId); return; }
   }
 
   const { data: rows } = await admin.rpc('bot_chat_store', { p_chat_id: chatId });
   const store = rows?.[0] as { store_id: string; owner_id: string } | undefined;
-  if (!store) { await say(chatId, T.notLinked); return; }
+  if (!store) { await say(chatId, T.notLinked, 'off'); return; }
 
   let photoPath: string | null = null;
   let photoFailed = false;
@@ -196,6 +226,7 @@ async function setup(req: Request) {
   });
   if (!hook.ok) return json(400, { error: 'webhook_failed', detail: hook.description });
   await tg('setMyCommands', { commands: [
+    { command: 'drafts', description: 'كم مسودة مستنية بالتطبيق' },
     { command: 'help', description: 'كيف بنشر إعلاناتي' },
     { command: 'unlink', description: 'فك ربط المتجر' },
   ] });
