@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { Chip, ConfirmDialog, EmptyState, Field, LoadMore, requireAuth } from '../src/components/kit';
 import { Card, Label, Num, Pill, Screen, ScreenHeader, usd } from '../src/components/ui';
 import {
@@ -23,6 +23,7 @@ import { MetroAdmin } from '../src/components/admin/MetroAdmin';
 import { UsdtUnmatched } from '../src/components/admin/UsdtUnmatched';
 import { ApplicationCard } from '../src/components/admin/ApplicationCard';
 import { Act, Row } from '../src/components/admin/parts';
+import { AdminDrawer, type DrawerGroup } from '../src/components/admin/AdminDrawer';
 import { SeasonsAdmin } from '../src/components/admin/SeasonsAdmin';
 import { SuspiciousAdmin } from '../src/components/admin/SuspiciousAdmin';
 import { pickMedia, publicUrl, signedUrls, uploadFile } from '../src/lib/upload';
@@ -657,39 +658,46 @@ function AdminScreen() {
     return <AdminMfaGate title={ar.admin.title}><MfaPassed onPass={() => { setMfaOk(true); reload(); }} /></AdminMfaGate>;
   }
 
-  const tabs: { key: Tab; label: string; badge?: number }[] = [
-    { key: 'stats', label: 'الأرقام' },
-    { key: 'users', label: 'المستخدمين' },
-    { key: 'bans', label: 'الحظر' },
-    { key: 'support', label: 'الدعم' },
-    { key: 'reports', label: 'البلاغات' },
-    { key: 'disputes', label: 'نزاعات', badge: q.disputes.length },
-    { key: 'topups', label: 'شحن', badge: q.topups.length },
-    { key: 'withdrawals', label: 'سحب', badge: q.withdrawals.length },
-    { key: 'verify', label: 'توثيق', badge: verifs.length },
-    { key: 'stores', label: 'طلبات متاجر', badge: apps.length },
-    { key: 'ownership', label: 'الملكية', badge: owners.length + conflicts.length },
-    { key: 'shops', label: 'المتاجر' },
-    { key: 'listings', label: 'المنتجات' },
-    { key: 'rares', label: 'النوادر' },
-    { key: 'metro', label: 'أغراض المترو' },
-    { key: 'methods', label: 'طرق الدفع' },
-    { key: 'fx', label: 'الصرف' },
-    { key: 'large', label: 'طلبات كبيرة', badge: q.largeOrders.length },
-    { key: 'suspicious', label: 'طلبات مشبوهة' },
-    { key: 'agents', label: 'وكلاء الشحن' },
-    { key: 'seasons', label: 'المواسم' },
-    { key: 'cats', label: 'إعدادات الأقسام' },
-    { key: 'audit', label: 'سجل الإدارة' },
+  const groups: DrawerGroup<Tab>[] = [
+    { title: 'شغل بستناك', items: [
+      { key: 'disputes', label: 'النزاعات', icon: 'shield-half-outline', badge: q.disputes.length },
+      { key: 'topups', label: 'طلبات الشحن', icon: 'arrow-down-circle-outline', badge: q.topups.length },
+      { key: 'withdrawals', label: 'طلبات السحب', icon: 'arrow-up-circle-outline', badge: q.withdrawals.length },
+      { key: 'verify', label: 'توثيق الهوية', icon: 'id-card-outline', badge: verifs.length },
+      { key: 'stores', label: 'طلبات فتح متجر', icon: 'storefront-outline', badge: apps.length },
+      { key: 'ownership', label: 'إثبات الملكية', icon: 'key-outline', badge: owners.length + conflicts.length },
+      { key: 'large', label: 'طلبات كبيرة', icon: 'cash-outline', badge: q.largeOrders.length },
+      { key: 'suspicious', label: 'طلبات مشبوهة', icon: 'warning-outline' },
+    ] },
+    { title: 'الناس', items: [
+      { key: 'users', label: 'المستخدمين', icon: 'people-outline' },
+      { key: 'bans', label: 'الحظر', icon: 'ban-outline' },
+      { key: 'support', label: 'الدعم الفني', icon: 'chatbubbles-outline' },
+      { key: 'reports', label: 'البلاغات', icon: 'flag-outline' },
+      { key: 'shops', label: 'المتاجر', icon: 'business-outline' },
+    ] },
+    { title: 'المنتجات والأقسام', items: [
+      { key: 'listings', label: 'المنتجات', icon: 'pricetags-outline' },
+      { key: 'rares', label: 'النوادر', icon: 'star-outline' },
+      { key: 'metro', label: 'أغراض المترو', icon: 'cube-outline' },
+      { key: 'cats', label: 'إعدادات الأقسام', icon: 'options-outline' },
+      { key: 'seasons', label: 'المواسم', icon: 'calendar-outline' },
+    ] },
+    { title: 'الفلوس', items: [
+      { key: 'methods', label: 'طرق الدفع', icon: 'card-outline' },
+      { key: 'fx', label: 'أسعار الصرف', icon: 'swap-horizontal-outline' },
+      { key: 'agents', label: 'وكلاء الشحن', icon: 'person-circle-outline' },
+    ] },
+    { title: 'عام', items: [
+      { key: 'stats', label: 'الأرقام', icon: 'stats-chart-outline' },
+      { key: 'audit', label: 'سجل الإدارة', icon: 'document-text-outline' },
+    ] },
   ];
 
   return (
     <Screen>
       <ScreenHeader title={ar.admin.title} />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -space(4) }}
-        contentContainerStyle={{ gap: space(2), paddingHorizontal: space(4) }}>
-        {tabs.map((t) => <Chip key={t.key} label={t.badge ? `${t.label} (${t.badge})` : t.label} active={tab === t.key} onPress={() => setTab(t.key)} />)}
-      </ScrollView>
+      <AdminDrawer groups={groups} value={tab} onChange={setTab} />
       {error && <Label size={14} color={colors.danger} align="center" style={{ marginTop: space(3) }}>{error}</Label>}
       {ok && !error && <Label size={13} color={colors.success} align="center" style={{ marginTop: space(3) }}>{ok}</Label>}
       <View style={{ gap: space(3), marginTop: space(4) }}>
