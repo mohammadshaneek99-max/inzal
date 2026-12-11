@@ -40,6 +40,7 @@ function TelegramScreen() {
   return (
     <Screen onRefresh={reload}>
       <ScreenHeader title="تليجرام والمسودات" />
+      <TelegramGuide />
 
       <Card style={{ gap: space(3) }}>
         <View style={styles.row}>
@@ -115,5 +116,29 @@ const styles = StyleSheet.create({
   thumb: { width: 72, height: 72, borderRadius: radius.md, backgroundColor: colors.surface },
   action: { flex: 1, minHeight: 40, flexDirection: 'row', gap: 6, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
 });
+
+/** Step by step: link the account once, then forward channel posts to the bot to make drafts. */
+function TelegramGuide() {
+  const steps = [
+    ['link', 'اكبس «اربط تليجرام» تحت، بيفتحلك البوت @InzalStoreBot، واكبس «Start». هيك حسابك انربط (مرة وحدة بس).'],
+    ['share-social', 'من قناتك بتليجرام، اكبس مطوّل على الإعلان واختار «إعادة توجيه» (Forward) وابعثه للبوت.'],
+    ['document-text', 'البوت بيحوّله لمسودة فيها النص والصور والفيديو (لحد الحجم المسموح).'],
+    ['create', 'ارجع لهون، افتح المسودة، حط السعر وراجع التفاصيل، وانشر.'],
+  ] as const;
+  return (
+    <Card style={{ gap: space(3), marginBottom: space(4) }}>
+      <Label size={15} weight="heavy">كيف بتستعمله؟</Label>
+      {steps.map(([icon, text], i) => (
+        <View key={i} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space(3) }}>
+          <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name={icon} size={16} color={colors.primary} />
+          </View>
+          <Label size={13} color={colors.textSoft} style={{ flex: 1 }}>{`${i + 1}. ${text}`}</Label>
+        </View>
+      ))}
+      <Label size={12} color={colors.muted}>تليجرام محجوب بالأردن، إذا ما فتح البوت شغّل VPN.</Label>
+    </Card>
+  );
+}
 
 export default requireAuth(TelegramScreen, 'تليجرام والمسودات');
