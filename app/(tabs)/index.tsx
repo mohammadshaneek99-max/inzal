@@ -6,6 +6,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { Card, IconButton, Label, Num, Pill, Rating, Screen, SectionTitle, Tap, VerifiedBadge, money, CountingMoney } from '../../src/components/ui';
 import { Avatar, storeLevel } from '../../src/components/Avatar';
 import { SearchBox } from '../../src/components/SearchBox';
+import { BannerStrip } from '../../src/components/BannerStrip';
 import { emptyWallet, fetchOffers, fetchTopStores, lastSeenText, fetchWallet, type ListingCardData } from '../../src/data/api';
 import { ListingCard } from '../../src/components/ListingCard';
 import { categoryIcons, categoryOrder, type CategoryKey } from '../../src/data/mock';
@@ -75,6 +76,8 @@ export default function Home() {
           <Label size={15} weight="bold">سجّل دخولك واشحن محفظتك</Label>
         </Tap>
       )}
+
+      <BannerStrip />
 
       <View style={styles.grid}>
         {categoryOrder.map((k) => <CategoryTile key={k} k={k} />)}

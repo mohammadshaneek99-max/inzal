@@ -69,7 +69,7 @@ export const ar = {
     services: 'خدمات',
     conqueror: 'كونكر',
     metro: 'مترو رويال',
-    xsuits: 'بدلات وموسمي',
+    xsuits: 'بدلات X',
   },
   conqueror: {
     title: 'رفع كونكر',

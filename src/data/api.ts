@@ -1670,7 +1670,7 @@ export type AdminUser = {
   available: number; escrow: number; storeName: string | null; storeId: string | null;
 };
 export async function adminSearchUsers(q: string): Promise<AdminUser[]> {
-  if (!isLive) return [];
+  if (!isLive) return [{ id: 'u1', email: 'abukhaled@example.com', name: 'أبو خالد', role: 'user', banned: false, joined: 'من شهر', lastSeen: 'اليوم', available: 42.5, escrow: 15, storeName: null, storeId: null }];
   const { data, error } = await db().rpc('admin_search_users', { p_query: q.trim() });
   if (error) throw error;
   return ((data ?? []) as Record<string, any>[]).map((u) => ({
@@ -2156,3 +2156,113 @@ export async function fetchUcOffers(minUc = 0): Promise<UcOffer[]> {
     storeName: r.store?.name ?? '', instant: (r.delivery_eta_minutes ?? 999) <= 15, kind: r.subcategory,
   })));
 }
+
+// ---------------------------------------------------------------------------
+// Admin: one user's full file (every open is audited)
+// ---------------------------------------------------------------------------
+export type AdminUserProfile = {
+  id: string; name: string; username: string | null; email: string; role: string; banned: boolean; joined: string;
+  lastSignIn: string | null; avatar: string | null; phone: string | null;
+  wallet: { available: number; escrow: number; pending: number; withdrawing: number } | null;
+  player: (PlayerIdentity & { screenshot: string }) | null;
+  verification: { status: string; legalName: string; docType: DocType; docPath: string; videoPath: string; submittedAt: string; rejectReason: string | null } | null;
+  store: { id: string; name: string; status: string; tier: string; deals: number; rating: number; country: string } | null;
+  sessions: { ip: string | null; agent: string | null; at: string; since: string }[];
+  devices: { platform: string; first: string; last: string; trusted: boolean }[];
+  counts: { bought: number; sold: number; disputes: number; reportsAgainst: number };
+  onHold: boolean;
+  flags: { id: number; kind: string; detail: Record<string, unknown>; at: string }[];
+};
+export async function adminUserProfile(userId: string): Promise<AdminUserProfile | null> {
+  if (!isLive) {
+    return {
+      id: userId, name: 'أبو خالد', username: 'abukhaled', email: 'abukhaled@example.com', role: 'user', banned: false,
+      joined: '2026-11-02T10:00:00Z', lastSignIn: new Date().toISOString(), avatar: null, phone: '0791234567',
+      wallet: { available: 42.5, escrow: 15, pending: 0, withdrawing: 0 },
+      player: { ...demoIdentity, screenshot: '' },
+      verification: { status: 'approved', legalName: 'خالد محمد أحمد', docType: 'national_id', docPath: '', videoPath: '', submittedAt: '2026-11-03T10:00:00Z', rejectReason: null },
+      store: null,
+      sessions: [{ ip: '188.247.75.12', agent: 'Inzal/1.0 iPhone15,2 iOS/26.1', at: new Date().toISOString(), since: '2026-12-01T09:00:00Z' }],
+      devices: [{ platform: 'ios', first: '2026-11-02T10:00:00Z', last: new Date().toISOString(), trusted: true }],
+      counts: { bought: 7, sold: 0, disputes: 1, reportsAgainst: 0 }, onHold: false,
+      flags: [{ id: 1, kind: 'level_drop', detail: { from: 72, to: 60 }, at: new Date().toISOString() }],
+    };
+  }
+  const { data, error } = await db().rpc('admin_user_profile', { p_user: userId });
+  if (error) throw error;
+  const d = data as Record<string, any>;
+  return {
+    id: d.id, name: d.name ?? '', username: d.username ?? null, email: d.email ?? '', role: d.role, banned: !!d.banned, joined: d.joined,
+    lastSignIn: d.last_sign_in ?? null, avatar: d.avatar ?? null, phone: d.phone ?? null,
+    wallet: d.wallet ? { available: Number(d.wallet.available), escrow: Number(d.wallet.escrow), pending: Number(d.wallet.pending), withdrawing: Number(d.wallet.withdrawing) } : null,
+    player: d.player ? { ...toIdentity(d.player)!, screenshot: d.player.screenshot } : null,
+    verification: d.verification ? { status: d.verification.status, legalName: d.verification.legal_name, docType: d.verification.doc_type,
+      docPath: d.verification.doc_path, videoPath: d.verification.video_path, submittedAt: d.verification.submitted_at, rejectReason: d.verification.reject_reason } : null,
+    store: d.store ? { id: d.store.id, name: d.store.name, status: d.store.status, tier: d.store.tier, deals: d.store.deals ?? 0, rating: Number(d.store.rating ?? 0), country: d.store.country } : null,
+    sessions: d.sessions ?? [], devices: d.devices ?? [],
+    counts: { bought: d.counts?.bought ?? 0, sold: d.counts?.sold ?? 0, disputes: d.counts?.disputes ?? 0, reportsAgainst: d.counts?.reports_against ?? 0 },
+    onHold: !!d.on_hold, flags: d.flags ?? [],
+  };
+}
+export type AdminConv = { id: string; other: string; order: string | null; when: string; asBuyer: boolean };
+export async function adminUserConversations(userId: string): Promise<AdminConv[]> {
+  if (!isLive) return [{ id: 'c1', other: 'متجر النخبة', order: 'INZ-482915', when: 'قبل ساعة', asBuyer: true }];
+  const { data, error } = await db().rpc('admin_user_conversations', { p_user: userId });
+  if (error) throw error;
+  return (data ?? []).map((c: Record<string, any>) => ({ id: c.id as string, other: c.other_name as string, order: (c.order_number ?? null) as string | null, when: c.last_message_at ? ago(c.last_message_at) : '', asBuyer: !!c.as_buyer }));
+}
+export type AdminUserOrder = { number: string; title: string; total: number; status: string; side: 'buy' | 'sell'; when: string; fraud: boolean };
+export async function adminUserOrders(userId: string): Promise<AdminUserOrder[]> {
+  if (!isLive) return [{ number: 'INZ-482915', title: 'حساب مميز', total: 89.99, status: 'delivered', side: 'buy', when: 'اليوم', fraud: false }];
+  const { data, error } = await db().rpc('admin_user_orders', { p_user: userId });
+  if (error) throw error;
+  return (data ?? []).map((o: Record<string, any>) => ({ number: o.number as string, title: o.title as string, total: Number(o.total), status: o.status as string, side: o.side as 'buy' | 'sell', when: ago(o.created_at), fraud: !!o.fraud }));
+}
+export const adminLogChatView = (conversationId: string) => rpc('admin_log_chat_view', { p_conversation: conversationId });
+export const adminResolveFlag = (id: number) => rpc('admin_resolve_flag', { p_flag: id });
+export const adminSetPlayerId = (userId: string, playerId: string, reason: string) => rpc('admin_set_player_id', { p_user: userId, p_player_id: playerId, p_reason: reason });
+
+// ---------------------------------------------------------------------------
+// Ad banners: stores ask, the admin approves for 1–30 days, the home screen shows running ones
+// ---------------------------------------------------------------------------
+export type Banner = {
+  id: string; title: string; subtitle: string | null; image: Img; storeId: string; storeName: string; listingId: string | null;
+  days: number; status: 'pending' | 'approved' | 'rejected'; endsAt: string | null; rejectReason: string | null; when: string;
+};
+const toBanner = (b: Record<string, any>): Banner => ({
+  id: b.id, title: b.title, subtitle: b.subtitle ?? null, image: mediaUrl(b.image_path, 'banners'), storeId: b.store_id,
+  storeName: b.store?.name ?? '', listingId: b.listing_id ?? null, days: b.days, status: b.status, endsAt: b.ends_at ?? null,
+  rejectReason: b.reject_reason ?? null, when: ago(b.created_at),
+});
+const BANNER_COLS = 'id, title, subtitle, image_path, store_id, listing_id, days, status, ends_at, reject_reason, created_at, store:stores(name)';
+
+/** Running banners for the home screen. */
+export async function fetchActiveBanners(): Promise<Banner[]> {
+  if (!isLive) {
+    return [{ id: 'b1', title: 'موسم جديد! بدلات X متوفرة', subtitle: 'تسليم فوري وضمان 7 أيام', image: require('../../assets/p/xsuits.webp'),
+      storeId: 'nakhba', storeName: 'متجر النخبة', listingId: null, days: 7, status: 'approved', endsAt: null, rejectReason: null, when: '' }];
+  }
+  const now = new Date().toISOString();
+  const { data } = await db().from('banners').select(BANNER_COLS).eq('status', 'approved').lte('starts_at', now).gt('ends_at', now)
+    .order('starts_at', { ascending: false }).limit(8);
+  return (data ?? []).map(toBanner);
+}
+export async function fetchMyBanners(storeId: string | null | undefined): Promise<Banner[]> {
+  if (!storeId || !isLive) return [];
+  const { data } = await db().from('banners').select(BANNER_COLS).eq('store_id', storeId).order('created_at', { ascending: false }).limit(10);
+  return (data ?? []).map(toBanner);
+}
+export async function requestBanner(p: { title: string; subtitle: string; image: Picked; listingId: string | null; days: number }) {
+  const path = await uploadFile('listing-media', 'banners', p.image);
+  await rpc('request_banner', { p_title: p.title, p_subtitle: p.subtitle, p_image_path: path, p_listing: p.listingId, p_days: p.days });
+}
+export async function adminListBanners(status: 'pending' | 'approved'): Promise<Banner[]> {
+  if (!isLive) return [];
+  let q = db().from('banners').select(BANNER_COLS).eq('status', status).order('created_at', { ascending: status === 'pending' }).limit(50);
+  if (status === 'approved') q = q.gt('ends_at', new Date().toISOString());
+  const { data, error } = await q;
+  if (error) throw error;
+  return (data ?? []).map(toBanner);
+}
+export const adminReviewBanner = (id: string, approve: boolean, reason?: string) => rpc('admin_review_banner', { p_banner: id, p_approve: approve, p_reason: reason ?? null });
+export const adminStopBanner = (id: string) => rpc('admin_stop_banner', { p_banner: id });

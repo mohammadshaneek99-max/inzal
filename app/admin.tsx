@@ -23,6 +23,8 @@ import { MetroAdmin } from '../src/components/admin/MetroAdmin';
 import { UsdtUnmatched } from '../src/components/admin/UsdtUnmatched';
 import { ApplicationCard } from '../src/components/admin/ApplicationCard';
 import { Act, Row } from '../src/components/admin/parts';
+import { UserProfile } from '../src/components/admin/UserProfile';
+import { BannersAdmin } from '../src/components/admin/BannersAdmin';
 import { AdminDrawer, type DrawerGroup } from '../src/components/admin/AdminDrawer';
 import { SeasonsAdmin } from '../src/components/admin/SeasonsAdmin';
 import { SuspiciousAdmin } from '../src/components/admin/SuspiciousAdmin';
@@ -34,7 +36,7 @@ import { countries, countryName, INTERNATIONAL_PRICE_CAP } from '../src/data/cou
 
 const emptyQueues: typeof demoQueues = { topups: [], withdrawals: [], disputes: [], largeOrders: [] };
 
-type Tab = 'metro' | 'bans' | 'seasons' | 'agents' | 'suspicious' | 'cats' | 'audit' | 'stats' | 'users' | 'support' | 'reports' | 'ownership' | 'topups' | 'withdrawals' | 'disputes' | 'verify' | 'stores' | 'shops' | 'listings' | 'rares' | 'methods' | 'fx' | 'large';
+type Tab = 'banners' | 'metro' | 'bans' | 'seasons' | 'agents' | 'suspicious' | 'cats' | 'audit' | 'stats' | 'users' | 'support' | 'reports' | 'ownership' | 'topups' | 'withdrawals' | 'disputes' | 'verify' | 'stores' | 'shops' | 'listings' | 'rares' | 'methods' | 'fx' | 'large';
 
 function WithdrawalRow({ w, methodName, onPay, onReject }: {
   w: { id: string; user: string; address: string; when: string; amount: number; fee: number; method: string };
@@ -388,6 +390,8 @@ function UsersAdmin({ act }: { act: (fn: () => Promise<void>) => Promise<void> }
   const [q, setQ] = useState('');
   const [query, setQuery] = useState('');
   const { data: rows, reload } = useQuery(() => adminSearchUsers(query), [] as AdminUser[], [query]);
+  const [profileOf, setProfileOf] = useState<string | null>(null);
+  if (profileOf) return <UserProfile userId={profileOf} act={act} onClose={() => setProfileOf(null)} />;
   return (
     <View style={{ gap: space(3) }}>
       <Field placeholder="ابحث بالإيميل أو الاسم" icon="search" autoCapitalize="none" value={q} onChangeText={setQ} returnKeyType="search" onSubmitEditing={() => setQuery(q)} />
@@ -427,6 +431,7 @@ function UsersAdmin({ act }: { act: (fn: () => Promise<void>) => Promise<void> }
           {u.storeName && u.storeId && (
             <Pressable onPress={() => router.push(`/store/${u.storeId}`)}><Label size={13} weight="bold" color={colors.primaryBright}>{`متجر: ${u.storeName}`}</Label></Pressable>
           )}
+          <Act label="الملف الكامل" tone="plain" onPress={() => setProfileOf(u.id)} />
           {u.role !== 'admin' && (
             <View style={styles.acts}>
               {u.banned
@@ -693,6 +698,7 @@ function AdminScreen() {
       { key: 'metro', label: 'أغراض المترو', icon: 'cube-outline' },
       { key: 'cats', label: 'إعدادات الأقسام', icon: 'options-outline' },
       { key: 'seasons', label: 'المواسم', icon: 'calendar-outline' },
+      { key: 'banners', label: 'الإعلانات (البنرات)', icon: 'megaphone-outline' },
     ] },
     { title: 'الفلوس', items: [
       { key: 'methods', label: 'طرق الدفع', icon: 'card-outline' },
@@ -768,6 +774,7 @@ function AdminScreen() {
           onCancel={() => setConfirming(null)}
           onConfirm={() => { const c = confirming!; setConfirming(null); act(c.run); }} />
         {tab === 'seasons' && <SeasonsAdmin act={act} />}
+        {tab === 'banners' && <BannersAdmin act={act} />}
         {tab === 'bans' && <BansAdmin act={act} />}
         {tab === 'agents' && <AgentsAdmin act={act} />}
         {tab === 'suspicious' && <SuspiciousAdmin />}

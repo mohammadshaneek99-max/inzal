@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewInst
 import { Label, Num, Screen, ScreenHeader, tick } from '../../src/components/ui';
 import {
   fetchBlockState, fetchConversation, fetchMessages, fetchPeerRead, markConversationRead, MESSAGES_PAGE, sendMessage, setBlocked, subscribeMessages,
-  typingChannel,
+  typingChannel, adminLogChatView,
   type ConversationDetail,
 } from '../../src/data/api';
 import { ReportButton } from '../../src/components/ReportButton';
@@ -87,9 +87,12 @@ const QUICK_REPLIES = [
 ];
 
 function ChatScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const { session } = useAuth();
+  const { id, admin } = useLocalSearchParams<{ id: string; admin?: string }>();
+  const { session, profile } = useAuth();
   const uid = session?.user.id;
+  // An admin reading someone else's conversation: logged once per open, and read-only.
+  const adminView = admin === '1' && profile?.role === 'admin';
+  useEffect(() => { if (adminView && isLive) adminLogChatView(id).catch(() => {}); }, [adminView, id]);
   const { data: convo } = useQuery<ConversationDetail | null>(() => fetchConversation(id, uid), null, [id, uid]);
   const { data: latest, reload } = useQuery(() => fetchMessages(id, uid), [] as ChatMessage[], [id, uid]);
   const { data: block, reload: reloadBlock } = useQuery(() => fetchBlockState(id), { iBlocked: false, blockedMe: false }, [id]);
@@ -252,7 +255,12 @@ function ChatScreen() {
           )}
           {error && <Label size={13} color={colors.danger} align="center">{error}</Label>}
         </ScrollView>
-        {blocked ? (
+        {adminView ? (
+          <View style={[styles.composer, { justifyContent: 'center' }]}>
+            <Ionicons name="eye-outline" size={16} color={colors.warn} />
+            <Label size={12} color={colors.warn}>عرض إدارة • هالفتحة انسجّلت بسجل الإدارة</Label>
+          </View>
+        ) : blocked ? (
           <View style={[styles.composer, { justifyContent: 'center' }]}>
             <Label size={13} color={colors.muted} align="center">
               {block.iBlocked ? 'حظرت هالشخص، فما بتقدروا تتراسلوا. بتقدر تفك الحظر من ⋮ فوق.' : 'ما بتقدر تراسل هالشخص هسه.'}
