@@ -49,7 +49,7 @@ export type Transfer =
  * Looks the transaction up on the solidity node, which only answers once the block is final
  * (irreversible), and extracts the USDT transfer from its logs.
  */
-export async function readUsdtTransfer(txid: string, apiKey?: string): Promise<Transfer> {
+export async function readUsdtTransfer(txid: string, apiKey?: string, recipientHex20?: string): Promise<Transfer> {
   const res = await fetch('https://api.trongrid.io/walletsolidity/gettransactioninfobyid', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(apiKey ? { 'TRON-PRO-API-KEY': apiKey } : {}) },
@@ -61,11 +61,17 @@ export async function readUsdtTransfer(txid: string, apiKey?: string): Promise<T
   if (info.receipt?.result !== 'SUCCESS') return { state: 'invalid', reason: 'tx_failed' };
   const contract = await tronToHex20(USDT_CONTRACT);
   const logs: { address: string; topics: string[]; data: string }[] = info.log ?? [];
-  const log = logs.find((l) => l.address?.toLowerCase() === contract && l.topics?.[0] === TRANSFER_TOPIC);
-  if (!log) return { state: 'invalid', reason: 'not_usdt_transfer' };
-  const from = log.topics[1].slice(-40).toLowerCase();
-  const to = log.topics[2].slice(-40).toLowerCase();
-  const raw = BigInt('0x' + log.data);
+  // Exchanges batch many withdrawals into one transaction: keep only the USDT transfers to the
+  // address we care about (or the first one when no address is given), and add them up.
+  const transfers = logs.filter((l) => l.address?.toLowerCase() === contract
+    && Array.isArray(l.topics) && l.topics.length >= 3 && l.topics[0] === TRANSFER_TOPIC
+    && typeof l.data === 'string' && /^[0-9a-f]+$/i.test(l.data)
+    && (!recipientHex20 || l.topics[2].slice(-40).toLowerCase() === recipientHex20));
+  if (transfers.length === 0) return { state: 'invalid', reason: recipientHex20 ? 'wrong_recipient' : 'not_usdt_transfer' };
+  const mine = recipientHex20 ? transfers : transfers.slice(0, 1);
+  const from = mine[0].topics[1].slice(-40).toLowerCase();
+  const to = mine[0].topics[2].slice(-40).toLowerCase();
+  const raw = mine.reduce((sum, l) => sum + BigInt('0x' + l.data), 0n);
   const amount = Number(raw) / 1_000_000; // USDT has 6 decimals
   return { state: 'ok', to, from, amount, blockTime: Number(info.blockTimeStamp) };
 }

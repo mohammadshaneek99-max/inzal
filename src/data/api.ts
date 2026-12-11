@@ -272,10 +272,11 @@ export async function fetchListing(id: string): Promise<ListingDetail | null> {
   };
 }
 
-export async function placeOrder(listingId: string, opts: { playerUid?: string; popularityOpen?: boolean; quantity?: number; key: string }) {
+export async function placeOrder(listingId: string, opts: { playerUid?: string; popularityOpen?: boolean; quantity?: number; expectedPrice?: number; key: string }) {
   const { data, error } = await db().rpc('place_order', {
     p_listing_id: listingId, p_quantity: opts.quantity ?? 1, p_player_uid: opts.playerUid ?? null,
     p_popularity_open: opts.popularityOpen ?? false, p_idempotency_key: opts.key,
+    p_expected_price: opts.expectedPrice ?? null,
   });
   if (error) throw error;
   return (data as { order_id: string; order_number: string }[])[0];
@@ -320,7 +321,7 @@ export async function fetchWalletSummary(userId: string | undefined): Promise<Wa
   };
 }
 
-export type CheckoutItem = { listingId: string; quantity?: number; playerUid?: string; popularityOpen?: boolean };
+export type CheckoutItem = { listingId: string; quantity?: number; playerUid?: string; popularityOpen?: boolean; expectedPrice?: number };
 export type CheckoutResult = { orderId: string; number: string; total: number };
 /**
  * Pays for the whole cart at once. The server prices every item, checks the balance for the
@@ -330,6 +331,7 @@ export async function checkoutCart(items: CheckoutItem[], key: string): Promise<
   const { data, error } = await db().rpc('checkout_cart', {
     p_items: items.map((i) => ({
       listing_id: i.listingId, quantity: i.quantity ?? 1, player_uid: i.playerUid ?? null, popularity_open: !!i.popularityOpen,
+      expected_price: i.expectedPrice ?? null,
     })),
     p_idempotency_key: key,
   });
@@ -1156,10 +1158,27 @@ export async function requestCliqTopup(p: { jod: number; ref: string; proof: Pic
 }
 export const adminSetCliqAlias = (alias: string) => rpc('admin_set_cliq_alias', { p_alias: alias });
 
-export async function requestUsdtTopup(amount: number, txid: string, key: string) {
-  const { data, error } = await db().rpc('request_usdt_topup', { p_amount: amount, p_txid: txid, p_idempotency_key: key });
+/**
+ * USDT top-up by reserved amount: the user says how much should reach the wallet, the server
+ * reserves a unique amount to send (credit + fee + cents) for 60 minutes, and the transfer with
+ * exactly that amount is credited automatically. No TXID to type.
+ */
+export type UsdtIntent = { reference: string; amount: number; address: string; expiresAt: string; credit: number };
+const toIntent = (r: Record<string, any>): UsdtIntent => ({
+  reference: r.reference, amount: Number(r.amount), address: r.address,
+  expiresAt: r.expires_at, credit: Number(r.credit),
+});
+export async function createUsdtIntent(credit: number, key: string): Promise<UsdtIntent> {
+  if (!isLive) return { reference: 'TP-DEMO', amount: 51.37, address: mock.usdtAddress, expiresAt: new Date(Date.now() + 3600_000).toISOString(), credit: 50.37 };
+  const { data, error } = await db().rpc('create_usdt_intent', { p_amount: credit, p_idempotency_key: key });
   if (error) throw error;
-  return data as string;
+  return toIntent(data as Record<string, any>);
+}
+export async function fetchMyUsdtIntents(): Promise<UsdtIntent[]> {
+  if (!isLive) return [];
+  const { data, error } = await db().rpc('my_usdt_intents');
+  if (error) throw error;
+  return ((data ?? []) as Record<string, any>[]).map(toIntent);
 }
 
 // ---------------------------------------------------------------------------
@@ -1168,7 +1187,7 @@ export async function requestUsdtTopup(amount: number, txid: string, key: string
 export async function fetchAdminQueues() {
   if (!isLive) return mock.adminQueues;
   const [t, w, d, l] = await Promise.all([
-    db().from('topups').select('id, reference, amount, method, local_method, local_amount, transfer_ref, chain_tx_hash, sender_name, proof_path, auto_note, created_at, owner:profiles!topups_user_id_fkey(display_name)').eq('status', 'pending').order('created_at'),
+    db().from('topups').select('id, reference, amount, method, local_method, local_amount, transfer_ref, chain_tx_hash, sender_name, proof_path, auto_note, created_at, owner:profiles!topups_user_id_fkey(display_name)').eq('status', 'pending').is('expires_at', null).order('created_at'),
     db().from('withdrawals').select('id, reference, amount, fee, method, provider, destination, created_at, user:profiles(display_name)').eq('status', 'pending').order('created_at'),
     db().from('orders').select('id, number, dispute_reason, total, disputed_at, conversation_id').eq('status', 'disputed').order('disputed_at'),
     db().from('orders').select('id, number, total, listing_snapshot, created_at').gte('total', 1000).in('status', ['paid', 'accepted', 'delivered']).order('created_at', { ascending: false }),
@@ -1784,4 +1803,18 @@ export async function adminSetupTelegram(): Promise<string> {
       : body?.error === 'admin_only' ? 'لازم تكون أدمن ومفعّل التحقق الثنائي.' : 'ما زبط التفعيل. جرّب بعد شوي.');
   }
   return data.username as string;
+}
+
+// ---------------------------------------------------------------------------
+// Admin: USDT transfers that matched no reservation (wrong amount, too late, no reservation).
+// ---------------------------------------------------------------------------
+export type UsdtUnmatched = { txid: string; amount: number; from: string | null; when: string };
+export async function fetchUsdtUnmatched(): Promise<UsdtUnmatched[]> {
+  if (!isLive) return [];
+  const { data, error } = await db().rpc('admin_list_usdt_unmatched');
+  if (error) throw error;
+  return ((data ?? []) as Record<string, any>[]).map((r) => ({ txid: r.txid, amount: Number(r.amount), from: r.from_address, when: ago(r.block_time) }));
+}
+export async function adminAssignUsdtUnmatched(txid: string, userId: string): Promise<void> {
+  await rpc('admin_assign_usdt_unmatched', { p_txid: txid, p_user: userId });
 }

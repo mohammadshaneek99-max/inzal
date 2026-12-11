@@ -73,6 +73,7 @@ export default function CartScreen() {
         listingId: p.line.listingId,
         playerUid: needsPlayerId(p.line.deliveryMethod) ? idFor(p.line.listingId) : undefined,
         popularityOpen: p.line.categorySlug === 'popularity' && popOpen,
+        expectedPrice: p.known ? p.price : undefined,
       })), key);
       renewKey();
       askPushOnce();

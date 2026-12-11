@@ -49,23 +49,28 @@ async function apple(path: 'query_two_bits' | 'update_two_bits', token: string, 
 }
 
 // Internal call from the database (signed with the vault token): push queued ban / unban bits to Apple.
+// Rows are claimed, and deleted only once Apple accepted them; anything unfinished is retried.
 async function syncQueue(): Promise<Response> {
   let done = 0;
   for (let round = 0; round < 10; round++) {
     const { data } = await admin.rpc('apple_bit_queue_take', { p_limit: 50 });
-    const rows = (data ?? []) as { token: string; banned: boolean }[];
+    const rows = (data ?? []) as { id: number; token: string; banned: boolean }[];
     if (rows.length === 0) break;
+    const ok: number[] = [];
+    const retry: number[] = [];
     for (const r of rows) {
       try {
         await apple('update_two_bits', r.token, { bit0: r.banned, bit1: false });
-        done++;
+        ok.push(r.id);
       } catch (e) {
-        // 400 means Apple no longer accepts this token; anything else is retried by the cron.
-        if (!(e instanceof Error && e.message === 'apple_400')) {
-          await admin.rpc('apple_bit_queue_put', { p_token: r.token, p_banned: r.banned });
-        }
+        // 400 means Apple no longer accepts this token: nothing left to do with it.
+        (e instanceof Error && e.message === 'apple_400' ? ok : retry).push(r.id);
       }
     }
+    if (ok.length) await admin.rpc('apple_bit_queue_ack', { p_ids: ok, p_done: true });
+    if (retry.length) await admin.rpc('apple_bit_queue_ack', { p_ids: retry, p_done: false });
+    done += ok.length;
+    if (retry.length) break;
   }
   return json(200, { synced: done });
 }

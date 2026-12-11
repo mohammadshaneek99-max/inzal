@@ -211,7 +211,9 @@ async def handle_draft(request: web.Request):
     draft = request.match_info["id"]
     q = request.query
     f, s, exp, sig = q.get("f", ""), q.get("s", ""), q.get("exp", "0"), q.get("sig", "")
-    if not UUID.match(draft) or not f or int(exp or 0) < time.time():
+    if not exp.isdigit() or len(exp) > 12:
+        return web.Response(status=400, headers=CORS)
+    if not UUID.match(draft) or not f or int(exp) < time.time():
         return web.Response(status=403, headers=CORS)
     good = hmac.new(CFG.get("bot_token", "").encode(), f"draft:{draft}:{f}:{s}:{exp}".encode(), hashlib.sha256).hexdigest()
     if not hmac.compare_digest(good, sig):
@@ -264,7 +266,11 @@ async def refresh():
             async with HTTP.get(SOURCE_URL) as r:
                 if r.status == 200:
                     new = await r.read()
-                    if new and new != SELF.read_bytes() and b"async def main" in new:
+                    # Install only the exact build whose hash Supabase hands out (relay-config): a change
+                    # pushed to GitHub alone, by anyone, is never run on the VM.
+                    pinned = str(CFG.get("relay_sha256") or "").lower()
+                    if (new and new != SELF.read_bytes() and len(pinned) == 64
+                            and hmac.compare_digest(hashlib.sha256(new).hexdigest(), pinned)):
                         compile(new, str(SELF), "exec")  # never install code that does not parse
                         SELF.write_bytes(new)
                         log.info("updated relay.py, restarting")

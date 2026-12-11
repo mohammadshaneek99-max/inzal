@@ -157,7 +157,7 @@ function ListingScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { session, profile } = useAuth();
   const uid = session?.user.id;
-  const { data: l, loading } = useQuery<ListingDetail | null>(() => fetchListing(id), null, [id]);
+  const { data: l, loading, reload: reloadListing } = useQuery<ListingDetail | null>(() => fetchListing(id), null, [id]);
   const { data: wallet, reload: reloadWallet } = useQuery(() => fetchWallet(uid), emptyWallet, [uid]);
   const [playerUid, setPlayerUid] = useState('');
   const [qty, setQty] = useState(1);
@@ -216,14 +216,17 @@ function ListingScreen() {
     if (wallet.available < total) { setShortBy(Math.round((total - wallet.available) * 100) / 100); return; }
     setBusy(true);
     try {
-      const res = await placeOrder(l.id, { playerUid: playerUid.trim() || undefined, popularityOpen: l.categorySlug === 'popularity' && popOpen, quantity: qty, key: buyKey });
+      const res = await placeOrder(l.id, { playerUid: playerUid.trim() || undefined, popularityOpen: l.categorySlug === 'popularity' && popOpen, quantity: qty, expectedPrice: l.price, key: buyKey });
       renewBuyKey();
       askPushOnce();
       router.replace(`/order/${res.order_number}`);
     } catch (e) {
       const hint = (e as { hint?: string })?.hint;
       if (hint === 'insufficient_balance') { await reloadWallet(); setShortBy(Math.max(0.01, l.price * qty - wallet.available)); }
-      else setError(errorText(e));
+      else {
+        setError(errorText(e));
+        if (hint === 'price_changed') await reloadListing();
+      }
     } finally {
       setBusy(false);
     }

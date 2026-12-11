@@ -2,12 +2,12 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Chip, Field, requireAuth } from '../src/components/kit';
 import { Button, Card, Label, Num, Screen, ScreenHeader } from '../src/components/ui';
 import {
-  fetchAgents, fetchCliqDeposit, fetchPaymentMethods, fetchUsdtDeposit, requestAgentTopup, requestCliqTopup, requestUsdtTopup,
+  fetchAgents, fetchCliqDeposit, fetchPaymentMethods, fetchUsdtDeposit, requestAgentTopup, requestCliqTopup, createUsdtIntent, fetchMyUsdtIntents, type UsdtIntent,
   type Agent, type CliqDeposit, type PaymentMethod,
 } from '../src/data/api';
 import { pickMedia, type Picked } from '../src/lib/upload';
@@ -204,56 +204,88 @@ function CliqForm({ deposit }: { deposit: CliqDeposit }) {
  * it on-chain before the balance is added.
  */
 function UsdtForm({ address, min }: { address: string; min: number }) {
-  const [copied, setCopied] = useState(false);
-  const [amount, setAmount] = useState('');
-  const [txid, setTxid] = useState('');
+  const [want, setWant] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [ref, setRef] = useState<string | null>(null);
+  const [made, setMade] = useState<UsdtIntent | null>(null);
   const [key, renewKey] = useIdempotencyKey();
-  const cleanTx = txid.trim();
-  const validTx = /^[0-9a-fA-F]{64}$/.test(cleanTx);
+  const { data: open } = useQuery(fetchMyUsdtIntents, [] as UsdtIntent[]);
+  const intent = made ?? open[0] ?? null;
+  const net = Number(want.replace(',', '.'));
 
-  const copy = async () => {
-    await Clipboard.setStringAsync(address);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
-  };
-  const submit = async () => {
-    if (!isLive) return;
+  const reserve = async () => {
     setBusy(true); setError(null);
-    try { const r = await requestUsdtTopup(Number(amount), cleanTx, key); renewKey(); setRef(r); }
+    try { setMade(await createUsdtIntent(net, key)); renewKey(); }
     catch (e) { setError(errorText(e)); } finally { setBusy(false); }
   };
 
-  if (ref) return <Done reference={ref} text="بنتأكد من التحويل على الشبكة وبينضاف الرصيد. بتتابع حالته بسجل المعاملات." />;
+  if (intent) return <UsdtSend intent={intent} onNew={() => { setMade(null); setWant(''); }} />;
   return (
     <>
-      <Card style={styles.addressCard}>
-        <Label size={15} weight="heavy">1. حوّل USDT على شبكة TRC20 لهالعنوان</Label>
-        <View style={styles.addressRow}>
-          <Num size={13} color={colors.textSoft} style={{ flex: 1, textAlign: textEnd }}>{address}</Num>
-          <Pressable accessibilityRole="button" accessibilityLabel={ar.topup.copy} onPress={copy} style={styles.copyBtn}>
-            <Ionicons name={copied ? 'checkmark' : 'copy-outline'} size={20} color={colors.text} />
-          </Pressable>
-        </View>
-        <Label size={12} color={colors.muted}>{`أقل شحن $${min}. أي شبكة غير TRC20 بتضيّع المبلغ.`}</Label>
-      </Card>
       <Card style={[styles.addressCard, { gap: space(4) }]}>
-        <Label size={15} weight="heavy">2. اكتب المبلغ ورقم العملية (TXID)</Label>
-        <Field label="المبلغ اللي حوّلته (USDT)" icon="logo-usd" keyboardType="decimal-pad" value={amount} onChangeText={setAmount} />
-        <CreditLine gross={Number(amount)} />
-        <Field label="رقم العملية TXID (إجباري)" icon="receipt-outline" autoCapitalize="none" autoCorrect={false}
-          value={txid} onChangeText={setTxid} placeholder="64 حرف ورقم من محفظتك" />
-        {cleanTx.length > 0 && !validTx && <Label size={12} color={colors.danger}>رقم العملية لازم يكون 64 حرف ورقم (0-9 و a-f).</Label>}
+        <Label size={15} weight="heavy">1. قديش بدك يوصل محفظتك؟</Label>
+        <Field label="المبلغ بالدولار" icon="logo-usd" keyboardType="decimal-pad" value={want} onChangeText={setWant}
+          placeholder={`أقل إشي ${min}`} />
+        {net > 0 && net < min && <Label size={12} color={colors.danger}>{`أقل شحن $${min}.`}</Label>}
         {error && <Label size={13} color={colors.danger}>{error}</Label>}
-        <Button label={busy ? '...' : 'أرسلت المبلغ'} icon="send"
-          onPress={busy || !validTx || !(Number(amount) >= min) ? undefined : submit} />
+        <Button label={busy ? '...' : 'احجزلي مبلغ التحويل'} icon="lock-closed" onPress={busy || !(net >= min) ? undefined : reserve} />
+        <Label size={12} color={colors.muted}>
+          بنعطيك مبلغ خاص فيك (مثلاً 51.37) تحوّله بالضبط خلال ساعة، وأول ما يوصل بينضاف رصيدك لحاله. ما في رقم عملية تكتبه.
+        </Label>
       </Card>
       <View style={styles.warning}>
         <Ionicons name="alert-circle-outline" size={24} color={colors.warn} />
         <Label size={13} color={colors.textSoft} style={{ flex: 1 }}>{ar.topup.warning}</Label>
       </View>
+      <Label size={11} color={colors.muted} style={{ textAlign: 'center' }}>{`عنوان المنصة: ${address.slice(0, 6)}…${address.slice(-4)}`}</Label>
+    </>
+  );
+}
+
+/** The reserved amount to send, the address, and the time left. */
+function UsdtSend({ intent, onNew }: { intent: UsdtIntent; onNew: () => void }) {
+  const [copied, setCopied] = useState<'amount' | 'address' | null>(null);
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
+  const left = Math.max(0, Date.parse(intent.expiresAt) - now);
+  const mm = Math.floor(left / 60000), ss = Math.floor((left % 60000) / 1000);
+  const copy = async (what: 'amount' | 'address') => {
+    await Clipboard.setStringAsync(what === 'amount' ? intent.amount.toFixed(2) : intent.address);
+    setCopied(what);
+    setTimeout(() => setCopied(null), 1800);
+  };
+  return (
+    <>
+      <Card style={[styles.addressCard, { gap: space(3), borderColor: colors.gold }]}>
+        <Label size={15} weight="heavy">حوّل هالمبلغ بالضبط</Label>
+        <View style={styles.addressRow}>
+          <Num size={28} color={colors.gold} style={{ flex: 1, textAlign: textEnd }}>{`${intent.amount.toFixed(2)} USDT`}</Num>
+          <Pressable accessibilityRole="button" accessibilityLabel="انسخ المبلغ" onPress={() => copy('amount')} style={styles.copyBtn}>
+            <Ionicons name={copied === 'amount' ? 'checkmark' : 'copy-outline'} size={20} color={colors.text} />
+          </Pressable>
+        </View>
+        <Label size={13} color={colors.textSoft}>{`رح يوصل محفظتك $${intent.credit.toFixed(2)} • عمولة الشحن $${(intent.amount - intent.credit).toFixed(2)}`}</Label>
+        <Label size={13} color={colors.danger}>
+          لازم يوصل المبلغ بالضبط زي ما هو، بدون زيادة ولا نقصان. إذا المنصة بتخصم رسوم سحب، حط الرسوم فوق المبلغ.
+        </Label>
+      </Card>
+      <Card style={[styles.addressCard, { gap: space(3) }]}>
+        <Label size={15} weight="heavy">على هالعنوان (شبكة TRC20 بس)</Label>
+        <View style={styles.addressRow}>
+          <Num size={13} color={colors.textSoft} style={{ flex: 1, textAlign: textEnd }}>{intent.address}</Num>
+          <Pressable accessibilityRole="button" accessibilityLabel={ar.topup.copy} onPress={() => copy('address')} style={styles.copyBtn}>
+            <Ionicons name={copied === 'address' ? 'checkmark' : 'copy-outline'} size={20} color={colors.text} />
+          </Pressable>
+        </View>
+      </Card>
+      <Card style={{ alignItems: 'center', gap: space(2) }}>
+        <Label size={13} color={colors.muted}>{left > 0 ? 'الحجز صالح لمدة' : 'انتهى وقت الحجز'}</Label>
+        {left > 0 && <Num size={24}>{`${mm}:${String(ss).padStart(2, '0')}`}</Num>}
+        <Label size={12} color={colors.muted} style={{ textAlign: 'center' }}>
+          {`أول ما يتأكد التحويل على الشبكة (عادةً دقيقة أو دقيقتين) بينضاف رصيدك وبيوصلك إشعار. رقم الطلب: ${intent.reference}`}
+        </Label>
+        {left <= 0 && <Button label="احجز مبلغ جديد" icon="refresh" onPress={onNew} />}
+      </Card>
     </>
   );
 }
@@ -277,7 +309,7 @@ function Topup() {
   return (
     <Screen>
       <ScreenHeader title={ar.topup.title} />
-      <FeeCalculator />
+      {method !== 'usdt' && <FeeCalculator />}
       {backTo && (
         <Card style={styles.returnCard}>
           <Ionicons name="cart-outline" size={22} color={colors.gold} />

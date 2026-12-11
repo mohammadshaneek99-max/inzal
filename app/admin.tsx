@@ -20,6 +20,7 @@ import { AdminMfaGate } from '../src/components/AdminMfaGate';
 import { AgentsAdmin } from '../src/components/admin/AgentsAdmin';
 import { BansAdmin } from '../src/components/admin/BansAdmin';
 import { MetroAdmin } from '../src/components/admin/MetroAdmin';
+import { UsdtUnmatched } from '../src/components/admin/UsdtUnmatched';
 import { ApplicationCard } from '../src/components/admin/ApplicationCard';
 import { Act, Row } from '../src/components/admin/parts';
 import { SeasonsAdmin } from '../src/components/admin/SeasonsAdmin';
@@ -644,6 +645,10 @@ function AdminScreen() {
     setError(null); setOk(null);
     try { await fn(); await reload(); setOk('تم.'); } catch (e) { setError(errorText(e)); }
   };
+  // Money and trust decisions always ask once more, showing what will happen.
+  const [confirming, setConfirming] = useState<{ title: string; message: string; label: string; danger?: boolean; run: () => Promise<void> } | null>(null);
+  const confirmAct = (title: string, message: string, label: string, run: () => Promise<void>, danger = false) =>
+    setConfirming({ title, message, label, run, danger });
 
   if (isLive && profile?.role !== 'admin') {
     return <Screen><ScreenHeader title={ar.admin.title} /><EmptyState text="هاي الصفحة للإدارة بس" icon="lock-closed-outline" /></Screen>;
@@ -712,23 +717,36 @@ function AdminScreen() {
             <Act label="ارفض" tone="no" onPress={() => act(() => reviewOwnership(o.listingId, false, 'الكود مش باين بالصورة أو الصورة مش من الحساب'))} />
           </Row>
         )))}
+        {tab === 'topups' && <UsdtUnmatched act={act} />}
         {tab === 'topups' && (q.topups.length === 0 ? <EmptyState text="ما في طلبات شحن" icon="arrow-down-circle-outline" /> : q.topups.map((t) => (
           <Row key={t.id} title={t.user} sub={`${t.method} • ${ar.admin.ref}: ${t.ref} • ${t.when}`} amount={t.amount}>
             {t.proofPath && <ProofImage path={t.proofPath} />}
-            <Act label={ar.admin.approve} tone="ok" onPress={() => act(() => reviewTopup(t.id, true))} />
-            <Act label={ar.admin.reject} tone="no" onPress={() => act(() => reviewTopup(t.id, false))} />
+            <Act label={ar.admin.approve} tone="ok" onPress={() => confirmAct(`تعتمد شحن ${usd(t.amount)}؟`,
+              `لـ ${t.user}. تأكد إنه المبلغ وصل فعلاً بكشف الحساب أو المحفظة، مش من الصورة بس. بينضاف ${usd(t.amount)} ناقص عمولة الشحن.`,
+              'اعتمد', () => reviewTopup(t.id, true))} />
+            <Act label={ar.admin.reject} tone="no" onPress={() => confirmAct('ترفض طلب الشحن؟', `${t.user} • ${usd(t.amount)}`, 'ارفض',
+              () => reviewTopup(t.id, false), true)} />
           </Row>
         )))}
         {tab === 'withdrawals' && (q.withdrawals.length === 0 ? <EmptyState text="ما في طلبات سحب" icon="arrow-up-circle-outline" /> : q.withdrawals.map((w) => (
-          <WithdrawalRow key={w.id} w={w} methodName={methodName} onPay={(ref) => act(() => decideWithdrawal(w.id, true, ref))}
-            onReject={() => act(() => decideWithdrawal(w.id, false))} />
+          <WithdrawalRow key={w.id} w={w} methodName={methodName}
+            onPay={(ref) => confirmAct(`حوّلت ${usd(w.amount - w.fee)} لـ ${w.user}؟`,
+              `على ${methodName(w.method)}: ${w.address}. اكبس «تم التحويل» بس بعد ما يكون التحويل طلع فعلاً.`,
+              'تم التحويل', () => decideWithdrawal(w.id, true, ref))}
+            onReject={() => confirmAct('ترفض طلب السحب؟', `${w.user} • ${usd(w.amount)}. المبلغ بيرجع لمحفظته.`, 'ارفض',
+              () => decideWithdrawal(w.id, false), true)} />
         )))}
         {tab === 'verify' && (verifs.length === 0 ? <EmptyState text="ما في طلبات توثيق" icon="id-card-outline" /> : verifs.map((v) => (
-          <VerificationCard key={v.storeId} v={v} onDecide={(a) => act(() => reviewVerification(v.storeId, a))} />
+          <VerificationCard key={v.storeId} v={v} onDecide={(a) => confirmAct(a ? 'توثّق هالمتجر بالهوية؟' : 'ترفض التوثيق؟',
+            'المتجر الموثّق بيقدر يبيع الحسابات الغالية والنوادر.', a ? 'وثّق' : 'ارفض', () => reviewVerification(v.storeId, a), !a)} />
         )))}
         {tab === 'stores' && (apps.length === 0 ? <EmptyState text="ما في طلبات متاجر" icon="storefront-outline" /> : apps.map((a) => (
           <ApplicationCard key={a.id} a={a} onDecide={(approve, note) => act(() => reviewApplication(a.id, approve, note))} />
         )))}
+        <ConfirmDialog visible={!!confirming} danger={confirming?.danger} title={confirming?.title ?? ''}
+          message={confirming?.message} confirmLabel={confirming?.label ?? 'تأكيد'}
+          onCancel={() => setConfirming(null)}
+          onConfirm={() => { const c = confirming!; setConfirming(null); act(c.run); }} />
         {tab === 'seasons' && <SeasonsAdmin act={act} />}
         {tab === 'bans' && <BansAdmin act={act} />}
         {tab === 'agents' && <AgentsAdmin act={act} />}
