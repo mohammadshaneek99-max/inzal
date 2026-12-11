@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { Animated, Easing, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
@@ -189,3 +189,33 @@ export const styles = StyleSheet.create({
   pill: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 4, alignSelf: 'flex-start' },
   rating: { flexDirection: 'row', alignItems: 'center', gap: 4 },
 });
+
+/**
+ * An amount that counts to its new value (about half a second, easing out) instead of jumping,
+ * like the wallet in Apple's apps. Screen readers get the final value straight away.
+ */
+export function CountingMoney({ value, size = 40, color = colors.gold }: { value: number; size?: number; color?: string }) {
+  useCurrency();
+  const [shown, setShown] = useState(value);
+  const from = useRef(value);
+  useEffect(() => {
+    const start = from.current;
+    if (start === value) return;
+    let frame = 0;
+    const t0 = Date.now();
+    const tick = () => {
+      const p = Math.min(1, (Date.now() - t0) / 550);
+      const v = start + (value - start) * (1 - Math.pow(1 - p, 3));
+      setShown(p < 1 ? v : value);
+      from.current = p < 1 ? v : value;
+      if (p < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [value]);
+  return (
+    <View accessible accessibilityLabel={money(value)}>
+      <Num size={size} color={color}>{money(shown)}</Num>
+    </View>
+  );
+}

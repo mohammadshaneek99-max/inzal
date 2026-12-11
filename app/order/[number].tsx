@@ -20,6 +20,7 @@ import { colors, radius, space } from '../../src/theme';
 import { formatCountdown, useCountdown } from '../../src/lib/useCountdown';
 import { pickMedia, signedUrls, uploadFile, type Picked } from '../../src/lib/upload';
 import { useCurrency } from '../../src/lib/currency';
+import { SkeletonDetail } from '../../src/components/Skeleton';
 
 function Stepper({ stages }: { stages: Stage[] }) {
   return (
@@ -204,7 +205,7 @@ function OrderScreen() {
     return (
       <Screen>
         <ScreenHeader title={ar.order.title} />
-        {loading ? <Label color={colors.muted} align="center">...</Label>
+        {loading ? <SkeletonDetail />
           : loadError != null ? (
             <View style={{ gap: space(3) }}>
               <EmptyState text={errorText(loadError)} icon="cloud-offline-outline" />

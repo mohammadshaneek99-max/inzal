@@ -11,6 +11,7 @@ import { errorText } from '../../src/lib/errors';
 import { useQuery } from '../../src/lib/useQuery';
 import { colors, radius, space } from '../../src/theme';
 import { useCurrency } from '../../src/lib/currency';
+import { SkeletonRows } from '../../src/components/Skeleton';
 
 const statusLabel: Record<string, { text: string; tone: 'success' | 'gold' | 'primary' }> = {
   active: { text: 'منشور', tone: 'success' }, paused: { text: 'موقوف مؤقتاً', tone: 'gold' },
@@ -36,6 +37,7 @@ function MyListingsScreen() {
       <Button label="منتج جديد" icon="add-circle" variant="gold" onPress={() => router.push('/seller/new')} />
       {error && <Label size={13} color={colors.danger} align="center" style={{ marginTop: space(3) }}>{error}</Label>}
       <View style={{ gap: space(3), marginTop: space(4) }}>
+        {loading && rows.length === 0 && <SkeletonRows />}
         {!loading && rows.length === 0 && <EmptyState text="ما نشرت ولا منتج لسا" icon="cube-outline" />}
         {rows.map((l) => {
           const st = statusLabel[l.status] ?? { text: l.status, tone: 'primary' as const };

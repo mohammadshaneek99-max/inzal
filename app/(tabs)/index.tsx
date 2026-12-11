@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { Card, IconButton, Label, Num, Pill, Rating, Screen, SectionTitle, VerifiedBadge, money } from '../../src/components/ui';
+import { Card, IconButton, Label, Num, Pill, Rating, Screen, SectionTitle, VerifiedBadge, money, CountingMoney } from '../../src/components/ui';
 import { emptyWallet, fetchOffers, fetchTopStores, lastSeenText, fetchWallet, type ListingCardData } from '../../src/data/api';
 import { ListingCard } from '../../src/components/ListingCard';
 import { categoryIcons, categoryOrder, type CategoryKey } from '../../src/data/mock';
@@ -70,7 +70,7 @@ export default function Home() {
       {showBalance ? <Pressable accessibilityRole="button" accessibilityLabel={`${ar.home.myBalance} ${money(wallet.available)}`}
         onPress={() => router.push('/wallet')} style={styles.balance}>
         <Image source={require('../../assets/x/wallet.png')} style={{ width: 30, height: 30 }} contentFit="contain" />
-        <Num size={18} color={colors.gold}>{money(wallet.available)}</Num>
+        <CountingMoney value={wallet.available} size={18} />
         <Ionicons name="chevron-back" size={18} color={colors.muted} />
       </Pressable> : (
         <Pressable accessibilityRole="button" onPress={() => router.push('/login')} style={styles.balance}>

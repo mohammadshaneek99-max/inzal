@@ -9,6 +9,7 @@ import { Screen, ScreenHeader } from '../../src/components/ui';
 import { ar } from '../../src/i18n/ar';
 import { space } from '../../src/theme';
 import { useCurrency } from '../../src/lib/currency';
+import { SkeletonRows } from '../../src/components/Skeleton';
 
 type Side = 'buy' | 'sell';
 
@@ -33,7 +34,7 @@ export default function OrdersScreen() {
         options={[{ key: 'buy', label: ar.orders.buying }, { key: 'sell', label: ar.orders.selling, badge: waiting }]} />
       <View style={{ gap: space(3), marginTop: space(4) }}>
         {rows.length === 0
-          ? <EmptyState text={ar.orders.empty} icon="bag-handle-outline" />
+          ? (loading ? <SkeletonRows /> : <EmptyState text={ar.orders.empty} icon="bag-handle-outline" />)
           : rows.map((o) => <OrderCard key={o.number} o={o} />)}
       </View>
       <LoadMore hasMore={hasMore} loading={loading && myOrders.length > 0} onPress={loadMore} />

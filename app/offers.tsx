@@ -7,6 +7,7 @@ import { ar } from '../src/i18n/ar';
 import { useQuery } from '../src/lib/useQuery';
 import { space } from '../src/theme';
 import { useCurrency } from '../src/lib/currency';
+import { SkeletonGrid } from '../src/components/Skeleton';
 
 export default function OffersScreen() {
   useCurrency();
@@ -15,6 +16,7 @@ export default function OffersScreen() {
     <Screen>
       <ScreenHeader title={ar.home.offers} />
       {offers.length > 0 && <View style={{ alignItems: 'flex-start', marginBottom: space(3) }}><Countdown endsAt={offers[0].endsAt} /></View>}
+      {loading && offers.length === 0 && <SkeletonGrid />}
       {!loading && offers.length === 0 && <EmptyState text="ما في عروض شغّالة هلأ" icon="time-outline" />}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -space(1.5) }}>
         {offers.map((o) => (

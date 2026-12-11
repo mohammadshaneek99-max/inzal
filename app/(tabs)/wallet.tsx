@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Button, Card, Label, Num, Screen, ScreenHeader, SectionTitle, money, type IconName } from '../../src/components/ui';
+import { Button, Card, Label, Num, Screen, ScreenHeader, SectionTitle, money, type IconName, CountingMoney } from '../../src/components/ui';
 import { emptyWallet, emptyWalletSummary, fetchWallet, fetchWalletSummary } from '../../src/data/api';
 import { type LedgerItem } from '../../src/data/mock';
 import { EmptyState, SignInPrompt, useNeedsSignIn } from '../../src/components/kit';
@@ -73,7 +73,7 @@ export default function WalletScreen() {
       <Card glow style={styles.balance}>
         <Image source={require('../../assets/x/wallet.png')} style={styles.walletIcon} contentFit="contain" />
         <Label size={14} weight="bold" color={colors.textSoft}>متاح للسحب والشراء</Label>
-        <Num size={40} color={colors.gold}>{money(sum.available)}</Num>
+        <CountingMoney value={sum.available} />
         {total > sum.available && (
           <Label size={12} color={colors.muted}>{`مجموع كل أرصدتك ${money(total)}`}</Label>
         )}

@@ -17,6 +17,7 @@ import { ar } from '../../src/i18n/ar';
 import { colors, radius, space } from '../../src/theme';
 import { useCurrency } from '../../src/lib/currency';
 import { countryName } from '../../src/data/countries';
+import { SkeletonGrid } from '../../src/components/Skeleton';
 
 function Stat({ value, label, icon }: { value: string; label: string; icon: React.ComponentProps<typeof Ionicons>['name'] }) {
   return (
@@ -77,6 +78,7 @@ export default function StoreScreen() {
       <View style={styles.grid}>
         {items.map((item) => <View key={item.id} style={styles.cell}><ListingCard item={item} width="100%" /></View>)}
       </View>
+      {loading && items.length === 0 && <SkeletonGrid />}
       <LoadMore hasMore={hasMore} loading={loading && items.length > 0} onPress={loadMore} />
       {!loading && items.length === 0 && <EmptyState text="ما في منتجات معروضة هسه" icon="cube-outline" />}
       {isLive && <ReportButton storeId={id} label="بلّغ عن هالمتجر" />}

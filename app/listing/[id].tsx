@@ -27,6 +27,7 @@ import { colors, radius, space } from '../../src/theme';
 import { useCurrency } from '../../src/lib/currency';
 import { useCart } from '../../src/lib/cart';
 import { popularityTypeLabel } from '../../src/data/filters';
+import { SkeletonDetail } from '../../src/components/Skeleton';
 
 /**
  * What buyers may know about this game account's past on Inzal (the Player ID itself stays
@@ -235,7 +236,7 @@ function ListingScreen() {
   if (!l) {
     return (
       <Screen><ScreenHeader title="" />
-        {loading ? <Label color={colors.muted} align="center">...</Label> : <EmptyState text="المنتج مش متوفر" icon="cube-outline" />}
+        {loading ? <SkeletonDetail /> : <EmptyState text="المنتج مش متوفر" icon="cube-outline" />}
       </Screen>
     );
   }

@@ -10,6 +10,7 @@ import { ar } from '../src/i18n/ar';
 import { useCurrency } from '../src/lib/currency';
 import { usePaged } from '../src/lib/usePaged';
 import { colors, fonts, radius, space } from '../src/theme';
+import { SkeletonGrid } from '../src/components/Skeleton';
 
 /** Search every category at once (title and description). Filters live inside each category. */
 export default function Search() {
@@ -32,6 +33,7 @@ export default function Search() {
       <View style={styles.grid}>
         {items.map((item) => <View key={item.id} style={styles.cell}><ListingCard item={item} width="100%" /></View>)}
       </View>
+      {q.length > 0 && loading && items.length === 0 && <SkeletonGrid />}
       <LoadMore hasMore={hasMore} loading={loading && items.length > 0} onPress={loadMore} />
     </Screen>
   );

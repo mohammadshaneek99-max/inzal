@@ -17,6 +17,7 @@ import { usePaged } from '../../src/lib/usePaged';
 import { useQuery } from '../../src/lib/useQuery';
 import { colors, fonts, radius, space } from '../../src/theme';
 import { useCurrency } from '../../src/lib/currency';
+import { SkeletonGrid } from '../../src/components/Skeleton';
 
 /** Popularity: the running battle from the seasons table, with its live countdown. */
 function PopularityBattle() {
@@ -131,6 +132,7 @@ function CategoryBrowse({ k }: { k: CategoryKey }) {
           </View>
         ))}
       </View>
+      {loading && rows.length === 0 && <SkeletonGrid />}
       <LoadMore hasMore={hasMore} loading={loading && rows.length > 0} onPress={loadMore} />
       {!loading && rows.length === 0 && (
         <EmptyState text={active || filters.q ? 'ما في نتائج بهالفلاتر. جرّب توسّع البحث.' : 'ما في منتجات معروضة بهالقسم لسا'} icon="search-outline" />

@@ -6,6 +6,7 @@ import { useAuth } from '../src/lib/auth';
 import { usePaged } from '../src/lib/usePaged';
 import { StyleSheet, View } from 'react-native';
 import { space } from '../src/theme';
+import { SkeletonGrid } from '../src/components/Skeleton';
 
 /** Listings the person saved with the heart on the product page. */
 function Favorites() {
@@ -19,6 +20,7 @@ function Favorites() {
       <View style={styles.grid}>
         {items.map((item) => <View key={item.id} style={styles.cell}><ListingCard item={item} width="100%" /></View>)}
       </View>
+      {loading && items.length === 0 && <SkeletonGrid />}
       <LoadMore hasMore={hasMore} loading={loading && items.length > 0} onPress={loadMore} />
     </Screen>
   );

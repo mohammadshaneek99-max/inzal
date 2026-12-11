@@ -9,6 +9,7 @@ import { useAuth } from '../../src/lib/auth';
 import { useQuery } from '../../src/lib/useQuery';
 import { ar } from '../../src/i18n/ar';
 import { colors, radius, space } from '../../src/theme';
+import { SkeletonRows } from '../../src/components/Skeleton';
 
 export default function ChatsScreen() {
   const { session } = useAuth();
@@ -20,6 +21,7 @@ export default function ChatsScreen() {
       <ScreenHeader title={ar.chats.title} back={false} />
       {needsSignIn ? <SignInPrompt text="سجّل دخولك عشان تشوف محادثاتك" /> : <>
       <ErrorRetry error={error} onRetry={reload} />
+      {!error && loading && conversations.length === 0 && <SkeletonRows />}
       {!error && !loading && conversations.length === 0 && <EmptyState text="ما في محادثات لسا. بتقدر تسأل أي بائع من صفحة المنتج." icon="chatbubbles-outline" />}
       <View style={{ gap: space(2) }}>
         {conversations.map((c) => (
