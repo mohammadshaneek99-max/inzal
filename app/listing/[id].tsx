@@ -15,7 +15,7 @@ import {
   type AdminListingHistory, type ListingDetail, type RareItem,
 } from '../../src/data/api';
 import { gunLabel, linkLabels, type LinkKind } from '../../src/data/filters';
-import { CollectionBadge, GunsBadge, MythicBadge, RareTag } from '../../src/components/Badges';
+import { CollectionBadge, GunsBadge, RareTag } from '../../src/components/Badges';
 import { rankNames } from '../../src/data/mock';
 import { ar } from '../../src/i18n/ar';
 import { useAuth } from '../../src/lib/auth';
@@ -336,7 +336,6 @@ function ListingScreen() {
         <Label size={17} weight="heavy" style={styles.h}>المواصفات</Label>
         <View style={styles.tags}>
           <CollectionBadge level={s.collection} />
-          {s.mythic > 0 && <MythicBadge count={s.mythic} />}
           {(s.upgradedGuns > 0 || s.maxedGuns > 0) && <GunsBadge upgraded={s.upgradedGuns} maxed={s.maxedGuns} />}
         </View>
         {rareItems.length > 0 && (
@@ -513,7 +512,7 @@ const styles = StyleSheet.create({
   specs: { flexDirection: 'row', flexWrap: 'wrap', gap: space(2) },
   spec: { width: '48.5%', gap: space(1), paddingVertical: space(3) },
   specTop: { flexDirection: 'row', alignItems: 'center', gap: space(2) },
-  linkRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 4, borderTopWidth: 1, borderColor: colors.line },
+  linkRow: { flexDirection: 'row', alignItems: 'center', gap: space(3), paddingVertical: 4, borderTopWidth: 1, borderColor: colors.line },
   row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   stats: { flexDirection: 'row', gap: space(2) },
   stat: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: space(2), borderRadius: radius.md, backgroundColor: colors.surface },

@@ -5,7 +5,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Card, IconButton, Label, Num, Pill, Rating, Screen, SectionTitle, VerifiedBadge, money } from '../../src/components/ui';
 import { emptyWallet, fetchOffers, fetchTopStores, lastSeenText, fetchWallet, type ListingCardData } from '../../src/data/api';
-import { Countdown, ListingCard } from '../../src/components/ListingCard';
+import { ListingCard } from '../../src/components/ListingCard';
 import { categoryIcons, categoryOrder, type CategoryKey } from '../../src/data/mock';
 import { useAuth } from '../../src/lib/auth';
 import { isLive } from '../../src/lib/supabase';
@@ -109,7 +109,7 @@ export default function Home() {
       </>}
 
       {offers.length > 0 && <>
-      <SectionTitle title={ar.home.offers} leading={<Countdown endsAt={offers[0].endsAt} />}
+      <SectionTitle title={ar.home.offers}
         action={ar.wallet.seeAll} onAction={() => router.push('/offers')} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -space(4) }}
         contentContainerStyle={{ paddingHorizontal: space(4), gap: space(3) }}>

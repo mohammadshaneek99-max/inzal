@@ -119,7 +119,10 @@ export function StatChip({ icon, value, label }: { icon: keyof typeof Ionicons.g
     <Frame tier={plain} compact>
       <Ionicons name={icon} size={11} color={colors.textSoft} />
       <Num size={12} color={colors.text}>{value}</Num>
-      <Label size={11} color={colors.textSoft}>{label}</Label>
+      {/* Latin labels (X) use the number font so they sit on the same line as the count. */}
+      {/^[A-Za-z]+$/.test(label)
+        ? <Num size={12} color={colors.textSoft}>{label}</Num>
+        : <Label size={11} color={colors.textSoft}>{label}</Label>}
     </Frame>
   );
 }
