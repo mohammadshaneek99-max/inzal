@@ -6,7 +6,7 @@ import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { Chip, ConfirmDialog, EmptyState, Field, LoadMore, requireAuth } from '../src/components/kit';
 import { Card, Label, Num, Pill, Screen, ScreenHeader, Toggle, usd } from '../src/components/ui';
 import {
-  adminSearchListings, adminSetupTelegram, fetchAdminCategories, adminSetCategory, adminSetCategoryActive, fetchAuditLog, type AdminCategory, type AuditEntry, adminSearchStores, adminSetCliqAlias, fetchCliqDeposit, fetchOwnershipQueue, fetchPlayerIdConflicts, fetchAdminStats, adminSearchUsers, adminSetUserBanned, adminBanScammer, fetchAdminTickets, setStoreTier, promoteListing,
+  adminSearchListings, adminSetupTelegram, fetchAdminCategories, adminSetCategory, adminSetCategoryActive, adminSetCategoryHold, fetchAuditLog, type AdminCategory, type AuditEntry, adminSearchStores, adminSetCliqAlias, fetchCliqDeposit, fetchOwnershipQueue, fetchPlayerIdConflicts, fetchAdminStats, adminSearchUsers, adminSetUserBanned, adminBanScammer, fetchAdminTickets, setStoreTier, promoteListing,
   type AdminStats, type AdminUser, type AdminTicket, reviewOwnership, type OwnershipReview, type PlayerIdConflict, setStoreCountry, type AdminStore, adminSetPaymentMethod, adminUpdateListing, decideWithdrawal, fetchAdminQueues, fetchApplications,
   fetchFxRates, fetchPaymentMethods, fetchVerifications, docTypeNames, revealNationalId, reviewApplication, reviewTopup, reviewVerification,
   setFxRate, fetchFxPinned, unpinFxRate, fetchRareItems, saveRareItem, type AdminListing, type Application, type PaymentMethod, type RareItem, type Verification,
@@ -18,7 +18,7 @@ import { errorText } from '../src/lib/errors';
 import { isLive } from '../src/lib/supabase';
 import { AdminMfaGate } from '../src/components/AdminMfaGate';
 import { AgentsAdmin } from '../src/components/admin/AgentsAdmin';
-import { Switches } from '../src/components/admin/Switches';
+import { MoneyRules, Switches } from '../src/components/admin/Switches';
 import { Health } from '../src/components/admin/Health';
 import { BansAdmin } from '../src/components/admin/BansAdmin';
 import { MetroAdmin } from '../src/components/admin/MetroAdmin';
@@ -315,10 +315,10 @@ function TelegramSetup() {
   );
 }
 
-function CategoryEditor({ c, onSave, onToggle }: { c: AdminCategory; onSave: (c: AdminCategory) => void; onToggle: (active: boolean) => void }) {
+function CategoryEditor({ c, onSave, onToggle }: { c: AdminCategory; onSave: (c: AdminCategory, holdDays: number) => void; onToggle: (active: boolean) => void }) {
   const [v, setV] = useState({
     commission: String(Math.round(c.commission * 1000) / 10), accept: String(c.acceptMinutes), deliver: String(c.deliverMinutes),
-    confirm: String(c.autoConfirmMinutes), warranty: String(c.warrantyDays),
+    confirm: String(c.autoConfirmMinutes), warranty: String(c.warrantyDays), hold: String(c.holdDays),
   });
   const [asking, setAsking] = useState(false);
   const [askToggle, setAskToggle] = useState(false);
@@ -333,15 +333,15 @@ function CategoryEditor({ c, onSave, onToggle }: { c: AdminCategory; onSave: (c:
         <Label size={15} weight="heavy" style={{ flex: 1 }}>{c.name}</Label>
         <Label size={12} weight="heavy" color={c.active ? colors.success : colors.danger}>{c.active ? 'يعمل' : 'متوقف'}</Label>
       </View>
-      <Label size={11} color={colors.muted}>{`أرباح البائع تبقى معلّقة ${c.holdDays} يوماً بعد اكتمال الطلب (تتضاعف للمتجر الجديد).`}</Label>
       <View style={styles.grid}>
         <View style={styles.cell}><Field label="العمولة %" keyboardType="decimal-pad" value={v.commission} onChangeText={set('commission')} /></View>
         <View style={styles.cell}><Field label="مهلة القبول (دقيقة)" keyboardType="number-pad" value={v.accept} onChangeText={set('accept')} /></View>
         <View style={styles.cell}><Field label="مهلة التسليم (دقيقة)" keyboardType="number-pad" value={v.deliver} onChangeText={set('deliver')} /></View>
         <View style={styles.cell}><Field label="مدة الفحص (دقيقة)" keyboardType="number-pad" value={v.confirm} onChangeText={set('confirm')} /></View>
         <View style={styles.cell}><Field label="الضمان الافتراضي (يوم)" keyboardType="number-pad" value={v.warranty} onChangeText={set('warranty')} /></View>
+        <View style={styles.cell}><Field label="تعليق الأرباح (يوم)" keyboardType="number-pad" value={v.hold} onChangeText={set('hold')} /></View>
       </View>
-      <Label size={11} color={colors.muted}>العمولة 0-30%، القبول 5-1440، التسليم 10-10080، الفحص 30-20160 دقيقة، الضمان 0-90 يوماً. يسري التغيير على الطلبات الجديدة فقط.</Label>
+      <Label size={11} color={colors.muted}>العمولة 0-30%، القبول 5-1440، التسليم 10-10080، الفحص 30-20160 دقيقة، الضمان 0-90 يوماً، تعليق الأرباح 0-90 يوماً (يتضاعف للمتجر الجديد). يسري التغيير على الطلبات الجديدة فقط.</Label>
       <View style={styles.acts}>
         <Act label="حفظ" tone="ok" onPress={() => setAsking(true)} />
         <Act label={c.active ? 'إيقاف القسم' : 'تشغيل القسم'} tone={c.active ? 'no' : 'plain'} onPress={() => setAskToggle(true)} />
@@ -350,8 +350,8 @@ function CategoryEditor({ c, onSave, onToggle }: { c: AdminCategory; onSave: (c:
         message={c.active ? 'تختفي منتجاته من التطبيق، ولا يُنشر فيه ولا يُشترى منه. الطلبات الجارية تكمل كالمعتاد.' : 'تعود منتجاته إلى الظهور ويُفتح النشر والشراء فيه.'}
         onCancel={() => setAskToggle(false)} onConfirm={() => { setAskToggle(false); onToggle(!c.active); }} />
       <ConfirmDialog visible={asking} title={`تغيّر إعدادات ${c.name}؟`} confirmLabel="احفظ"
-        message={`العمولة ${v.commission}% • القبول ${v.accept} د • التسليم ${v.deliver} د • الفحص ${v.confirm} د • الضمان ${v.warranty} يوم`}
-        onCancel={() => setAsking(false)} onConfirm={() => { setAsking(false); onSave(next); }} />
+        message={`العمولة ${v.commission}% • القبول ${v.accept} د • التسليم ${v.deliver} د • الفحص ${v.confirm} د • الضمان ${v.warranty} يوم • تعليق الأرباح ${v.hold} يوم`}
+        onCancel={() => setAsking(false)} onConfirm={() => { setAsking(false); onSave(next, Math.round(Number(v.hold) || 0)); }} />
     </Card>
   );
 }
@@ -361,15 +361,15 @@ function CategoriesAdmin({ act }: { act: (fn: () => Promise<void>) => Promise<vo
   return (
     <View style={{ gap: space(3) }}>
       {cats.length === 0 && <EmptyState text="لا توجد أقسام" icon="grid-outline" />}
-      {cats.map((c) => <CategoryEditor key={`${c.slug}:${c.active}:${c.commission}:${c.acceptMinutes}:${c.deliverMinutes}:${c.autoConfirmMinutes}:${c.warrantyDays}`} c={c}
-        onSave={(x) => act(async () => { await adminSetCategory(x); await reload(); })}
+      {cats.map((c) => <CategoryEditor key={`${c.slug}:${c.active}:${c.holdDays}:${c.commission}:${c.acceptMinutes}:${c.deliverMinutes}:${c.autoConfirmMinutes}:${c.warrantyDays}`} c={c}
+        onSave={(x, hold) => act(async () => { await adminSetCategory(x); if (hold !== c.holdDays) await adminSetCategoryHold(c.slug, hold); await reload(); })}
         onToggle={(a) => act(async () => { await adminSetCategoryActive(c.slug, a); await reload(); })} />)}
     </View>
   );
 }
 
 const auditLabels: Record<string, string> = {
-  'category.settings': 'إعدادات قسم', 'category.active': 'تشغيل أو إيقاف قسم', 'switch.set': 'مفتاح طوارئ', 'fraud.freeze': 'تجميد بسبب بلاغ احتيال', 'store.tier': 'فئة متجر', 'store.country': 'دولة متجر', 'user.banned': 'حظر مستخدم', 'user.unbanned': 'فك حظر',
+  'category.settings': 'إعدادات قسم', 'category.active': 'تشغيل أو إيقاف قسم', 'switch.set': 'مفتاح طوارئ', 'setting.set': 'قاعدة مال', 'category.hold': 'مدة تعليق الأرباح', 'fraud.freeze': 'تجميد بسبب بلاغ احتيال', 'store.tier': 'فئة متجر', 'store.country': 'دولة متجر', 'user.banned': 'حظر مستخدم', 'user.unbanned': 'فك حظر',
   'dispute.resolve': 'حكم نزاع', 'withdrawal.paid': 'سحب مدفوع', 'withdrawal.reject': 'رفض سحب', 'topup.auto_approve': 'شحن تلقائي',
   'topups.approved': 'قبول شحن', 'topups.rejected': 'رفض شحن', 'store_applications.approved': 'قبول متجر', 'store_applications.rejected': 'رفض متجر',
   'listing_ownership.approved': 'قبول ملكية', 'listing_ownership.rejected': 'رفض ملكية', 'listing.moderate': 'تعديل منتج', 'report.decide': 'قرار بلاغ',
@@ -778,6 +778,7 @@ function AdminScreen() {
         {tab === 'rares' && <RaresAdmin act={act} />}
         {tab === 'metro' && <MetroAdmin act={act} />}
         {tab === 'methods' && <Switches act={act} />}
+        {tab === 'methods' && <MoneyRules act={act} />}
         {tab === 'methods' && <TelegramSetup />}
         {tab === 'methods' && <CliqAliasEditor onSave={(a) => act(() => adminSetCliqAlias(a))} />}
         {tab === 'methods' && methods.map((m) => <MethodEditor key={m.key} m={m} onSave={(x) => act(() => adminSetPaymentMethod(x))} />)}

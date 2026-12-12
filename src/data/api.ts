@@ -2443,3 +2443,16 @@ export async function fetchAdminHealth(): Promise<AdminHealth | null> {
     databaseBytes: Number(d.database_bytes ?? 0), databaseLimit: Number(d.database_limit_bytes ?? 1),
   };
 }
+
+// ---------------------------------------------------------------------------
+// Admin: money rules the owner tunes from the panel.
+// ---------------------------------------------------------------------------
+export type AdminSetting = { key: string; value: number };
+export async function fetchAdminSettings(): Promise<AdminSetting[]> {
+  if (!isLive) return [{ key: 'cross_method_fee_percent', value: 2 }, { key: 'withdraw_daily_limit', value: 10000 }];
+  const { data, error } = await db().rpc('admin_settings');
+  if (error) throw error;
+  return (data ?? []).map((r: Record<string, any>) => ({ key: r.key as string, value: Number(r.value) }));
+}
+export const adminSetSetting = (key: string, value: number) => rpc('admin_set_setting', { p_key: key, p_value: value });
+export const adminSetCategoryHold = (slug: string, days: number) => rpc('admin_set_category_hold', { p_slug: slug, p_days: days });

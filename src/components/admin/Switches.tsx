@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { adminSetSwitch, fetchPlatformStatus, openPlatform, type SwitchKey } from '../../data/api';
+import { adminSetSetting, adminSetSwitch, fetchAdminSettings, fetchPlatformStatus, openPlatform, type AdminSetting, type SwitchKey } from '../../data/api';
 import { useQuery } from '../../lib/useQuery';
 import { colors, space } from '../../theme';
 import { ConfirmDialog, Field } from '../kit';
@@ -46,6 +46,42 @@ export function Switches({ act }: { act: (fn: () => Promise<void>) => Promise<vo
         onConfirm={() => { const k = asking; setAsking(null); if (k) act(async () => { await adminSetSwitch(k, !paused, paused ? null : note.trim() || null); await reload(); }); }}>
         {!paused && <Field label="ملاحظة تظهر للمستخدمين (اختياري)" value={note} onChangeText={setNote} placeholder="مثلاً: صيانة حتى الساعة 6 مساءً" />}
       </ConfirmDialog>
+    </Card>
+  );
+}
+
+const settingRows: Record<string, { name: string; unit: string; hint: string }> = {
+  withdraw_daily_limit: { name: 'الحد اليومي للسحب لكل مستخدم', unit: '$', hint: 'من 20 إلى 1,000,000 دولار خلال 24 ساعة.' },
+  cross_method_fee_percent: { name: 'رسم السحب بطريقة مختلفة (للتاجر)', unit: '%', hint: 'من 0 إلى 10. يُطبَّق على التاجر الذي يسحب بطريقة غير التي دفع بها أغلب زبائنه. صفر يلغيه.' },
+};
+
+function SettingRow({ s, onSave }: { s: AdminSetting; onSave: (v: number) => void }) {
+  const [v, setV] = useState(String(s.value));
+  const [asking, setAsking] = useState(false);
+  const row = settingRows[s.key];
+  const n = Number(v.replace(',', '.'));
+  const dirty = Number.isFinite(n) && n !== s.value;
+  if (!row) return null;
+  return (
+    <View style={{ gap: space(2) }}>
+      <Field label={`${row.name} (${row.unit})`} keyboardType="decimal-pad" value={v} onChangeText={setV} />
+      <Label size={11} color={colors.muted}>{row.hint}</Label>
+      <Button size="sm" variant={dirty ? 'success' : 'secondary'} label="حفظ" onPress={dirty ? () => setAsking(true) : undefined} />
+      <ConfirmDialog visible={asking} title={`تغيير «${row.name}»؟`} message={`من ${s.value}${row.unit} إلى ${n}${row.unit}. يسري فوراً على الطلبات الجديدة.`}
+        confirmLabel="احفظ" onCancel={() => setAsking(false)} onConfirm={() => { setAsking(false); onSave(n); }} />
+    </View>
+  );
+}
+
+/** Money rules the owner tunes himself: limits and fees. */
+export function MoneyRules({ act }: { act: (fn: () => Promise<void>) => Promise<void> }) {
+  const { data: settings, reload } = useQuery(fetchAdminSettings, [] as AdminSetting[]);
+  if (settings.length === 0) return null;
+  return (
+    <Card style={{ gap: space(3) }}>
+      <Label size={15} weight="heavy">قواعد المال</Label>
+      {settings.map((s) => <SettingRow key={`${s.key}:${s.value}`} s={s} onSave={(v) => act(async () => { await adminSetSetting(s.key, v); await reload(); })} />)}
+      <Label size={11} color={colors.muted}>العمولات والمهل ومدة تعليق الأرباح لكل قسم في «إعدادات الأقسام». رسوم وحدود كل طريقة دفع في البطاقات أدناه.</Label>
     </Card>
   );
 }
