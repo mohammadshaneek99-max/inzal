@@ -143,7 +143,7 @@ function VerificationCard({ v, onDecide }: { v: Verification; onDecide: (approve
 }
 
 /** Stores: search, and change a store's country (local Jordan vs international). */
-function StoresAdmin({ act }: { act: (fn: () => Promise<void>) => Promise<void> }) {
+function StoresAdmin({ act, onUser }: { act: (fn: () => Promise<void>) => Promise<void>; onUser: (id: string) => void }) {
   const [q, setQ] = useState('');
   const [query, setQuery] = useState('');
   const { data: rows, reload } = useQuery(() => adminSearchStores(query), [] as AdminStore[], [query]);
@@ -169,6 +169,7 @@ function StoresAdmin({ act }: { act: (fn: () => Promise<void>) => Promise<void> 
                 </View>
               </View>
             </Pressable>
+            {s.ownerId && <Act label="ملف صاحب المتجر الكامل" tone="plain" onPress={() => onUser(s.ownerId!)} />}
             {editing === s.id ? (
               <View style={{ gap: space(2) }}>
                 <Label size={13} weight="bold" color={colors.textSoft}>اختر البلد الجديد</Label>
@@ -872,7 +873,7 @@ function AdminScreen() {
         {tab === 'users' && <UsersAdmin act={act} />}
         {tab === 'support' && <SupportAdmin />}
         {tab === 'reports' && <ReportsAdmin act={act} />}
-        {tab === 'shops' && <StoresAdmin act={act} />}
+        {tab === 'shops' && <StoresAdmin act={act} onUser={setViewUser} />}
         {tab === 'listings' && <ListingsAdmin act={act} />}
         {tab === 'rares' && <RaresAdmin act={act} />}
         {tab === 'metro' && <MetroAdmin act={act} />}

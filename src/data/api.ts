@@ -1544,6 +1544,41 @@ export async function adminFetchPicks(): Promise<ListingCardData[]> {
   return (data ?? []).map((l) => toCard(l as Record<string, any>));
 }
 
+export type AdminUserExtra = {
+  ledger: { kind: string; bucket: string; amount: number; at: string }[];
+  topups: { ref: string; method: string; amount: number; local: number | null; status: string; reason: string | null; at: string }[];
+  withdrawals: { ref: string; method: string | null; amount: number; fee: number; status: string; to: string; reason: string | null; at: string }[];
+  payout: { method: string | null; to: string; since: string } | null;
+  referral: { code: string | null; invitedBy: { id: string; name: string } | null; invited: number };
+  tickets: { id: string; number: string; subject: string; status: string; at: string }[];
+  reviewsWritten: number;
+  store: null | {
+    id: string; name: string; owner: boolean; badge: StoreBadge | null; bio: string | null; created: string; reviews: number;
+    disputed: number; completed: number; listings: { active: number; paused: number; sold: number }; openOrders: number;
+    team: { id: string; name: string; since: string }[];
+  };
+};
+export async function adminUserExtra(userId: string): Promise<AdminUserExtra> {
+  const { data, error } = await db().rpc('admin_user_extra', { p_user: userId });
+  if (error) throw error;
+  const d = data as Record<string, any>;
+  const s = d.store as Record<string, any> | null;
+  return {
+    ledger: (d.ledger ?? []).map((x: Record<string, any>) => ({ ...x, amount: Number(x.amount) })),
+    topups: (d.topups ?? []).map((x: Record<string, any>) => ({ ...x, amount: Number(x.amount), local: x.local == null ? null : Number(x.local) })),
+    withdrawals: (d.withdrawals ?? []).map((x: Record<string, any>) => ({ ...x, amount: Number(x.amount), fee: Number(x.fee ?? 0) })),
+    payout: d.payout ?? null,
+    referral: { code: d.referral?.code ?? null, invitedBy: d.referral?.invited_by ?? null, invited: d.referral?.invited ?? 0 },
+    tickets: d.tickets ?? [],
+    reviewsWritten: d.reviews_written ?? 0,
+    store: s ? {
+      id: s.id, name: s.name, owner: !!s.owner, badge: s.badge ?? null, bio: s.bio ?? null, created: s.created, reviews: s.reviews ?? 0,
+      disputed: s.disputed ?? 0, completed: s.completed ?? 0, listings: s.listings, openOrders: s.open_orders ?? 0, team: s.team ?? [],
+    } : null,
+  };
+}
+export const ledgerTitle = (kind: string) => ledgerTitles[kind] ?? kind;
+
 export type StorePage = StoreCard & { status: string; bio: string | null; cover: string | null; ownerId: string };
 export async function fetchStore(id: string): Promise<{ store: StorePage | null }> {
   if (!isLive) {
@@ -1674,17 +1709,17 @@ const demoRares: RareItem[] = [
   { key: 'joker_backpack', name: 'حقيبة الجوكر', image: null },
 ];
 let rareCache: RareItem[] | null = null;
-export type AdminStore = { id: string; name: string; slug: string; country: string; idVerified: boolean; status: string; tier: string };
+export type AdminStore = { id: string; name: string; slug: string; country: string; idVerified: boolean; status: string; tier: string; ownerId?: string };
 /** Stores by name or link, for the admin «المتاجر» tab. */
 export async function adminSearchStores(q: string): Promise<AdminStore[]> {
   if (!isLive) return [{ id: 'demo', name: 'متجر النخبة', slug: 'nakhba', country: 'SA', idVerified: false, status: 'active', tier: 'verified' }];
-  let query = db().from('stores').select('id, name, slug, country, id_verified, status, tier').order('created_at', { ascending: false }).limit(30);
+  let query = db().from('stores').select('id, name, slug, country, id_verified, status, tier, owner_id').order('created_at', { ascending: false }).limit(30);
   const term = q.trim().replace(/[%,()]/g, '');
   if (term) query = query.or(`name.ilike.%${term}%,slug.ilike.%${term}%`);
   const { data, error } = await query;
   if (error) throw error;
   return (data ?? []).map((r: Record<string, any>) => ({
-    id: r.id, name: r.name, slug: r.slug, country: r.country ?? 'JO', idVerified: !!r.id_verified, status: r.status, tier: r.tier,
+    id: r.id, name: r.name, slug: r.slug, country: r.country ?? 'JO', idVerified: !!r.id_verified, status: r.status, tier: r.tier, ownerId: r.owner_id,
   }));
 }
 export const setStoreCountry = (storeId: string, country: string) =>
