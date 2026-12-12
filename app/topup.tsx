@@ -51,7 +51,7 @@ function FeeCalculator() {
       <Label size={15} weight="heavy">كم تريد أن يصل إلى محفظتك؟</Label>
       <Field icon="wallet-outline" keyboardType="decimal-pad" placeholder="مثلاً 50" value={want} onChangeText={setWant} />
       {n > 0 && <Label size={14} weight="bold">{`حوّل \u2066$${grossForNet(n).toFixed(2)}\u2069 (منها \u2066$${(grossForNet(n) - n).toFixed(2)}\u2069 عمولة شحن)`}</Label>}
-      <Label size={12} color={colors.muted}>عمولة الشحن: نصف دولار لما دون 10$، ودولار عن كل 100$. تبقى أسعار المنتجات كما هي تماماً.</Label>
+      <Label size={12} color={colors.muted}>عمولة الشحن: نصف دولار لما دون ⁦$10⁩، ودولار عن كل ⁦$100⁩. تبقى أسعار المنتجات كما هي تماماً.</Label>
     </Card>
   );
 }
@@ -582,7 +582,7 @@ function Topup() {
               <Label size={14} weight="bold">{m.name}</Label>
               <Label size={12} color={colors.muted}>
                 {m.active && m.topup
-                  ? `${m.topupFeePercent > 0 ? `عمولة ${m.topupFeePercent}%` : 'عمولة نصف دولار لما دون $10، ودولار عن كل $100'} • الحد الأدنى للشحن \u2066$${m.topupMin}\u2069${m.eta ? ` • ${m.eta}` : ''}`
+                  ? `${m.topupFeePercent > 0 ? `عمولة ${m.topupFeePercent}%` : 'عمولة نصف دولار لما دون \u2066$10\u2069، ودولار عن كل \u2066$100\u2069'} • الحد الأدنى للشحن \u2066$${m.topupMin}\u2069${m.eta ? ` • ${m.eta}` : ''}`
                   : m.note ?? 'قريباً'}
               </Label>
             </View>
