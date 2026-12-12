@@ -1129,7 +1129,7 @@ function describeNotification(kind: string, p: Record<string, any>): { title: st
     case 'verification_update': return p.approved
       ? { title: 'وُثّقت هويتك', body: 'أصبح بإمكانك شراء الحسابات والسحب والبيع دون حدود.', href: '/verify' }
       : { title: 'رُفض طلب التوثيق', body: p.reason ? `السبب: ${p.reason}` : 'يمكنك إرسال طلب جديد.', href: '/verify' };
-    case 'player_id_conflict': return { title: 'Player ID مكرر بين متجرين', body: 'الحساب نفسه معروض لدى بائعين. راجعه في تبويب «الملكية».', href: '/admin' };
+    case 'player_id_conflict': return { title: 'معرّف لاعب مكرر بين متجرين', body: 'الحساب نفسه معروض لدى بائعين. راجعه في تبويب «الملكية».', href: '/admin' };
     case 'ownership_update': return {
       title: p.status === 'verified' ? 'وُثّقت ملكية حسابك' : 'رُفض إثبات الملكية',
       body: `${p.title ?? ''}${p.reason ? ` — ${p.reason}` : ''}`, href: p?.listing_id ? `/seller/ownership/${p.listing_id}` : null };

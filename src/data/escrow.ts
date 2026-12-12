@@ -8,7 +8,7 @@ export type ChecklistItem = { key: string; label: string; hint: string };
 
 const accountItems: ChecklistItem[] = [
   { key: 'specs_match', label: 'المواصفات مطابقة للإعلان', hint: 'الرتبة والمستوى والبدلات والأسلحة مطابقة لما هو مكتوب.' },
-  { key: 'player_id_match', label: 'الـ Player ID مطابق', hint: 'الرقم نفسه الظاهر لك في شاشة الطلب، أي الحساب المعروض نفسه.' },
+  { key: 'player_id_match', label: 'معرّف اللاعب (ID) مطابق', hint: 'الرقم نفسه الظاهر لك في شاشة الطلب، أي الحساب المعروض نفسه.' },
   { key: 'founding_link', label: 'استلمت طريقة التأسيس (أول ربط)', hint: 'البريد أو الحساب الذي أُنشئ به الحساب أول مرة أصبح لك. هذا أهم بند ضد الاسترجاع.' },
   { key: 'social_unbound', label: 'فككت ربط فيسبوك وتويتر وجوجل الخاص بالبائع', hint: 'من إعدادات الحساب داخل اللعبة ← الربط.' },
   { key: 'seller_email_removed', label: 'أزلت بريد البائع', hint: 'لم يبقَ أي بريد للبائع مربوطاً بالحساب.' },
