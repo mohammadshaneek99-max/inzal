@@ -16,12 +16,15 @@ export function useCountdown(deadline: string | null | undefined) {
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
-/** 3:04:05 under a day, "2 يوم 03:04" beyond. */
+const days = (d: number) => (d === 2 ? 'يومان' : d <= 10 ? `${d} أيام` : `${d} يوماً`);
+
+/** 03:04:05 under a day, «يوم و03:04» for one day, «يومان» / «12 يوماً» beyond. */
 export function formatCountdown(seconds: number) {
   const d = Math.floor(seconds / 86400);
   const h = Math.floor((seconds % 86400) / 3600);
   const m = Math.floor((seconds % 3600) / 60);
   const s = seconds % 60;
-  if (d > 0) return `${d} يوم ${pad(h)}:${pad(m)}`;
+  if (d >= 2) return days(d);
+  if (d === 1) return `يوم و\u2066${pad(h)}:${pad(m)}\u2069`;
   return `${pad(h)}:${pad(m)}:${pad(s)}`;
 }

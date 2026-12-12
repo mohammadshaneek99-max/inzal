@@ -100,7 +100,7 @@ export function ListingCard({ item, width = 172, subtitle, extra }: { item: List
                   <Num size={12} color={colors.textSoft}>{item.rating.toFixed(1)}</Num>
                   <Num size={11} color={colors.muted}>{`(${item.reviews})`}</Num>
                 </View>
-              ) : <Label size={11} color={colors.muted}>متجر جديد</Label>}
+              ) : <Label size={11} color={colors.muted}>لا تقييمات بعد</Label>}
             </View>
             <DeliveryTag instant={item.instant} />
             <Num size={16} color={colors.gold}>{money(item.price)}</Num>

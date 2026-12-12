@@ -100,12 +100,16 @@ export default function Home() {
                 <Avatar source={store.image} size={54} level={storeLevel(store.deals, store.rating)} />
                 <View style={{ flex: 1, gap: 4 }}>
                   <View style={styles.row}>
-                    <Label size={16} weight="heavy">{store.name}</Label>
+                    <Label size={16} weight="heavy" numberOfLines={1} style={{ flexShrink: 1 }}>{store.name}</Label>
                     {store.verified && <VerifiedBadge />}
                   </View>
-                  {store.rating > 0 ? <Rating value={store.rating} count={store.reviews} /> : <Label size={12} color={colors.muted}>متجر جديد</Label>}
+                  <View style={[styles.row, { flexWrap: 'wrap' }]}>
+                    {store.rating > 0 ? <Rating value={store.rating} count={store.reviews} /> : <Label size={12} color={colors.muted}>لا تقييمات بعد</Label>}
+                    {seen && (seen === 'نشط الآن'
+                      ? <Pill tone="success">{seen}</Pill>
+                      : <Label size={12} color={colors.muted}>{`• ${seen}`}</Label>)}
+                  </View>
                 </View>
-                {seen && <Pill tone={seen === 'نشط الآن' ? 'success' : undefined}>{seen}</Pill>}
                 <Ionicons name="chevron-back" size={20} color={colors.muted} />
               </Card>
             </Tap>

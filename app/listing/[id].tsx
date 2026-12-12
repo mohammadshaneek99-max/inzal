@@ -510,7 +510,7 @@ function ListingScreen() {
                   <Num size={13} color={colors.textSoft}>{l.storeRating.toFixed(1)}</Num>
                   <Label size={12} color={colors.muted}>{`(${l.storeReviews} تقييم)`}</Label>
                 </View>
-              ) : <Label size={12} color={colors.muted}>متجر جديد</Label>}
+              ) : <Label size={12} color={colors.muted}>لا تقييمات بعد</Label>}
             </View>
             <Ionicons name="chevron-back" size={20} color={colors.muted} />
           </View>
