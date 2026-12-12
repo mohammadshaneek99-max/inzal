@@ -44,8 +44,8 @@ Sign in with Apple is offered next to Google sign-in.
   User content (messages, photos, videos, identity documents) · Purchases · Usage data (IP for fraud prevention).
   Tracking: No.
 - Privacy policy URL: https://inzal.unimate.my/privacy
-- Support URL: https://inzal.unimate.my/support
-- Marketing URL (optional): https://inzal.unimate.my
+- Support URL: https://inzal.unimate.my/contact
+- Marketing URL (optional): https://inzal.unimate.my (the web version of the app)
 - Terms: https://inzal.unimate.my/terms · Account deletion page: https://inzal.unimate.my/delete-account
 - Export compliance: ITSAppUsesNonExemptEncryption = false is already set.
 

@@ -1,39 +1,57 @@
-name: Web preview (GitHub Pages)
+name: Web app (inzal.unimate.my)
 
+# Every change to the app on main also goes to the web version, so the website is always the
+# same app as the phones. Commits marked [skip ci] are skipped by GitHub itself.
+# Needs the repository secret HOSTINGER_API_TOKEN (hPanel → Account → API). Without it the run
+# only says so and stops; nothing else is affected.
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ['supabase/**', 'docs/**', '**.md']
+
+concurrency:
+  group: web
+  cancel-in-progress: true
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: pages
-  cancel-in-progress: true
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    timeout-minutes: 20
     steps:
+      - name: Check the Hostinger token
+        id: token
+        env:
+          TOKEN: ${{ secrets.HOSTINGER_API_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::notice::Web deploy skipped: add the HOSTINGER_API_TOKEN secret."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/checkout@v4
+        if: steps.token.outputs.ok == 'true'
       - uses: actions/setup-node@v4
+        if: steps.token.outputs.ok == 'true'
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
-      - name: Export web build
-        env:
-          EXPO_BASE_URL: /${{ github.event.repository.name }}
+      - if: steps.token.outputs.ok == 'true'
+        run: npm ci
+      - name: Build the web app
+        if: steps.token.outputs.ok == 'true'
         run: |
           npx expo export -p web --output-dir dist
-          cp dist/index.html dist/404.html
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist
-      - id: deployment
-        uses: actions/deploy-pages@v4
+          cp public/.htaccess dist/.htaccess
+          test -f dist/privacy.html && test -f dist/index.html
+      - name: Publish to inzal.unimate.my
+        if: steps.token.outputs.ok == 'true'
+        env:
+          HOSTINGER_API_TOKEN: ${{ secrets.HOSTINGER_API_TOKEN }}
+        run: |
+          curl -fsSL https://github.com/hostinger/api-cli/releases/latest/download/install.sh | sh
+          ~/.local/bin/hostinger up ./dist --domain inzal.unimate.my --yes --format json

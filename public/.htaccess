@@ -1,0 +1,22 @@
+# Inzal web app (Expo, single page) plus the static policy pages.
+Options -Indexes
+RewriteEngine On
+# Real files and folders as they are.
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [L]
+# /privacy, /terms, /contact, /delete-account -> their .html page.
+RewriteCond %{REQUEST_FILENAME}.html -f
+RewriteRule ^(.+?)/?$ $1.html [L]
+# Every other address is a screen of the app.
+RewriteRule ^ /index.html [L]
+
+# The app shell is always fresh, so a new version shows on the next visit; hashed bundles are cached for a year.
+<IfModule mod_headers.c>
+  <FilesMatch "^index\.html$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+  <FilesMatch "\.(js|css|ttf|png|jpg|webp|svg|ico)$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+</IfModule>
