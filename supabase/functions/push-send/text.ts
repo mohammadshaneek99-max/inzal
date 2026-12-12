@@ -17,6 +17,9 @@ export function describe(kind: string, p: P): { title: string; body: string; hre
     case 'ticket_reply': case 'ticket_new':
       return { title: 'تحديث على تذكرة الدعم', body: MORE, href: p?.ticket_id ? `/support/${p.ticket_id}` : '/support' };
     case 'topup_review': return { title: 'طلب شحن جديد للمراجعة', body: MORE, href: '/admin' };
+    case 'withdrawal_review': return { title: p?.new_destination ? 'طلب سحب جديد (وجهة سحب جديدة)' : 'طلب سحب جديد للمراجعة', body: MORE, href: '/admin' };
+    case 'verification_update': return { title: 'تحديث على توثيق هويتك', body: MORE, href: '/verify' };
+    case 'report_update': return { title: 'تحديث على بلاغك', body: MORE, href: '/notifications' };
     case 'ownership_review': return { title: 'إثبات ملكية للمراجعة', body: MORE, href: '/admin' };
     case 'player_id_conflict': return { title: 'تنبيه: معرّف لاعب مكرر بين متجرين', body: MORE, href: '/admin' };
     case 'ownership_update': return { title: 'تحديث على توثيق الملكية', body: MORE, href: p?.listing_id ? `/seller/ownership/${p.listing_id}` : null };
