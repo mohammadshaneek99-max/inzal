@@ -13,8 +13,9 @@ import { Button, Card, Label, Num, Tap } from './ui';
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'numeric', year: 'numeric' });
 
 /**
- * The PUBG identity as buyers see it on a store or a product: the locked Player ID (copyable, to
- * match in the game), the in-game name, the level, and every name the player used before.
+ * The PUBG identity as buyers see it on a store or a product: the in-game name, the level, and every
+ * name the player used before. The Player ID is never shown here (it would let people deal outside
+ * the app); each side sees the other's ID only inside a paid order.
  */
 export function SellerPlayerCard({ storeId }: { storeId: string }) {
   const { data: p } = useQuery(() => fetchStorePlayerIdentity(storeId), null as PlayerIdentity | null, [storeId]);
@@ -25,18 +26,18 @@ export function SellerPlayerCard({ storeId }: { storeId: string }) {
         <Ionicons name="game-controller" size={18} color={colors.primary} />
         <Label size={15} weight="heavy">هوية البائع في اللعبة</Label>
       </View>
-      <IdentityRows p={p} />
-      <Label size={12} color={colors.muted}>طابق هذه البيانات في اللعبة قبل أي تسليم. المعرّف (ID) مقفل ولا يتغيّر.</Label>
+      <IdentityRows p={p} showId={false} />
+      <Label size={12} color={colors.muted}>حمايةً للطرفين، يظهر المعرّف (ID) داخل الطلب بعد الدفع فقط.</Label>
     </Card>
   );
 }
 
-function IdentityRows({ p }: { p: PlayerIdentity }) {
+function IdentityRows({ p, showId = true }: { p: PlayerIdentity; showId?: boolean }) {
   const [copied, setCopied] = useState(false);
   return (
     <View style={{ gap: space(2) }}>
-      <View style={styles.line}>
-        <Label size={13} color={colors.muted}>الـ ID</Label>
+      {showId && <View style={styles.line}>
+        <Label size={13} color={colors.muted}>المعرّف (ID)</Label>
         <View style={{ flex: 1 }} />
         <Num size={15}>{p.playerId}</Num>
         <Ionicons name="lock-closed" size={13} color={colors.gold} />
@@ -44,7 +45,7 @@ function IdentityRows({ p }: { p: PlayerIdentity }) {
           style={styles.copy} scaleTo={0.85}>
           <Ionicons name={copied ? 'checkmark' : 'copy-outline'} size={14} color={copied ? colors.success : colors.icon} />
         </Tap>
-      </View>
+      </View>}
       <View style={styles.line}>
         <Label size={13} color={colors.muted}>الاسم في اللعبة</Label>
         <View style={{ flex: 1 }} />

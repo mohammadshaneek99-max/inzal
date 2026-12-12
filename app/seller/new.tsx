@@ -13,6 +13,7 @@ import {
 } from '../../src/data/api';
 import { parseVideoUrl, videoUrlProblem } from '../../src/lib/videoLinks';
 import { categoryKeyFor, subOptions, subTypes, type PopularityType } from '../../src/data/filters';
+import { firstPhotoWithGameId } from '../../src/lib/idScan';
 import { pickMedia, type Picked } from '../../src/lib/upload';
 import { COLLECTION_LEVEL_ERROR, MAX_COLLECTION_LEVEL, collectionLevelBad, gunCatalog, linkLabels, type LinkKind } from '../../src/data/filters';
 import { useCurrency } from '../../src/lib/currency';
@@ -210,7 +211,15 @@ function NewListing() {
     const metroStash = cat === 'metro' && subcategory === 'stash';
     if (metroGear && !metro.item) { setError('اختر الغرض الذي تبيعه من قائمة المترو.'); return; }
     if (metroStash && !Object.values(stash).some((n) => (n ?? 0) > 0)) { setError('أدخل محتويات المخزون (عدد الأسلحة أو الدروع أو غيرها).'); return; }
+    // A photo that shows a game ID is refused: the ID lets people find each other and deal outside the app.
     setBusy(true); setError(null);
+    const remote = (tgDraft?.photoUrls ?? []).map((u) => (typeof u === 'string' ? u : '')).filter(Boolean);
+    const withId = await firstPhotoWithGameId([...remote, ...photos.map((ph) => ph.uri)]);
+    if (withId) {
+      setBusy(false);
+      setError(`يظهر في الصورة رقم ${withId} معرّف (ID) أو رقم يشبهه. غطِّ المعرّف أو اقتطعه من الصورة، ثم أعد رفعها.`);
+      return;
+    }
     try {
       const fields = {
         title: title.trim(), price: Number(price), description: description.trim() || undefined,
@@ -342,7 +351,7 @@ function NewListing() {
               )}
             </Card>
           )}
-          <Label size={11} color={colors.muted}>تُضغط الصور تلقائياً قبل الرفع (بحد أقصى 1080px).</Label>
+          <Label size={11} color={colors.muted}>تُضغط الصور تلقائياً قبل الرفع (بحد أقصى 1080px). لا تُظهر المعرّف (ID) في أي صورة: الصورة التي يظهر فيها المعرّف تُرفض.</Label>
           <Field label="رابط فيديو المخزون (YouTube أو TikTok، اختياري)" icon="logo-youtube" autoCapitalize="none" autoCorrect={false}
             keyboardType="url" value={videoUrl} onChangeText={setVideoUrl} placeholder="https://youtube.com/watch?v=..." />
           {videoProblem

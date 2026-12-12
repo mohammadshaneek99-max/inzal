@@ -2136,7 +2136,7 @@ export type PlayerIdentity = {
 };
 
 const toIdentity = (d: Record<string, any> | null): PlayerIdentity | null => d ? {
-  playerId: d.player_id, gameName: d.game_name, level: Number(d.level), since: d.since, nextNameChange: d.next_name_change,
+  playerId: d.player_id ?? '', gameName: d.game_name, level: Number(d.level), since: d.since, nextNameChange: d.next_name_change,
   names: (d.names ?? []) as { name: string; until: string }[],
 } : null;
 
