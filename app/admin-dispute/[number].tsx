@@ -8,6 +8,7 @@ import { Button, Card, Label, Num, Screen, ScreenHeader, usd } from '../../src/c
 import { adminSetFraudFreeze, fetchAdminListingHistory, fetchDisputeDetail, fetchFraudFreezeState, resolveDispute, type AdminListingHistory, type DisputeDetail } from '../../src/data/api';
 import { checklistFor } from '../../src/data/escrow';
 import { useAuth } from '../../src/lib/auth';
+import { useStaff } from '../../src/lib/staff';
 import { errorText } from '../../src/lib/errors';
 import { AdminMfaGate } from '../../src/components/AdminMfaGate';
 import { signedUrls } from '../../src/lib/upload';
@@ -24,6 +25,8 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 function AdminDisputeScreen() {
   const { number } = useLocalSearchParams<{ number: string }>();
   const { profile } = useAuth();
+  const staffAccess = useStaff();
+  const mayDecide = profile?.role === 'admin' || staffAccess.can('disputes');
   const { data: d, reload } = useQuery(() => fetchDisputeDetail(number), null as DisputeDetail | null, [number]);
   const proofKey = d ? [...d.proofPaths].join('|') : '';
   const { data: proofs } = useQuery(() => signedUrls('chat-media', d?.proofPaths ?? []), [] as string[], [proofKey]);
@@ -38,7 +41,7 @@ function AdminDisputeScreen() {
   const { data: frozen, reload: reloadFrozen } = useQuery(() => (d?.id ? fetchFraudFreezeState(d.id) : Promise.resolve(false)), false, [d?.id ?? '']);
   const [askFreeze, setAskFreeze] = useState(false);
 
-  if (profile?.role !== 'admin') return <Screen><ScreenHeader title="ملف النزاع" /><EmptyState text="للإدارة فقط" icon="lock-closed-outline" /></Screen>;
+  if (!mayDecide) return <Screen><ScreenHeader title="ملف النزاع" /><EmptyState text="للإدارة فقط" icon="lock-closed-outline" /></Screen>;
   if (!d) return <Screen><ScreenHeader title="ملف النزاع" /><Label color={colors.muted} align="center">...</Label></Screen>;
 
   const refund = decision === 'buyer' ? d.total : decision === 'seller' ? 0 : Math.min(d.total, Math.max(0, Number(partial) || 0));
@@ -164,7 +167,8 @@ const styles = StyleSheet.create({
 // Admin actions need a session confirmed with two-step verification (the server enforces it too).
 function GatedAdminDisputeScreen() {
   const { profile } = useAuth();
-  if (profile?.role !== 'admin') return <AdminDisputeScreen />;
+  const staff = useStaff();
+  if (profile?.role !== 'admin' && !staff.can('disputes')) return <AdminDisputeScreen />;
   return <AdminMfaGate title="ملف النزاع"><AdminDisputeScreen /></AdminMfaGate>;
 }
 

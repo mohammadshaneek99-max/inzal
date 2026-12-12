@@ -11,6 +11,7 @@ import {
 import { ReportButton } from '../../src/components/ReportButton';
 import { type ChatMessage } from '../../src/data/mock';
 import { useAuth } from '../../src/lib/auth';
+import { useStaff } from '../../src/lib/staff';
 import { useNotifications } from '../../src/lib/notifications';
 import { errorText } from '../../src/lib/errors';
 import { isLive } from '../../src/lib/supabase';
@@ -91,7 +92,8 @@ function ChatScreen() {
   const { session, profile } = useAuth();
   const uid = session?.user.id;
   // An admin reading someone else's conversation: logged once per open, and read-only.
-  const adminView = admin === '1' && profile?.role === 'admin';
+  const staff = useStaff();
+  const adminView = admin === '1' && (profile?.role === 'admin' || staff.can('support') || staff.can('disputes'));
   useEffect(() => { if (adminView && isLive) adminLogChatView(id).catch(() => {}); }, [adminView, id]);
   const { data: convo } = useQuery<ConversationDetail | null>(() => fetchConversation(id, uid), null, [id, uid]);
   const { data: latest, reload } = useQuery(() => fetchMessages(id, uid), [] as ChatMessage[], [id, uid]);

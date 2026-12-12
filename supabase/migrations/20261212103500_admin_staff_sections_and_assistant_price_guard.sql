@@ -1,0 +1,14 @@
+-- Admin staff by section, and a price guard for store assistants (owner, 12/12/2026).
+-- Staff: private.staff (user_id, sections ⊆ support / money / verify / disputes). A staff member must have
+--   two-step verification (aal2), is never the owner, and every action is written to the audit log under
+--   his own account. private.require_staff(...) replaces private.require_admin() in the functions of each
+--   section, and the read policies of the tables those sections use accept private.is_admin_or_staff(...).
+--   A staff member can never decide his own top-up, withdrawal, identity check or dispute (trigger
+--   a_staff_not_own). Only the owner adds, changes or removes staff: admin_set_staff, admin_list_staff.
+--   Everything else in the panel (settings, payment methods, categories, bans, stats, audit log) stays
+--   owner-only.
+-- Assistants: trigger a_owner_only_guard on listings — an assistant cannot add a product or change a
+--   price (price_usdt, uc_amount, accepts_uc); other edits stay allowed.
+-- Rollback: put require_admin() / is_admin() back in the rewritten functions and policies, drop the
+--   triggers a_staff_not_own and a_owner_only_guard, the new functions and private.staff.
+-- (Applied as one migration; the exact SQL is in the project's migration history under this version.)

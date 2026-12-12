@@ -8,6 +8,7 @@ import { ar } from '../../src/i18n/ar';
 import { useAuth } from '../../src/lib/auth';
 import { isLive } from '../../src/lib/supabase';
 import { useQuery } from '../../src/lib/useQuery';
+import { useStaff } from '../../src/lib/staff';
 import { colors, space } from '../../src/theme';
 import { currencies, useCurrency } from '../../src/lib/currency';
 import { useNotifications } from '../../src/lib/notifications';
@@ -19,7 +20,8 @@ export default function MoreScreen() {
   const needsSignIn = useNeedsSignIn();
   const { data: wallet } = useQuery(() => fetchWallet(session?.user.id), emptyWallet, [session?.user.id]);
   const { data: verif } = useQuery(() => (session ? fetchMyVerification() : Promise.resolve(null)), null as MyVerification, [session?.user.id]);
-  const isAdmin = !isLive || profile?.role === 'admin';
+  const staff = useStaff();
+  const isAdmin = !isLive || profile?.role === 'admin' || staff.isStaff;
   const hasStore = !isLive || !!profile?.store_id;
   const year = profile ? new Date(profile.created_at).getFullYear() : 2026;
 

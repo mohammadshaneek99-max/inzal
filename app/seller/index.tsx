@@ -79,7 +79,7 @@ function SellerDashboard() {
       {!isOwner && (
         <Card style={{ gap: space(2), borderColor: colors.gold }}>
           <Label size={15} weight="heavy">أنت مساعد في هذا المتجر</Label>
-          <Label size={13} color={colors.textSoft}>ترد على الزبائن، وتقبل الطلبات وتسلّمها، وتدير المنتجات. الأرباح والسحب لصاحب المتجر</Label>
+          <Label size={13} color={colors.textSoft}>ترد على الزبائن، وتقبل الطلبات وتسلّمها، وتعدّل وصف المنتجات وصورها. الأسعار والأرباح والسحب لصاحب المتجر</Label>
           <Pressable accessibilityRole="button" onPress={() => setLeaving(true)} hitSlop={8}>
             <Label size={13} weight="bold" color={colors.danger}>مغادرة المتجر</Label>
           </Pressable>
@@ -113,7 +113,7 @@ function SellerDashboard() {
 
       {perf && <SellerStatsCard s={perf} />}
 
-      <Button label={ar.seller.add} icon="add-circle" variant="gold" style={{ marginTop: space(4) }} onPress={() => router.push('/seller/new')} />
+      {isOwner && <Button label={ar.seller.add} icon="add-circle" variant="gold" style={{ marginTop: space(4) }} onPress={() => router.push('/seller/new')} />}
       <View style={{ flexDirection: 'row', gap: space(3), marginTop: space(3) }}>
         <Button label="منتجاتي" icon="cube-outline" variant="outline" style={{ flex: 1 }} onPress={() => router.push('/seller/listings')} />
         {isOwner && <Button label="توثيق المتجر" icon="shield-checkmark-outline" variant="outline" style={{ flex: 1 }} onPress={() => router.push('/seller/verify')} />}

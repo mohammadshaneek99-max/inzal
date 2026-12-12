@@ -14,7 +14,6 @@ import {
 } from '../src/data/api';
 import { adminQueues as demoQueues } from '../src/data/mock';
 import { ar } from '../src/i18n/ar';
-import { useAuth } from '../src/lib/auth';
 import { errorText } from '../src/lib/errors';
 import { isLive } from '../src/lib/supabase';
 import { AdminMfaGate } from '../src/components/AdminMfaGate';
@@ -28,6 +27,8 @@ import { ApplicationCard } from '../src/components/admin/ApplicationCard';
 import { Act, Row } from '../src/components/admin/parts';
 import { CloseRequests, StoreCloseControl, storeStatusName } from '../src/components/admin/StoreClosing';
 import { UserProfile } from '../src/components/admin/UserProfile';
+import { StaffAdmin } from '../src/components/admin/StaffAdmin';
+import { useStaff } from '../src/lib/staff';
 import { ReportsAdmin } from '../src/components/admin/ReportsAdmin';
 import { BannersAdmin } from '../src/components/admin/BannersAdmin';
 import { AdminDrawer, type DrawerGroup } from '../src/components/admin/AdminDrawer';
@@ -41,7 +42,7 @@ import { countries, countryName, INTERNATIONAL_PRICE_CAP } from '../src/data/cou
 
 const emptyQueues: typeof demoQueues = { topups: [], withdrawals: [], disputes: [], largeOrders: [] };
 
-type Tab = 'banners' | 'metro' | 'bans' | 'seasons' | 'agents' | 'suspicious' | 'cats' | 'audit' | 'stats' | 'users' | 'support' | 'reports' | 'ownership' | 'topups' | 'withdrawals' | 'disputes' | 'verify' | 'stores' | 'shops' | 'listings' | 'rares' | 'methods' | 'fx' | 'large';
+type Tab = 'staff' | 'banners' | 'metro' | 'bans' | 'seasons' | 'agents' | 'suspicious' | 'cats' | 'audit' | 'stats' | 'users' | 'support' | 'reports' | 'ownership' | 'topups' | 'withdrawals' | 'disputes' | 'verify' | 'stores' | 'shops' | 'listings' | 'rares' | 'methods' | 'fx' | 'large';
 
 function WithdrawalRow({ w, methodName, onPay, onReject, onUser }: {
   w: { id: string; user: string; address: string; when: string; amount: number; fee: number; method: string; reference?: string; destination?: string; holder?: string | null; userId?: string | null };
@@ -386,7 +387,7 @@ function CategoriesAdmin({ act }: { act: (fn: () => Promise<void>) => Promise<vo
 }
 
 const auditLabels: Record<string, string> = {
-  'category.settings': 'إعدادات قسم', 'category.active': 'تشغيل أو إيقاف قسم', 'switch.set': 'مفتاح طوارئ', 'setting.set': 'قاعدة مال', 'category.hold': 'مدة تعليق الأرباح', 'fraud.freeze': 'تجميد بسبب بلاغ احتيال', 'store.tier': 'فئة متجر', 'store.country': 'دولة متجر', 'user.banned': 'حظر مستخدم', 'user.unbanned': 'فك حظر',
+  'category.settings': 'إعدادات قسم', 'category.active': 'تشغيل أو إيقاف قسم', 'switch.set': 'مفتاح طوارئ', 'staff.set': 'صلاحيات موظف', 'store.member_join': 'انضمام مساعد متجر', 'store.member_remove': 'إزالة مساعد متجر', 'setting.set': 'قاعدة مال', 'category.hold': 'مدة تعليق الأرباح', 'fraud.freeze': 'تجميد بسبب بلاغ احتيال', 'store.tier': 'فئة متجر', 'store.country': 'دولة متجر', 'user.banned': 'حظر مستخدم', 'user.unbanned': 'فك حظر',
   'dispute.resolve': 'حكم نزاع', 'withdrawal.paid': 'سحب مدفوع', 'withdrawal.reject': 'رفض سحب', 'topup.auto_approve': 'شحن تلقائي',
   'topups.approved': 'قبول شحن', 'topups.rejected': 'رفض شحن', 'store_applications.approved': 'قبول متجر', 'store_applications.rejected': 'رفض متجر',
   'listing_ownership.approved': 'قبول ملكية', 'listing_ownership.rejected': 'رفض ملكية', 'listing.moderate': 'تعديل منتج', 'report.decide': 'قرار بلاغ',
@@ -649,9 +650,19 @@ function MfaPassed({ onPass }: { onPass: () => void }) {
 }
 
 function AdminScreen() {
-  const { profile } = useAuth();
+  
   const [mfaOk, setMfaOk] = useState(false);
-  const [tab, setTab] = useState<Tab>('stats');
+  const [tabState, setTab] = useState<Tab>('stats');
+  const staff = useStaff();
+  // Staff see only the sections the owner gave them; the owner sees everything.
+  const allowed = (t: Tab) => staff.isOwner
+    || (staff.can('support') && (t === 'support' || t === 'reports'))
+    || (staff.can('money') && (t === 'topups' || t === 'withdrawals'))
+    || (staff.can('verify') && (t === 'verify' || t === 'stores' || t === 'ownership'))
+    || (staff.can('disputes') && t === 'disputes')
+    || (staff.isStaff && t === 'users');
+  const firstAllowed = (['disputes', 'topups', 'withdrawals', 'verify', 'stores', 'support', 'reports', 'users'] as Tab[]).find(allowed) ?? 'users';
+  const tab: Tab = allowed(tabState) ? tabState : firstAllowed;
   const [viewUser, setViewUser] = useState<string | null>(null);
   const { data: q, reload: reloadQueues } = useQuery(fetchAdminQueues, isLive ? emptyQueues : demoQueues);
   const { data: apps, reload: reloadApps } = useQuery(fetchApplications, [] as Application[]);
@@ -675,14 +686,14 @@ function AdminScreen() {
   const confirmAct = (title: string, message: string, label: string, run: () => Promise<void>, danger = false) =>
     setConfirming({ title, message, label, run, danger });
 
-  if (isLive && profile?.role !== 'admin') {
-    return <Screen><ScreenHeader title={ar.admin.title} /><EmptyState text="هذه الصفحة للإدارة فقط" icon="lock-closed-outline" /></Screen>;
+  if (isLive && !staff.isStaff) {
+    return <Screen><ScreenHeader title={ar.admin.title} />{staff.loading ? <Label color={colors.muted} align="center">...</Label> : <EmptyState text="هذه الصفحة للإدارة فقط" icon="lock-closed-outline" />}</Screen>;
   }
   if (isLive && !mfaOk) {
     return <AdminMfaGate title={ar.admin.title}><MfaPassed onPass={() => { setMfaOk(true); reload(); }} /></AdminMfaGate>;
   }
 
-  const groups: DrawerGroup<Tab>[] = [
+  const allGroups: DrawerGroup<Tab>[] = [
     { title: 'مهام بانتظارك', items: [
       { key: 'disputes', label: 'النزاعات', icon: 'shield-half-outline', badge: q.disputes.length },
       { key: 'topups', label: 'طلبات الشحن', icon: 'arrow-down-circle-outline', badge: q.topups.length },
@@ -716,8 +727,10 @@ function AdminScreen() {
     { title: 'عام', items: [
       { key: 'stats', label: 'الأرقام', icon: 'stats-chart-outline' },
       { key: 'audit', label: 'سجل الإدارة', icon: 'document-text-outline' },
+      { key: 'staff', label: 'الموظفون والصلاحيات', icon: 'key-outline' },
     ] },
   ];
+  const groups = allGroups.map((g) => ({ ...g, items: g.items.filter((i) => allowed(i.key)) })).filter((g) => g.items.length > 0);
 
   if (viewUser) {
     return (
@@ -735,6 +748,7 @@ function AdminScreen() {
       {error && <Label size={14} color={colors.danger} align="center" style={{ marginTop: space(3) }}>{error}</Label>}
       {ok && !error && <Label size={13} color={colors.success} align="center" style={{ marginTop: space(3) }}>{ok}</Label>}
       <View style={{ gap: space(3), marginTop: space(4) }}>
+        {tab === 'staff' && <StaffAdmin act={act} />}
         {tab === 'disputes' && (q.disputes.length === 0 ? <EmptyState text="لا توجد نزاعات مفتوحة" icon="shield-checkmark-outline" /> : q.disputes.map((d) => (
           <Row key={d.id} title={d.order} sub={`${d.reason} • ${d.when}`} amount={d.amount}>
             <Act label="فتح ملف النزاع" tone="plain" onPress={() => router.push(`/admin-dispute/${d.order}`)} />

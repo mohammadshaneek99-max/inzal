@@ -39,7 +39,7 @@ function JoinStoreScreen() {
           {error && <Label size={13} color={colors.danger}>{error}</Label>}
           <Button label={busy ? '...' : 'انضم'} onPress={busy || clean.length !== 8 ? undefined : submit} />
           <View style={{ gap: space(1) }}>
-            <Label size={12} color={colors.muted}>كمساعد: ترد على الزبائن، وتقبل الطلبات وتسلّمها، وتضيف المنتجات. الأرباح تذهب لصاحب المتجر</Label>
+            <Label size={12} color={colors.muted}>كمساعد: ترد على الزبائن، وتقبل الطلبات وتسلّمها، وتعدّل وصف المنتجات. الأسعار والأرباح لصاحب المتجر</Label>
             <Label size={12} color={colors.muted}>لا يمكن الانضمام إن كان لديك متجر أو كنت مساعداً في متجر آخر</Label>
           </View>
         </Card>

@@ -2510,3 +2510,23 @@ export async function joinStore(code: string): Promise<string> {
 }
 /** The owner removes an assistant; without an id, an assistant leaves the store. */
 export const removeStoreMember = (userId?: string) => rpc('store_member_remove', { p_user: userId ?? null });
+
+// ---------------------------------------------------------------------------
+// Admin staff: accounts the owner lets into some sections of the panel.
+// ---------------------------------------------------------------------------
+export type StaffSection = 'owner' | 'support' | 'money' | 'verify' | 'disputes';
+export async function fetchMyStaffSections(): Promise<StaffSection[]> {
+  if (!isLive) return ['owner', 'support', 'money', 'verify', 'disputes'];
+  const { data, error } = await db().rpc('my_staff_sections');
+  if (error) throw error;
+  return (data ?? []) as StaffSection[];
+}
+export type StaffMember = { userId: string; name: string; sections: StaffSection[] };
+export async function fetchStaffList(): Promise<StaffMember[]> {
+  if (!isLive) return [{ userId: 'u5', name: 'سارة', sections: ['support'] }];
+  const { data, error } = await db().rpc('admin_list_staff');
+  if (error) throw error;
+  return ((data ?? []) as Record<string, any>[]).map((m) => ({ userId: m.user_id, name: m.display_name ?? '', sections: (m.sections ?? []) as StaffSection[] }));
+}
+/** An empty list removes the person from the staff. */
+export const adminSetStaff = (userId: string, sections: string[]) => rpc('admin_set_staff', { p_user: userId, p_sections: sections });

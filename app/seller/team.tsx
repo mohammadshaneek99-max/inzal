@@ -40,7 +40,8 @@ function TeamScreen() {
         {[
           ['checkmark-circle', colors.success, 'الرد على الزبائن في محادثات المتجر'],
           ['checkmark-circle', colors.success, 'قبول الطلبات ورفضها وتسليمها والرد على النزاعات'],
-          ['checkmark-circle', colors.success, 'إضافة المنتجات وتعديلها وتعديل أسعارها'],
+          ['checkmark-circle', colors.success, 'تعديل وصف المنتجات وصورها وتوفّرها'],
+          ['close-circle', colors.danger, 'لا يضيف منتجات ولا يغيّر الأسعار'],
           ['close-circle', colors.danger, 'لا يسحب أرباحك ولا يرى محفظتك: الأرباح تصلك أنت دائماً'],
           ['close-circle', colors.danger, 'لا يعدّل بيانات المتجر ولا يغلقه ولا يضيف مساعدين'],
         ].map(([icon, tone, text]) => (
