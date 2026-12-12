@@ -286,7 +286,8 @@ function OrderScreen() {
   const items = checklistFor(o.deliveryMethod);
   const allTicked = items.every((it) => ticked.includes(it.key));
   const toggle = (k: string) => setTicked((t) => (t.includes(k) ? t.filter((x) => x !== k) : [...t, k]));
-  const canDisputeAfter = o.status === 'completed' && !!o.disputeUntil && new Date(o.disputeUntil) > new Date();
+  // A dispute the admin already decided can't be reopened (the server refuses it too).
+  const canDisputeAfter = o.status === 'completed' && !o.resolutionNote && !!o.disputeUntil && new Date(o.disputeUntil) > new Date();
   const showTimer = (o.status === 'paid' || o.status === 'delivered') && !!o.deadline && left > 0;
 
   return (

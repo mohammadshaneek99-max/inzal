@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { EmptyState, Field } from '../src/components/kit';
 import { Button, Card, Label, Num, Screen, ScreenHeader, money, usd } from '../src/components/ui';
 import { askPushOnce } from '../src/lib/push';
-import { checkoutCart, emptyWallet, fetchCartListings, fetchWallet, mediaUrl, type CartListingState } from '../src/data/api';
+import { checkoutCart, emptyWallet, fetchCartListings, fetchSectionStatus, fetchWallet, mediaUrl, type CartListingState } from '../src/data/api';
 import { useAuth } from '../src/lib/auth';
 import { needsPlayerId, useCart, type CartLine } from '../src/lib/cart';
 import { useCurrency } from '../src/lib/currency';
@@ -14,6 +14,8 @@ import { errorText } from '../src/lib/errors';
 import { useIdempotencyKey } from '../src/lib/useIdempotencyKey';
 import { useQuery } from '../src/lib/useQuery';
 import { colors, radius, space } from '../src/theme';
+import { isLive } from '../src/lib/supabase';
+import { categoryKeyFor } from '../src/data/filters';
 
 /** Lines grouped by store: each store gets its own escrow order per item. */
 function groupByStore(lines: CartLine[]) {
@@ -32,9 +34,11 @@ export default function CartScreen() {
   const uid = session?.user.id;
   const cart = useCart();
   const ids = cart.lines.map((l) => l.listingId);
-  const { data: state, reload: reloadState } = useQuery<Record<string, CartListingState>>(
+  const { data: state, reload: reloadState, loading: stateLoading, error: stateError } = useQuery<Record<string, CartListingState>>(
     () => fetchCartListings(ids, uid), {}, [ids.join(','), uid]);
   const { data: wallet, reload: reloadWallet } = useQuery(() => fetchWallet(uid), emptyWallet, [uid]);
+  const { data: sections, reload: reloadSections } = useQuery(fetchSectionStatus, {}, [], { key: 'home:sections', disk: true });
+  const [needKyc, setNeedKyc] = useState(false);
   const [playerUid, setPlayerUid] = useState('');
   // A different ID per item when buying for someone else; empty means «same as above».
   const [lineIds, setLineIds] = useState<Record<string, string>>({});
@@ -44,12 +48,21 @@ export default function CartScreen() {
   const [error, setError] = useState<string | null>(null);
   const [key, renewKey] = useIdempotencyKey();
 
-  useFocusEffect(useCallback(() => { reloadState(); if (uid) reloadWallet(); }, [uid, reloadState, reloadWallet]));
+  useFocusEffect(useCallback(() => { reloadState(); reloadSections(); if (uid) reloadWallet(); }, [uid, reloadState, reloadSections, reloadWallet]));
 
   // Server prices win over what was saved when the item was added.
+  // Until the server answers, nothing can be paid: the price shown must be the price checked.
+  // After it answers, a product it no longer returns was deleted, so it counts as unavailable.
+  const checked = !isLive || (!stateLoading && !stateError);
   const priced = cart.lines.map((l) => {
     const s = state[l.listingId];
-    return { line: l, price: s?.price ?? l.price, available: s ? s.available && !s.ownStore : true, own: !!s?.ownStore, known: !!s };
+    const sk = categoryKeyFor(l.categorySlug);
+    const closed = !!sk && sections[sk]?.open === false;
+    const gone = isLive && checked && !s;
+    return {
+      line: l, price: s?.price ?? l.price, own: !!s?.ownStore, known: !!s || gone, closed,
+      available: (s ? s.available && !s.ownStore : !gone) && !closed,
+    };
   });
   const payable = priced.filter((p) => p.available);
   const unavailable = priced.filter((p) => p.known && !p.available);
@@ -66,8 +79,8 @@ export default function CartScreen() {
     if (!payable.length) return;
     if (!idOk) { setError('أدخل معرّفك (ID) في ببجي (أرقام فقط، من 5 إلى 15 رقماً).'); return; }
     if (hasPopularity && !popOpen) { setError('أكّد أن الشعبية مفتوحة لديك قبل الدفع.'); return; }
-    if (shortBy > 0) return;
-    setBusy(true); setError(null);
+    if (shortBy > 0 || !checked) return;
+    setBusy(true); setError(null); setNeedKyc(false);
     try {
       const orders = await checkoutCart(payable.map((p) => ({
         listingId: p.line.listingId,
@@ -81,7 +94,8 @@ export default function CartScreen() {
       router.replace(orders.length === 1 ? `/order/${orders[0].number}` : '/(tabs)/orders');
     } catch (e) {
       setError(errorText(e));
-      reloadState(); reloadWallet();
+      setNeedKyc((e as { hint?: string })?.hint === 'kyc_required_buy');
+      reloadState(); reloadWallet(); reloadSections();
     } finally {
       setBusy(false);
     }
@@ -102,7 +116,7 @@ export default function CartScreen() {
       footer={
         <View style={styles.footer}>
           <View style={styles.totalRow}>
-            <Label size={15} weight="bold" style={{ flex: 1 }}>{`الإجمالي (${payable.length} منتج)`}</Label>
+            <Label size={15} weight="bold">{`الإجمالي (${payable.length} منتج)`}</Label>
             <Num size={22} color={colors.gold}>{money(total)}</Num>
           </View>
           {code !== 'USD' && <Label size={12} color={colors.muted}>{`يُخصم بالدولار: ${usd(total)}`}</Label>}
@@ -116,9 +130,10 @@ export default function CartScreen() {
             </Card>
           )}
           {error && <Label size={13} color={colors.danger} align="center">{error}</Label>}
-          <Button label={busy ? '...' : session ? `ادفع مرة واحدة عبر الوسيط • ${money(total)}` : 'سجّل الدخول للدفع'}
+          {needKyc && <Button label="وثّق هويتك الآن" icon="id-card-outline" variant="outline" onPress={() => router.push('/verify')} />}
+          <Button label={busy || (session && !checked) ? '...' : session ? `ادفع مرة واحدة عبر الوسيط • ${money(total)}` : 'سجّل الدخول للدفع'}
             icon="shield-checkmark" variant="gold"
-            onPress={busy || (session && (shortBy > 0 || !payable.length)) ? undefined : pay} />
+            onPress={busy || (session && (shortBy > 0 || !payable.length || !checked)) ? undefined : pay} />
           <Label size={12} color={colors.textSoft} align="center">يصبح كل منتج طلباً مستقلاً لدى الوسيط، له فحصه ونزاعه الخاص.</Label>
         </View>
       }>
@@ -142,7 +157,7 @@ export default function CartScreen() {
                   <Label size={14} weight="bold" numberOfLines={2}>{l.title}</Label>
                   <Num size={16} color={colors.gold}>{money(p.price)}</Num>
                   {changed && <Label size={11} color={colors.warn}>{`تغيّر السعر من ${money(l.price)}`}</Label>}
-                  {!p.available && <Label size={12} color={colors.danger}>{p.own ? 'هذا منتج من متجرك' : 'المنتج مُباع أو لم يعد متاحاً'}</Label>}
+                  {!p.available && <Label size={12} color={colors.danger}>{p.own ? 'هذا منتج من متجرك' : p.closed ? 'هذا القسم متوقف حالياً' : 'المنتج مُباع أو لم يعد متاحاً'}</Label>}
                 </View>
                 <Pressable accessibilityRole="button" accessibilityLabel={`شيل ${l.title} من السلة`} hitSlop={10} onPress={() => cart.remove(l.listingId)}>
                   <Ionicons name="trash-outline" size={20} color={colors.danger} />
@@ -183,7 +198,7 @@ export default function CartScreen() {
 
 const styles = StyleSheet.create({
   footer: { paddingHorizontal: space(4), paddingTop: space(3), paddingBottom: space(4), gap: space(2), backgroundColor: colors.bg, borderTopWidth: 1, borderTopColor: colors.line },
-  totalRow: { flexDirection: 'row', alignItems: 'center' },
+  totalRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space(3) },
   short: { flexDirection: 'row', alignItems: 'center', gap: space(3), padding: space(3) },
   topup: { backgroundColor: colors.gold, borderRadius: radius.pill, paddingHorizontal: space(4), paddingVertical: space(2) },
   storeRow: { flexDirection: 'row', alignItems: 'center', gap: space(2) },
