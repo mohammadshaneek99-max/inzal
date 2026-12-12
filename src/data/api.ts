@@ -4,7 +4,7 @@ import { isLive, supabase } from '../lib/supabase';
 import { publicUrl, uploadFile, type Picked } from '../lib/upload';
 import { parseVideoUrl, type VideoLink } from '../lib/videoLinks';
 import * as mock from './mock';
-import type { AccountListing, CategoryKey, ChatMessage, Conversation, LedgerItem, OrderRow, OrderStatus, Rank } from './mock';
+import type { CategoryKey, ChatMessage, Conversation, LedgerItem, OrderRow, OrderStatus, Rank } from './mock';
 import { metroImage, type MetroRarity, type MetroStash, type MetroVariant, type WeaponClass } from './metro';
 import { categoryKeyFor, categorySlug, dbSort, hasAccountFilters, toDbFilters, type CatalogFilters, type PopularityType } from './filters';
 
@@ -1480,7 +1480,8 @@ export async function fetchStores(q: string, sort: StoreSort, offset = 0, limit 
   }
   let query = db().from('stores').select(`id, name, tier, rating_weighted, reviews_count, completed_deals, id_verified, last_active_at, ${STORE_PIC}`)
     .eq('status', 'active');
-  if (term) query = query.ilike('name', `%${term}%`);
+  // Letters Arabic writes two ways (ا/أ/إ/آ، ة/ه، ى/ي) match either way: each becomes a one-letter wildcard.
+  if (term) query = query.ilike('name', `%${term.replace(/[اأإآ]/g, '_').replace(/[ةه]/g, '_').replace(/[ىي]/g, '_')}%`);
   if (sort === 'rated') query = query.gte('reviews_count', 3).order('rating_weighted', { ascending: false, nullsFirst: false }).order('reviews_count', { ascending: false });
   else if (sort === 'sales') query = query.order('completed_deals', { ascending: false });
   else query = query.order('last_active_at', { ascending: false, nullsFirst: false });
@@ -1492,27 +1493,24 @@ export async function fetchStores(q: string, sort: StoreSort, offset = 0, limit 
   }));
 }
 
-export async function fetchStore(id: string): Promise<{ store: StoreCard | null; listings: AccountListing[] }> {
+export type StorePage = StoreCard & { status: string; bio: string | null; cover: string | null; ownerId: string };
+export async function fetchStore(id: string): Promise<{ store: StorePage | null }> {
   if (!isLive) {
     const s = mock.featuredStores[0];
-    return { store: { ...s, deals: 1284, verified: true }, listings: mock.accountListings.filter((a) => a.store === s.name) };
+    return { store: { ...s, deals: 1284, verified: true, status: 'active', bio: 'حسابات ومترو وشدات، تسليم سريع وضمان.', cover: null, ownerId: 'demo' } };
   }
-  const { data: s, error } = await db().from('stores').select(`id, name, tier, rating_weighted, reviews_count, completed_deals, id_verified, country, last_active_at, ${STORE_PIC}`).eq('id', id).maybeSingle();
+  const { data: s, error } = await db().from('stores')
+    .select(`id, name, bio, cover_url, owner_id, status, tier, rating_weighted, reviews_count, completed_deals, id_verified, country, last_active_at, ${STORE_PIC}`)
+    .eq('id', id).maybeSingle();
   if (error) throw error;
-  if (!s) return { store: null, listings: [] };
-  const { data: ls } = await db().from('listings')
-    .select('id, title, price_usdt, cover_path, category:categories(slug), specs:account_specs(account_level, collection_level, highest_rank, x_suits, upgradable_guns, popularity)')
-    .eq('store_id', id).eq('status', 'active').order('published_at', { ascending: false }).limit(40);
+  if (!s) return { store: null };
   return {
-    store: { id: s.id, name: s.name, rating: Number(s.rating_weighted ?? 0), reviews: String(s.reviews_count ?? 0), deals: s.completed_deals ?? 0, verified: s.tier !== 'new', image: storeImage(s as never), idVerified: !!s.id_verified, country: s.country ?? 'JO', lastActive: s.last_active_at ?? null },
-    listings: (ls ?? []).map((l: Record<string, any>) => {
-      const sp = Array.isArray(l.specs) ? l.specs[0] : l.specs;
-      return {
-        id: l.id, title: l.title, price: Number(l.price_usdt), level: sp?.account_level ?? 0, collection: sp?.collection_level ?? 0,
-        rank: (sp?.highest_rank ?? 'ace') as Rank, xSuits: sp?.x_suits ?? 0, upgradedGuns: sp?.upgradable_guns ?? 0,
-        popularity: Number(sp?.popularity ?? 0), image: mediaUrl(l.cover_path, l.category?.slug) as never, store: s.name, verified: s.tier !== 'new',
-      };
-    }),
+    store: {
+      id: s.id, name: s.name, rating: Number(s.rating_weighted ?? 0), reviews: String(s.reviews_count ?? 0), deals: s.completed_deals ?? 0,
+      verified: s.tier !== 'new', image: storeImage(s as never), idVerified: !!s.id_verified, country: s.country ?? 'JO',
+      lastActive: s.last_active_at ?? null, status: s.status as string, bio: (s.bio as string | null) || null,
+      cover: (s.cover_url as string | null) || null, ownerId: s.owner_id as string,
+    },
   };
 }
 

@@ -57,7 +57,8 @@ export default function Stores() {
       </View>
       {loading && items.length === 0 && <SkeletonRows />}
       {!loading && items.length === 0 && (
-        <EmptyState icon="storefront-outline" text={q ? `لا يوجد متجر باسم «${q}».` : sort === 'rated' ? 'لا توجد بعد متاجر لديها تقييمات كافية.' : 'لا توجد متاجر بعد.'} />
+        <EmptyState icon="storefront-outline" text={q ? `لا يوجد متجر باسم «${q}».` : sort === 'rated' ? 'لا توجد بعد متاجر لديها 3 تقييمات أو أكثر.' : 'لا توجد متاجر بعد.'}
+          action={q ? 'مسح البحث' : undefined} onAction={q ? () => { setText(''); setQ(''); } : undefined} />
       )}
       <LoadMore hasMore={hasMore} loading={loading && items.length > 0} onPress={loadMore} />
     </Screen>
@@ -84,7 +85,7 @@ function StoreRow({ store, rank }: { store: StoreCard; rank?: number }) {
                 <Num size={13} color={colors.textSoft}>{store.rating.toFixed(1)}</Num>
                 <Num size={12} color={colors.muted}>{`(${store.reviews})`}</Num>
               </View>
-            ) : <Label size={12} color={colors.muted}>بلا تقييمات بعد</Label>}
+            ) : <Label size={12} color={colors.muted}>لا تقييمات بعد</Label>}
             <Label size={12} color={colors.muted}>•</Label>
             <Num size={12} color={colors.textSoft}>{store.deals.toLocaleString('en-US')}</Num>
             <Label size={12} color={colors.muted}>صفقة</Label>
