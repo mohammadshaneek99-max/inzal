@@ -46,9 +46,12 @@ type Tab = 'staff' | 'banners' | 'metro' | 'bans' | 'seasons' | 'agents' | 'susp
 
 function WithdrawalRow({ w, methodName, onPay, onReject, onUser }: {
   w: { id: string; user: string; address: string; when: string; amount: number; fee: number; method: string; reference?: string; destination?: string; holder?: string | null; userId?: string | null };
-  methodName: (k: string) => string; onPay: () => void; onReject: () => void; onUser?: () => void;
+  methodName: (k: string) => string; onPay: (txRef: string) => void; onReject: () => void; onUser?: () => void;
 }) {
   const [copied, setCopied] = useState(false);
+  // The transfer's own number (USDT TxID or the bank/CliQ reference); the server refuses «paid» without it.
+  const [txRef, setTxRef] = useState('');
+  const refOk = txRef.trim().length >= 4;
   const dest = w.destination || w.address;
   const copy = async () => {
     await Clipboard.setStringAsync(dest);
@@ -68,8 +71,13 @@ function WithdrawalRow({ w, methodName, onPay, onReject, onUser }: {
             <Label size={13} weight="bold">{copied ? 'نُسخ العنوان' : 'نسخ العنوان'}</Label>
           </Pressable>
         </View>
+        <Field label={w.method === 'usdt_trc20' ? 'رقم العملية (TxID) بعد التحويل' : 'رقم مرجع التحويل'} icon="receipt-outline"
+          value={txRef} onChangeText={setTxRef} autoCapitalize="none" autoCorrect={false} maxLength={120}
+          placeholder="الصقه هنا بعد ما يطلع التحويل" />
         <View style={styles.acts}>
-          <Act label={ar.admin.pay} tone="ok" onPress={onPay} />
+          <View style={{ opacity: refOk ? 1 : 0.45 }}>
+            <Act label={ar.admin.pay} tone="ok" onPress={refOk ? () => onPay(txRef.trim()) : () => {}} />
+          </View>
           <Act label={ar.admin.reject} tone="no" onPress={onReject} />
           {onUser && <Act label="ملف المستخدم" tone="plain" onPress={onUser} />}
         </View>
@@ -827,9 +835,9 @@ function AdminScreen() {
         {tab === 'withdrawals' && (q.withdrawals.length === 0 ? <EmptyState text="لا توجد طلبات سحب" icon="arrow-up-circle-outline" /> : q.withdrawals.map((w) => (
           <WithdrawalRow key={w.id} w={w} methodName={methodName}
             onUser={w.userId ? () => setViewUser(w.userId as string) : undefined}
-            onPay={() => confirmAct(`حوّلت ${usd(w.amount - w.fee)} لـ ${w.user}؟`,
-              `على ${methodName(w.method)}: ${w.address}. اضغط «تم التحويل» بعد خروج التحويل فعلاً فقط.`,
-              'تم التحويل', () => decideWithdrawal(w.id, true))}
+            onPay={(txRef) => confirmAct(`حوّلت ${usd(w.amount - w.fee)} لـ ${w.user}؟`,
+              `على ${methodName(w.method)}: ${w.address}. رقم العملية: ${txRef}. اضغط «تم التحويل» بعد خروج التحويل فعلاً فقط.`,
+              'تم التحويل', () => decideWithdrawal(w.id, true, txRef))}
             onReject={() => confirmAct('رفض طلب السحب؟', `${w.user} • ${usd(w.amount)}. يعود المبلغ إلى محفظته.`, 'ارفض',
               () => decideWithdrawal(w.id, false), true)} />
         )))}
