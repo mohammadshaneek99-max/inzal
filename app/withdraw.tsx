@@ -142,8 +142,8 @@ function WithdrawScreen() {
 
           {done ? (
             <Card style={{ alignItems: 'center', gap: space(2), marginTop: space(4) }}>
-              <Ionicons name="checkmark-circle" size={48} color={colors.success} />
-              <Label size={18} weight="heavy" align="center">أُرسل طلب السحب</Label>
+              <Ionicons name="hourglass-outline" size={44} color={colors.gold} />
+              <Label size={18} weight="heavy" align="center">طلب السحب بانتظار التحويل</Label>
               <View style={[styles.sumBox, { alignSelf: 'stretch' }]}>
                 <View style={styles.line}><Label size={14} color={colors.textSoft}>سحبتَ من رصيدك</Label><Num size={16}>{usd(done.amount)}</Num></View>
                 <View style={styles.line}><Label size={14} color={colors.textSoft}>يصلك</Label><Num size={18} color={colors.gold}>{usd(done.net)}</Num></View>

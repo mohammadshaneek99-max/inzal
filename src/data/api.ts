@@ -535,7 +535,7 @@ export type Transaction = {
 export async function fetchTransactions(userId: string | undefined, offset = 0, limit = 50): Promise<Transaction[]> {
   if (!userId || !isLive) return [];
   const [t, w] = await Promise.all([
-    db().from('topups').select('id, reference, amount, method, local_method, status, reject_reason, created_at')
+    db().from('topups').select('id, user_id, reference, amount, method, local_method, status, reject_reason, created_at')
       .eq('user_id', userId).order('created_at', { ascending: false }).range(offset, offset + limit - 1),
     db().from('withdrawals').select('id, reference, amount, fee, method, provider, status, reject_reason, created_at')
       .eq('user_id', userId).order('created_at', { ascending: false }).range(offset, offset + limit - 1),
@@ -1398,20 +1398,20 @@ export async function fetchAdminQueues() {
   if (!isLive) return mock.adminQueues;
   const [t, w, d, l] = await Promise.all([
     db().from('topups').select('id, reference, amount, method, local_method, local_amount, transfer_ref, chain_tx_hash, sender_name, proof_path, auto_note, created_at, owner:profiles!topups_user_id_fkey(display_name)').eq('status', 'pending').or('expires_at.is.null,proof_path.not.is.null').order('created_at'),
-    db().from('withdrawals').select('id, reference, amount, fee, method, provider, destination, holder_name, created_at, user:profiles(display_name)').eq('status', 'pending').order('created_at'),
+    db().from('withdrawals').select('id, user_id, reference, amount, fee, method, provider, destination, holder_name, created_at, user:profiles(display_name)').eq('status', 'pending').order('created_at'),
     db().from('orders').select('id, number, dispute_reason, total, disputed_at, conversation_id').eq('status', 'disputed').order('disputed_at'),
     db().from('orders').select('id, number, total, listing_snapshot, created_at').gte('total', 1000).in('status', ['paid', 'accepted', 'delivered']).order('created_at', { ascending: false }),
   ]);
   return {
-    topups: (t.data ?? []).map((x: Record<string, any>) => ({ id: x.id,
+    topups: (t.data ?? []).map((x: Record<string, any>) => ({ id: x.id, userId: (x.user_id ?? null) as string | null,
       user: x.method === 'cliq' ? `${x.owner?.display_name ?? ''}${x.sender_name ? ` (المحوّل: ${x.sender_name})` : ''}` : x.method === 'usdt_trc20' ? x.owner?.display_name ?? 'USDT TRC20' : x.sender_name ?? '',
       method: x.method === 'usdt_trc20'
         ? x.proof_path
-          ? `USDT TRC20 • حوّل ${Number(x.amount)} USDT • لم يظهر على الشبكة بعد`
+          ? `USDT TRC20 • حوّل ${Number(x.amount)} USDT`
           : `TXID ${x.chain_tx_hash ?? ''}${String(x.auto_note ?? '').startsWith('review:') ? ` • تنبيه: ${usdtReviewNote(x.auto_note)}` : ' • الفحص التلقائي يعمل'}`
         : x.method === 'cliq' ? `كليك • ${Number(x.local_amount ?? 0).toFixed(2)} دينار` : x.local_method ?? '',
       amount: Number(x.amount), ref: x.transfer_ref ?? x.reference, when: ago(x.created_at), proofPath: (x.proof_path ?? null) as string | null })),
-    withdrawals: (w.data ?? []).map((x: Record<string, any>) => ({ id: x.id, user: x.user?.display_name ?? '', amount: Number(x.amount), fee: Number(x.fee ?? 0), method: String(x.provider ?? x.method), address: x.holder_name ? `${x.destination} • باسم ${x.holder_name}` : String(x.destination), when: ago(x.created_at) })),
+    withdrawals: (w.data ?? []).map((x: Record<string, any>) => ({ id: x.id, userId: (x.user_id ?? null) as string | null, reference: String(x.reference ?? ''), destination: String(x.destination ?? ''), holder: (x.holder_name ?? null) as string | null, user: x.user?.display_name ?? '', amount: Number(x.amount), fee: Number(x.fee ?? 0), method: String(x.provider ?? x.method), address: x.holder_name ? `${x.destination} • باسم ${x.holder_name}` : String(x.destination), when: ago(x.created_at) })),
     disputes: (d.data ?? []).map((x: Record<string, any>) => ({ id: x.id, order: x.number, reason: x.dispute_reason ?? '', amount: Number(x.total), when: ago(x.disputed_at), conversationId: (x.conversation_id ?? null) as string | null })),
     largeOrders: (l.data ?? []).map((x: Record<string, any>) => ({ id: x.id, order: x.number, amount: Number(x.total), title: x.listing_snapshot?.title ?? '', when: ago(x.created_at) })),
   };

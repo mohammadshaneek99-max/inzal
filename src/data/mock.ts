@@ -129,9 +129,9 @@ export const sellerStats = { pending: 312.4, available: 1840.25, ordersToday: 7,
 
 export const adminQueues = {
   topups: [
-    { id: 't1', user: 'أبو خالد', method: 'كليك • 35.45 دينار', amount: 50, ref: 'CLQ-88213', when: 'قبل 4 دقائق', proofPath: null as string | null },
+    { id: 't1', userId: 'u1' as string | null, user: 'أبو خالد', method: 'كليك • 35.45 دينار', amount: 50, ref: 'CLQ-88213', when: 'قبل 4 دقائق', proofPath: null as string | null },
   ],
-  withdrawals: [{ id: 'w1', user: 'متجر النخبة', amount: 420, fee: 0, method: 'usdt_trc20', address: 'TQ8f...zMv2Q', when: 'قبل ساعة' }],
+  withdrawals: [{ id: 'w1', userId: 'u2' as string | null, reference: 'WDR-DEMO01', destination: 'TQ8f7hK2m9vYp4zR3nW6cB1xT5uJ8aZ4hN', holder: null as string | null, user: 'متجر النخبة', amount: 420, fee: 0, method: 'usdt_trc20', address: 'TQ8f7hK2m9vYp4zR3nW6cB1xT5uJ8aZ4hN', when: 'قبل ساعة' }],
   disputes: [{ id: 'd1', order: 'INZ-481207', reason: 'الحساب انرجع بعد يومين', amount: 210, when: 'أمس', conversationId: 'c1' as string | null }],
   largeOrders: [{ id: 'l1', order: 'INZ-482950', amount: 1250, title: 'حساب سيارات تعاون', when: 'قبل 20 دقيقة' }],
 };

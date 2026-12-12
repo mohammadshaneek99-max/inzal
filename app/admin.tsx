@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
+import * as Clipboard from 'expo-clipboard';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { Chip, ConfirmDialog, EmptyState, Field, LoadMore, requireAuth } from '../src/components/kit';
 import { Card, Label, Num, Pill, Screen, ScreenHeader, Toggle, usd } from '../src/components/ui';
@@ -42,18 +43,34 @@ const emptyQueues: typeof demoQueues = { topups: [], withdrawals: [], disputes: 
 
 type Tab = 'banners' | 'metro' | 'bans' | 'seasons' | 'agents' | 'suspicious' | 'cats' | 'audit' | 'stats' | 'users' | 'support' | 'reports' | 'ownership' | 'topups' | 'withdrawals' | 'disputes' | 'verify' | 'stores' | 'shops' | 'listings' | 'rares' | 'methods' | 'fx' | 'large';
 
-function WithdrawalRow({ w, methodName, onPay, onReject }: {
-  w: { id: string; user: string; address: string; when: string; amount: number; fee: number; method: string };
-  methodName: (k: string) => string; onPay: (ref: string) => void; onReject: () => void;
+function WithdrawalRow({ w, methodName, onPay, onReject, onUser }: {
+  w: { id: string; user: string; address: string; when: string; amount: number; fee: number; method: string; reference?: string; destination?: string; holder?: string | null; userId?: string | null };
+  methodName: (k: string) => string; onPay: () => void; onReject: () => void; onUser?: () => void;
 }) {
-  const [ref, setRef] = useState('');
+  const [copied, setCopied] = useState(false);
+  const dest = w.destination || w.address;
+  const copy = async () => {
+    await Clipboard.setStringAsync(dest);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  };
   return (
-    <Row title={w.user} sub={`${methodName(w.method)} • ${w.address} • الرسوم ${usd(w.fee)} • يستلم ${usd(w.amount - w.fee)} • ${w.when}`} amount={w.amount}>
+    <Row title={w.user} sub={`${methodName(w.method)} • ${w.when}${w.reference ? ` • ${w.reference}` : ''}`} amount={w.amount}>
       <View style={{ flex: 1, gap: space(2) }}>
-        <Field placeholder="رقم عملية التحويل" value={ref} onChangeText={setRef} autoCapitalize="none" />
+        <View style={styles.payBox}>
+          <View style={styles.payLine}><Label size={13} color={colors.textSoft}>تحوّل له</Label><Num size={18} color={colors.gold}>{usd(w.amount - w.fee)}</Num></View>
+          <View style={styles.payLine}><Label size={13} color={colors.textSoft}>الرسوم</Label><Num size={14}>{usd(w.fee)}</Num></View>
+          {!!w.holder && <View style={styles.payLine}><Label size={13} color={colors.textSoft}>باسم</Label><Label size={14} weight="bold">{w.holder}</Label></View>}
+          <Num size={13} color={colors.text}>{dest}</Num>
+          <Pressable accessibilityRole="button" accessibilityLabel="نسخ عنوان السحب" onPress={copy} style={styles.copyBtn}>
+            <Ionicons name={copied ? 'checkmark' : 'copy-outline'} size={18} color={colors.text} />
+            <Label size={13} weight="bold">{copied ? 'نُسخ العنوان' : 'نسخ العنوان'}</Label>
+          </Pressable>
+        </View>
         <View style={styles.acts}>
-          <Act label={ar.admin.pay} tone="ok" onPress={() => onPay(ref.trim())} />
+          <Act label={ar.admin.pay} tone="ok" onPress={onPay} />
           <Act label={ar.admin.reject} tone="no" onPress={onReject} />
+          {onUser && <Act label="ملف المستخدم" tone="plain" onPress={onUser} />}
         </View>
       </View>
     </Row>
@@ -635,6 +652,7 @@ function AdminScreen() {
   const { profile } = useAuth();
   const [mfaOk, setMfaOk] = useState(false);
   const [tab, setTab] = useState<Tab>('stats');
+  const [viewUser, setViewUser] = useState<string | null>(null);
   const { data: q, reload: reloadQueues } = useQuery(fetchAdminQueues, isLive ? emptyQueues : demoQueues);
   const { data: apps, reload: reloadApps } = useQuery(fetchApplications, [] as Application[]);
   const { data: verifs, reload: reloadVerifs } = useQuery(fetchVerifications, [] as Verification[]);
@@ -701,6 +719,15 @@ function AdminScreen() {
     ] },
   ];
 
+  if (viewUser) {
+    return (
+      <Screen>
+        <ScreenHeader title={ar.admin.title} back={false} />
+        <UserProfile userId={viewUser} act={act} onClose={() => setViewUser(null)} />
+      </Screen>
+    );
+  }
+
   return (
     <Screen>
       <ScreenHeader title={ar.admin.title} />
@@ -741,13 +768,15 @@ function AdminScreen() {
               'اعتمد', () => reviewTopup(t.id, true))} />
             <Act label={ar.admin.reject} tone="no" onPress={() => confirmAct('رفض طلب الشحن؟', `${t.user} • ${usd(t.amount)}`, 'ارفض',
               () => reviewTopup(t.id, false), true)} />
+            {t.userId && <Act label="ملف المستخدم" tone="plain" onPress={() => setViewUser(t.userId as string)} />}
           </Row>
         )))}
         {tab === 'withdrawals' && (q.withdrawals.length === 0 ? <EmptyState text="لا توجد طلبات سحب" icon="arrow-up-circle-outline" /> : q.withdrawals.map((w) => (
           <WithdrawalRow key={w.id} w={w} methodName={methodName}
-            onPay={(ref) => confirmAct(`حوّلت ${usd(w.amount - w.fee)} لـ ${w.user}؟`,
+            onUser={w.userId ? () => setViewUser(w.userId as string) : undefined}
+            onPay={() => confirmAct(`حوّلت ${usd(w.amount - w.fee)} لـ ${w.user}؟`,
               `على ${methodName(w.method)}: ${w.address}. اضغط «تم التحويل» بعد خروج التحويل فعلاً فقط.`,
-              'تم التحويل', () => decideWithdrawal(w.id, true, ref))}
+              'تم التحويل', () => decideWithdrawal(w.id, true))}
             onReject={() => confirmAct('رفض طلب السحب؟', `${w.user} • ${usd(w.amount)}. يعود المبلغ إلى محفظته.`, 'ارفض',
               () => decideWithdrawal(w.id, false), true)} />
         )))}
@@ -797,6 +826,9 @@ function AdminScreen() {
 }
 
 const styles = StyleSheet.create({
+  payBox: { gap: space(2), padding: space(3), borderRadius: radius.md, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line },
+  payLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space(3) },
+  copyBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space(2), paddingHorizontal: space(3), height: 40, borderRadius: radius.sm, backgroundColor: colors.surfaceHigh },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: space(2) },
   tile: { flexBasis: '47%', flexGrow: 1, gap: 4, paddingVertical: space(3) },
   waitRow: { paddingVertical: space(3), paddingHorizontal: space(3), borderRadius: radius.md, backgroundColor: colors.surface, gap: space(2) },

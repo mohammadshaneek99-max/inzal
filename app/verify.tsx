@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Chip, Field, requireAuth } from '../src/components/kit';
 import { Button, Card, Label, Screen, ScreenHeader, Tap } from '../src/components/ui';
 import {
@@ -143,11 +143,15 @@ function VerifyScreen() {
       </Card>
 
       <View style={{ flexDirection: 'row', gap: space(3), marginTop: space(4) }}>
-        <Slot label="صورة الوثيقة" hint="بالكاميرا، الوجه الأمامي" icon="card-outline" done={!!doc} preview={doc?.uri}
+        <Slot label="صورة الوثيقة" hint="بالكاميرا أو من الصور، الوجه الأمامي" icon="card-outline" done={!!doc} preview={doc?.uri}
           onPick={async () => { const [p] = await pickMedia({ camera: true }); if (p) setDoc(p); }} />
         <Slot label="فيديو التحقق" hint={`حتى ${MAX_VIDEO_SECONDS} ثانية، بالكاميرا الأمامية`} icon="videocam-outline" done={!!video}
           onPick={async () => { const [v] = await pickMedia({ video: true, camera: true, maxSeconds: MAX_VIDEO_SECONDS, frontCamera: true }); if (v) setVideo(v); }} />
       </View>
+
+      <Pressable accessibilityRole="button" onPress={async () => { const [p] = await pickMedia(); if (p) setDoc(p); }} hitSlop={8} style={{ marginTop: space(3) }}>
+        <Label size={14} weight="bold" color={colors.primaryBright} align="center">أو اختر صورة الوثيقة من صور هاتفك</Label>
+      </Pressable>
 
       <View style={styles.note}>
         <Ionicons name="lock-closed" size={15} color={colors.gold} />

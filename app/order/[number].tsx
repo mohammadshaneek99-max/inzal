@@ -304,6 +304,18 @@ function OrderScreen() {
         </Pressable>
       </Card>
 
+      {/* The two things people look for first: the order's chat while it is open, the review once it is done. */}
+      {o.conversationId && ['paid', 'accepted', 'delivered'].includes(o.status) && (
+        <Button label={o.isBuyer ? 'محادثة الطلب مع البائع' : 'محادثة الطلب مع المشتري'} icon="chatbubble-ellipses"
+          style={{ marginTop: space(3) }} onPress={() => router.push(`/chat/${o.conversationId}`)} />
+      )}
+      {o.isBuyer && o.status === 'completed' && !o.reviewed && !justReviewed && (
+        <ReviewCard orderId={o.id} onDone={() => { setJustReviewed(true); reload(); }} />
+      )}
+      {o.isBuyer && (o.reviewed || justReviewed) && o.status === 'completed' && (
+        <Label size={13} color={colors.success} align="center" style={{ marginTop: space(3) }}>شكراً، وصل تقييمك</Label>
+      )}
+
       {o.status === 'disputed' && (
         <Card style={styles.dispute}>
           <View style={styles.rowCenter}>
@@ -409,12 +421,6 @@ function OrderScreen() {
 
       {o.isBuyer && o.status === 'delivered' && <Checklist items={items} ticked={ticked} onToggle={toggle} />}
 
-      {o.isBuyer && o.status === 'completed' && !o.reviewed && !justReviewed && (
-        <ReviewCard orderId={o.id} onDone={() => { setJustReviewed(true); reload(); }} />
-      )}
-      {o.isBuyer && (o.reviewed || justReviewed) && o.status === 'completed' && (
-        <Label size={13} color={colors.success} align="center" style={{ marginTop: space(3) }}>شكراً، وصل تقييمك</Label>
-      )}
 
       {(o.status === 'refunded' || (o.status === 'completed' && o.resolutionNote)) && o.resolutionNote && (
         <Card style={{ gap: space(1), marginTop: space(4) }}>
@@ -433,7 +439,7 @@ function OrderScreen() {
           </View>
         )}
 
-        {o.conversationId && (
+        {o.conversationId && !['paid', 'accepted', 'delivered'].includes(o.status) && (
           <Button label={o.status === 'disputed' ? 'محادثة الطلب مع «دعم إنزال»' : o.isBuyer ? ar.order.contact : 'تواصل مع المشتري'}
             icon="chatbubble-ellipses" variant="outline" onPress={() => router.push(`/chat/${o.conversationId}`)} />
         )}

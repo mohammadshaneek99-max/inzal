@@ -51,7 +51,7 @@ export function Switches({ act }: { act: (fn: () => Promise<void>) => Promise<vo
 }
 
 const settingRows: Record<string, { name: string; unit: string; hint: string }> = {
-  withdraw_daily_limit: { name: 'الحد اليومي للسحب لكل مستخدم', unit: '$', hint: 'من 20 إلى 1,000,000 دولار خلال 24 ساعة.' },
+  withdraw_daily_limit: { name: 'الحد اليومي للسحب لكل مستخدم', unit: '$', hint: 'صفر = بلا حد. أو من 20 إلى 1,000,000 دولار خلال 24 ساعة.' },
   cross_method_fee_percent: { name: 'رسم السحب بطريقة مختلفة (للتاجر)', unit: '%', hint: 'من 0 إلى 10. يُطبَّق على التاجر الذي يسحب بطريقة غير التي دفع بها أغلب زبائنه. صفر يلغيه.' },
 };
 

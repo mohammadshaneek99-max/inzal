@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { I18nManager, Animated, Easing, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, radius, space } from '../../theme';
 import { Label, Num, type IconName } from '../ui';
@@ -103,7 +103,7 @@ const styles = StyleSheet.create({
   },
   backdrop: { backgroundColor: 'rgba(0,0,0,0.55)' },
   panel: {
-    position: 'absolute', top: 0, bottom: 0, right: 0, width: 300, maxWidth: '86%',
+    position: 'absolute', top: 0, bottom: 0, ...(I18nManager.isRTL ? { left: 0 } : { right: 0 }), width: 300, maxWidth: '86%',
     backgroundColor: colors.bg, borderLeftWidth: 1, borderColor: colors.line, paddingHorizontal: space(4),
   },
   panelHead: { flexDirection: 'row', alignItems: 'center', paddingTop: space(3), paddingBottom: space(2) },

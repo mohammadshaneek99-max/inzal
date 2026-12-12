@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -35,10 +36,13 @@ export default function ChatsScreen() {
                     <Label size={12} color={colors.muted}>{c.when}</Label>
                   </View>
                   <View style={styles.top}>
-                    <Label size={13} color={c.unread ? colors.textSoft : colors.muted} numberOfLines={1} style={{ flex: 1 }}>{c.last}</Label>
+                    <Label size={13} color={c.unread ? colors.textSoft : colors.muted} numberOfLines={1} style={{ flex: 1 }}>{c.last || (c.order ? 'طلب جديد: ابدأ المحادثة لإتمام التسليم' : 'لا توجد رسائل بعد')}</Label>
                     {c.unread > 0 && <View style={styles.badge}><Num size={11} color={colors.onPrimary}>{c.unread}</Num></View>}
                   </View>
-                  {c.order && <Num size={11} color={colors.icon}>{c.order}</Num>}
+                  <View style={[styles.kind, c.order ? styles.kindOrder : null]}>
+                    <Ionicons name={c.order ? 'bag-handle' : 'chatbubble-ellipses-outline'} size={12} color={c.order ? colors.gold : colors.muted} />
+                    <Label size={12} color={c.order ? colors.gold : colors.muted}>{c.order ? `محادثة طلب شراء ${c.order}` : 'محادثة عامة'}</Label>
+                  </View>
                 </View>
               </Card>
           </Tap>
@@ -50,6 +54,8 @@ export default function ChatsScreen() {
 }
 
 const styles = StyleSheet.create({
+  kind: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', marginTop: 2 },
+  kindOrder: { paddingHorizontal: space(2), paddingVertical: 2, borderRadius: radius.pill, backgroundColor: colors.goldSoft },
   row: { flexDirection: 'row', alignItems: 'center', gap: space(3), paddingVertical: space(3), borderRadius: radius.xl },
   dot: { position: 'absolute', bottom: 2, end: 2, width: 12, height: 12, borderRadius: 6, backgroundColor: colors.success, borderWidth: 2, borderColor: colors.surface },
   top: { flexDirection: 'row', alignItems: 'center', gap: space(2) },

@@ -117,6 +117,7 @@ const messages: Record<string, string> = {
   fraud_details_required: 'اشرح ما حدث بالتفصيل (10 أحرف على الأقل).',
   account_on_hold: 'حسابك مجمّد مؤقتاً بقرار من الدعم، إلى أن يصدر القرار في النزاع.',
   category_closed: 'هذا القسم متوقف حالياً.',
+  // (the limit is off by default; shown only when the admin sets one)
   withdraw_daily_limit: 'تجاوزت الحد اليومي للسحب. حاول غداً أو اسحب مبلغاً أقل.',
   bad_setting: 'القيمة خارج الحدود المسموح بها.',
   agent_inactive: 'حساب الوكيل موقوف، فلا يمكنه اعتماد طلبات الشحن. يمكنه رفضها فقط.',
