@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Chip, Field, requireAuth } from '../src/components/kit';
@@ -30,7 +31,7 @@ const numberLabel: Record<DocType, string> = { national_id: 'الرقم الوط
 function VerifyScreen() {
   const { profile } = useAuth();
   const { data: mine, reload } = useQuery(fetchMyVerification, null as MyVerification);
-  const { data: player } = useQuery(fetchMyPlayerIdentity, null as PlayerIdentity | null);
+  const { data: player, loading: playerLoading } = useQuery(fetchMyPlayerIdentity, null as PlayerIdentity | null);
   const [docType, setDocType] = useState<DocType>('national_id');
   const [legalName, setLegalName] = useState('');
   const [num, setNum] = useState('');
@@ -50,7 +51,9 @@ function VerifyScreen() {
     + `معرّف (ID) حسابي في ببجي ${player?.playerId ? iso(player.playerId) : '[المعرّف]'} واسمي في اللعبة ${player?.gameName ? iso(player.gameName) : '[اسمك في اللعبة]'}. `
     + `أنا مسؤول عن كل ما أفعله في تطبيق إنزال ${role}.`;
 
+  const needsPlayer = !playerLoading && (!player?.playerId || !player?.gameName);
   const submit = async () => {
+    if (needsPlayer) return setMsg({ ok: false, text: 'أضف معرّف اللاعب (ID) واسمك في اللعبة من ملفك الشخصي أولاً، لأنهما جزء من نص الفيديو.' });
     if (!nameOk) return setMsg({ ok: false, text: 'أدخل اسمك الكامل كما هو في الوثيقة.' });
     if (!numOk) return setMsg({ ok: false, text: docType === 'national_id' ? 'الرقم الوطني 10 أرقام.' : 'رقم الوثيقة من 5 إلى 20 حرفاً ورقماً.' });
     if (!doc || !video) return setMsg({ ok: false, text: 'صوّر الوثيقة وسجّل فيديو التحقق.' });
@@ -108,9 +111,17 @@ function VerifyScreen() {
       <Card style={{ gap: space(2) }}>
         <Label size={14} weight="heavy">لماذا التوثيق؟</Label>
         <Label size={13} color={colors.textSoft}>
-          مطلوب لشراء الحسابات وبيعها، وللسحب، وللبيع بما يتجاوز 50$ أو الشراء بما يتجاوز 100$. المترو والمبالغ الصغيرة لا تتطلب توثيقاً.
+          مطلوب لشراء الحسابات وبيعها، وللسحب، وللبيع بما يتجاوز ⁦$50⁩ أو الشراء بما يتجاوز ⁦$100⁩. المترو والمبالغ الصغيرة لا تتطلب توثيقاً.
         </Label>
       </Card>
+
+      {needsPlayer && (
+        <Card style={{ borderColor: colors.warn, gap: space(2), marginTop: space(3) }}>
+          <Label size={14} weight="heavy">قبل أن تبدأ</Label>
+          <Label size={13} color={colors.textSoft}>أضف معرّف اللاعب (ID) واسمك في اللعبة، لأنك ستقرؤهما في فيديو التحقق.</Label>
+          <Button size="sm" label="إضافة معرّف اللاعب" icon="game-controller-outline" variant="outline" onPress={() => router.push('/profile')} />
+        </Card>
+      )}
 
       <Label size={15} weight="heavy" style={styles.h}>1. الوثيقة</Label>
       <View style={styles.chips}>
