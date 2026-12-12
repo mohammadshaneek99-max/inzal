@@ -783,34 +783,203 @@ export async function orderIdByNumber(number: string): Promise<string | null> {
 // ---------------------------------------------------------------------------
 // Conversations
 // ---------------------------------------------------------------------------
-export async function fetchConversations(userId: string | undefined): Promise<Conversation[]> {
-  if (!isLive) return mock.conversations;
+export type ChatKind = 'order' | 'private';
+export type ChatRow = Conversation & { kind: ChatKind; pinned: boolean; muted: boolean };
+export async function fetchConversations(userId: string | undefined): Promise<ChatRow[]> {
+  if (!isLive) return mock.conversations.map((c) => ({ ...c, kind: c.order ? 'order' : 'private', pinned: false, muted: false }));
   if (!userId) return [];
-  const { data, error } = await db().from('conversations')
-    .select(`id, buyer_id, last_message_at, created_at, store:stores(name, owner_id, ${STORE_PIC}), buyer:profiles!conversations_buyer_id_fkey(display_name, avatar_url)`)
-    .order('last_message_at', { ascending: false, nullsFirst: false }).limit(50);
+  const [{ data, error }, { data: prefs }] = await Promise.all([
+    db().from('conversations')
+      .select(`id, buyer_id, last_message_at, created_at, store:stores(name, owner_id, ${STORE_PIC}), buyer:profiles!conversations_buyer_id_fkey(display_name, avatar_url)`)
+      .order('last_message_at', { ascending: false, nullsFirst: false }).limit(60),
+    db().from('conversation_prefs').select('conversation_id, pinned, muted, hidden_at'),
+  ]);
   if (error) throw error;
-  const ids = (data ?? []).map((c) => c.id);
+  const pref: Record<string, { pinned: boolean; muted: boolean; hidden_at: string | null }> = {};
+  for (const p of prefs ?? []) pref[p.conversation_id] = p;
+  // A chat hidden from my list comes back by itself once a newer message arrives.
+  const rows = (data ?? []).filter((c) => {
+    const h = pref[c.id]?.hidden_at;
+    return !h || (c.last_message_at ?? c.created_at) > h;
+  });
+  const ids = rows.map((c) => c.id);
   const lastByConv: Record<string, string> = {};
   const orderByConv: Record<string, string> = {};
   const unreadByConv: Record<string, number> = {};
   if (ids.length) {
-    const { data: unread } = await db().rpc('my_unread_counts');
+    const [{ data: unread }, { data: msgs }, { data: ords }] = await Promise.all([
+      db().rpc('my_unread_counts'),
+      db().from('messages').select('conversation_id, body, id').in('conversation_id', ids).order('id', { ascending: false }).limit(200),
+      db().from('orders').select('conversation_id, number, created_at').in('conversation_id', ids).order('created_at', { ascending: false }),
+    ]);
     for (const u of (unread ?? []) as { conversation_id: string; unread: number }[]) unreadByConv[u.conversation_id] = u.unread;
-    const { data: msgs } = await db().from('messages').select('conversation_id, body, id').in('conversation_id', ids).order('id', { ascending: false }).limit(200);
     for (const m of msgs ?? []) if (!lastByConv[m.conversation_id]) lastByConv[m.conversation_id] = m.body ?? 'صورة';
-    const { data: ords } = await db().from('orders').select('conversation_id, number, created_at').in('conversation_id', ids)
-      .order('created_at', { ascending: false });
     for (const o of ords ?? []) if (!orderByConv[o.conversation_id]) orderByConv[o.conversation_id] = o.number;
   }
-  return (data ?? []).map((c: Record<string, any>) => {
+  const list = rows.map((c: Record<string, any>): ChatRow => {
     const iAmBuyer = c.buyer_id === userId;
     return {
       id: c.id, name: iAmBuyer ? c.store?.name : c.buyer?.display_name ?? 'مشترٍ', last: lastByConv[c.id] ?? '',
       when: ago(c.last_message_at ?? c.created_at), unread: unreadByConv[c.id] ?? 0, online: false,
       image: (iAmBuyer ? storeImage(c.store ?? {}) : storeImage({ avatar_url: c.buyer?.avatar_url })) as never, order: orderByConv[c.id],
+      kind: orderByConv[c.id] ? 'order' : 'private', pinned: !!pref[c.id]?.pinned, muted: !!pref[c.id]?.muted,
     };
   });
+  return [...list.filter((c) => c.pinned), ...list.filter((c) => !c.pinned)];
+}
+
+export type ChatPrefAction = 'pin' | 'unpin' | 'mute' | 'unmute' | 'hide' | 'unhide';
+export const setConversationPref = (id: string, action: ChatPrefAction) =>
+  rpc('set_conversation_pref', { p_conversation_id: id, p_action: action });
+
+/** Open orders (as buyer or for my store), for the strip above the chat list. */
+export type ActiveOrder = {
+  id: string; number: string; status: OrderStatus; role: 'buyer' | 'seller'; title: string; image: Img;
+  peer: string; conversationId: string | null; deadline: string | null;
+};
+export async function fetchActiveOrders(): Promise<ActiveOrder[]> {
+  if (!isLive) return [
+    { id: 'a1', number: 'INZ-482915', status: 'accepted', role: 'buyer', title: 'حساب كونكر 7 بدلات X', image: mediaUrl(null, 'conqueror'), peer: 'متجر النخبة', conversationId: 'c1', deadline: new Date(Date.now() + 18 * 3600e3).toISOString() },
+    { id: 'a2', number: 'INZ-551204', status: 'delivered', role: 'buyer', title: 'شدات 660', image: mediaUrl(null, 'uc'), peer: 'متجر الأسطورة', conversationId: 'c2', deadline: new Date(Date.now() + 40 * 3600e3).toISOString() },
+  ];
+  const { data, error } = await db().rpc('my_active_orders');
+  if (error) throw error;
+  return ((data ?? []) as Record<string, any>[]).map((o) => ({
+    id: o.id, number: o.number, status: o.status, role: o.role, title: o.title ?? 'منتج', image: mediaUrl(o.cover_path, o.category),
+    peer: o.peer ?? '', conversationId: o.conversation_id ?? null, deadline: o.deadline ?? null,
+  }));
+}
+
+/** The newest open order inside a chat, with its deadline, the reminder state and (for the seller) the buyer's details. */
+export type ChatOrderPanel = {
+  id: string; number: string; status: OrderStatus; role: 'buyer' | 'seller'; listingId: string | null; title: string; image: Img;
+  total: number; quantity: number; deadline: string | null;
+  remind: { allowed: boolean; hours: number; nextAt: string | null };
+  buyer: { playerUid: string | null; gameName: string | null; level: number | null; verified: boolean; purchases: number; disputes: number; since: string } | null;
+};
+export async function fetchChatOrderPanel(conversationId: string): Promise<ChatOrderPanel | null> {
+  if (!isLive) {
+    const seller = conversationId === 'seller';
+    return {
+      id: 'a1', number: 'INZ-482915', status: 'accepted', role: seller ? 'seller' : 'buyer', listingId: null, title: 'حساب كونكر 7 بدلات X',
+      image: mediaUrl(null, 'conqueror'), total: 120, quantity: 1, deadline: new Date(Date.now() + 18 * 3600e3).toISOString(),
+      remind: { allowed: !seller, hours: 3, nextAt: null },
+      buyer: seller ? { playerUid: '5123456789', gameName: 'INZ・Mohd', level: 64, verified: true, purchases: 7, disputes: 0, since: '2026-03-01T00:00:00Z' } : null,
+    };
+  }
+  const { data, error } = await db().rpc('chat_order_panel', { p_conversation_id: conversationId });
+  if (error) throw error;
+  const o = data as Record<string, any> | null;
+  if (!o) return null;
+  const b = o.buyer as Record<string, any> | null;
+  return {
+    id: o.id, number: o.number, status: o.status, role: o.role, listingId: o.listing_id ?? null, title: o.title ?? 'منتج',
+    image: mediaUrl(o.cover_path, o.category), total: Number(o.total), quantity: Number(o.quantity ?? 1), deadline: o.deadline ?? null,
+    remind: { allowed: !!o.remind?.allowed, hours: Number(o.remind?.hours ?? 0), nextAt: o.remind?.next_at ?? null },
+    buyer: b ? {
+      playerUid: b.player_uid ?? null, gameName: b.game_name ?? null, level: b.level != null ? Number(b.level) : null, verified: !!b.verified,
+      purchases: Number(b.purchases ?? 0), disputes: Number(b.disputes ?? 0), since: b.since,
+    } : null,
+  };
+}
+export async function remindOrder(orderId: string): Promise<string | null> {
+  const { data, error } = await db().rpc('remind_order', { p_order_id: orderId });
+  if (error) throw error;
+  return ((data as Record<string, any> | null)?.next_at as string | null) ?? null;
+}
+
+/** Who is on the other side of a chat: the store (for the buyer) or the buyer as a person (for the store). */
+export type PeerProfile = {
+  kind: 'store' | 'person'; storeId: string; pinned: boolean; muted: boolean; iBlocked: boolean; media: number;
+  orders: { number: string; title: string; status: OrderStatus; total: number; when: string }[];
+  person: {
+    id: string; name: string; image: Img; since: string; verified: boolean; purchases: number; disputes: number;
+    gameName: string | null; level: number | null; store: { id: string; name: string } | null;
+  } | null;
+};
+export async function fetchPeerProfile(conversationId: string): Promise<PeerProfile | null> {
+  if (!isLive) {
+    const person = conversationId === 'seller';
+    return {
+      kind: person ? 'person' : 'store', storeId: 'nakhba', pinned: true, muted: false, iBlocked: false, media: 4,
+      orders: [{ number: 'INZ-482915', title: 'حساب كونكر 7 بدلات X', status: 'accepted', total: 120, when: 'أمس' }],
+      person: person ? { id: 'u1', name: 'محمد', image: storeArt, since: '2026-03-01T00:00:00Z', verified: true, purchases: 7, disputes: 0,
+        gameName: 'INZ・Mohd', level: 64, store: null } : null,
+    };
+  }
+  const { data, error } = await db().rpc('conversation_peer_profile', { p_conversation_id: conversationId });
+  if (error) throw error;
+  const d = data as Record<string, any> | null;
+  if (!d) return null;
+  const p = d.person as Record<string, any> | null;
+  return {
+    kind: d.kind, storeId: d.store_id, pinned: !!d.pinned, muted: !!d.muted, iBlocked: !!d.i_blocked, media: Number(d.media ?? 0),
+    orders: ((d.orders ?? []) as Record<string, any>[]).map((o) => ({ number: o.number, title: o.title ?? 'منتج', status: o.status, total: Number(o.total), when: ago(o.created_at) })),
+    person: p ? {
+      id: p.id, name: p.name, image: storeImage({ avatar_url: p.avatar_url }), since: p.since, verified: !!p.verified,
+      purchases: Number(p.purchases ?? 0), disputes: Number(p.disputes ?? 0), gameName: p.game_name ?? null,
+      level: p.level != null ? Number(p.level) : null, store: p.store ?? null,
+    } : null,
+  };
+}
+
+/** Every photo sent in a chat, newest first (paths in the private chat bucket). */
+export async function fetchChatMedia(conversationId: string): Promise<string[]> {
+  if (!isLive) return [];
+  const { data, error } = await db().from('messages').select('attachment_paths').eq('conversation_id', conversationId)
+    .not('attachment_paths', 'eq', '{}').order('id', { ascending: false }).limit(60);
+  if (error) throw error;
+  return (data ?? []).flatMap((m) => (m.attachment_paths ?? []) as string[]);
+}
+
+/** A store's latest reviews and the numbers shown under «عن المتجر» on the chat profile. */
+export type StoreAbout = { disputed: number; responseMinutes: number | null; since: string | null; reviews: (ListingReview & { tags: string[] })[] };
+export async function fetchStoreAbout(storeId: string): Promise<StoreAbout> {
+  if (!isLive) return { disputed: 0, responseMinutes: 5, since: null, reviews: [] };
+  const [{ data: st }, { data: rv }] = await Promise.all([
+    db().from('stores').select('orders_disputed, avg_response_minutes, created_at').eq('id', storeId).maybeSingle(),
+    db().from('reviews').select('id, rating, comment, tags, created_at').eq('store_id', storeId).order('created_at', { ascending: false }).limit(5),
+  ]);
+  return {
+    disputed: Number(st?.orders_disputed ?? 0), responseMinutes: st?.avg_response_minutes ?? null, since: st?.created_at ?? null,
+    reviews: (rv ?? []).map((r) => ({ id: r.id, rating: Number(r.rating), comment: r.comment ?? null, tags: (r.tags ?? []) as string[], when: ago(r.created_at) })),
+  };
+}
+
+// Team chat: one private room for a store's owner and assistants.
+export type TeamInfo = { storeId: string; storeName: string; members: { id: string; name: string; owner: boolean }[]; last: string | null; lastAt: string | null; unread: number };
+export async function fetchTeamInfo(): Promise<TeamInfo | null> {
+  if (!isLive) return { storeId: 'nakhba', storeName: 'متجر النخبة', members: [{ id: 'u0', name: 'محمد', owner: true }, { id: 'u2', name: 'أحمد', owner: false }], last: 'استلمت طلب الكونكر، أسلّمه الآن', lastAt: new Date(Date.now() - 600e3).toISOString(), unread: 1 };
+  const { data, error } = await db().rpc('my_team_info');
+  if (error) throw error;
+  const d = data as Record<string, any> | null;
+  if (!d) return null;
+  return {
+    storeId: d.store_id, storeName: d.store_name, members: d.members ?? [], last: d.last?.body ?? null,
+    lastAt: d.last?.at ?? null, unread: Number(d.unread ?? 0),
+  };
+}
+export type TeamMessage = { id: string; mine: boolean; sender: string; body: string; at: string };
+export async function fetchTeamMessages(storeId: string, userId: string | undefined, names: Record<string, string>): Promise<TeamMessage[]> {
+  if (!isLive || !userId) return [];
+  const { data, error } = await db().from('team_messages').select('id, sender_id, body, created_at').eq('store_id', storeId)
+    .order('id', { ascending: false }).limit(100);
+  if (error) throw error;
+  return (data ?? []).reverse().map((m) => ({
+    id: String(m.id), mine: m.sender_id === userId, sender: names[m.sender_id] ?? 'عضو', body: m.body, at: clock(m.created_at) ?? '',
+  }));
+}
+export async function sendTeamMessage(storeId: string, body: string) {
+  const { error } = await db().from('team_messages').insert({ store_id: storeId, body });
+  if (error) throw error;
+}
+export const markTeamRead = () => (isLive ? rpc('mark_team_read', {}) : Promise.resolve());
+export function subscribeTeam(storeId: string, onNew: () => void) {
+  if (!supabase) return () => {};
+  const ch = supabase.channel(`team:${storeId}`)
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'team_messages', filter: `store_id=eq.${storeId}` }, onNew)
+    .subscribe();
+  return () => { supabase?.removeChannel(ch); };
 }
 
 /** One conversation by id, whatever its age (the list only loads the latest 50). */
@@ -1091,6 +1260,8 @@ function describeNotification(kind: string, p: Record<string, any>): { title: st
     case 'order_new': return { title: 'طلب جديد على متجرك', body: `الطلب ${p.number} بانتظار قبولك.`, href: order };
     case 'order_update': {
       const n = p.number ?? '';
+      if (p.reminder === 'buyer') return { title: 'تذكير من المشتري', body: `المشتري بانتظار تسليم الطلب ${n}.`, href: p.conversation_id ? `/chat/${p.conversation_id}` : order };
+      if (p.reminder === 'seller') return { title: 'تذكير من البائع', body: `سلّم البائع الطلب ${n}. افحصه وأكّد الاستلام.`, href: p.conversation_id ? `/chat/${p.conversation_id}` : order };
       const byStatus: Record<string, [string, string]> = {
         accepted: ['قبل البائع طلبك', `الطلب ${n} قيد التنفيذ.`],
         delivered: ['سلّم البائع طلبك', `افحص الطلب ${n} وأكّد الاستلام.`],

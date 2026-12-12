@@ -159,8 +159,8 @@ export const tick = () => { if (Platform.OS !== 'web') Haptics.selectionAsync().
  * The one pressable for anything tappable that isn't a Button: it shrinks a little and brightens
  * while held, springs back on release, and ticks. Big enough to hit: hitSlop pads small targets.
  */
-export function Tap({ children, onPress, style, label, scaleTo = motion.pressScale, haptic = true, disabled, hitSlop = 6, role = 'button', selected }: {
-  children: ReactNode; onPress?: () => void; style?: StyleProp<ViewStyle>; label?: string; scaleTo?: number;
+export function Tap({ children, onPress, onLongPress, style, label, scaleTo = motion.pressScale, haptic = true, disabled, hitSlop = 6, role = 'button', selected }: {
+  children: ReactNode; onPress?: () => void; onLongPress?: () => void; style?: StyleProp<ViewStyle>; label?: string; scaleTo?: number;
   haptic?: boolean; disabled?: boolean; hitSlop?: number; role?: 'button' | 'tab' | 'link'; selected?: boolean;
 }) {
   const v = useRef(new Animated.Value(0)).current;
@@ -170,6 +170,9 @@ export function Tap({ children, onPress, style, label, scaleTo = motion.pressSca
     <Pressable accessibilityRole={role} accessibilityLabel={label} accessibilityState={{ disabled: !!disabled || !onPress, selected }}
       disabled={disabled || !onPress} hitSlop={hitSlop}
       onPress={onPress ? () => { if (haptic) tick(); onPress(); } : undefined}
+      onLongPress={onLongPress ? () => { tick(); onLongPress(); } : undefined} delayLongPress={320}
+      accessibilityActions={onLongPress ? [{ name: 'longpress', label: 'خيارات' }] : undefined}
+      onAccessibilityAction={onLongPress ? (e) => { if (e.nativeEvent.actionName === 'longpress') onLongPress(); } : undefined}
       onPressIn={() => go(1)} onPressOut={() => go(0)}>
       <Animated.View style={[style, {
         transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, scaleTo] }) }],

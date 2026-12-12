@@ -2,13 +2,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from 'react-native';
-import { Label, Num, Screen, ScreenHeader, tick } from '../../src/components/ui';
+import { IconButton, Label, Num, Screen, tick } from '../../src/components/ui';
 import {
   fetchBlockState, fetchConversation, fetchMessages, fetchPeerRead, markConversationRead, MESSAGES_PAGE, sendMessage, setBlocked, subscribeMessages,
-  typingChannel, adminLogChatView,
-  type ConversationDetail,
+  typingChannel, adminLogChatView, fetchChatOrderPanel,
+  type ConversationDetail, type ChatOrderPanel,
 } from '../../src/data/api';
 import { ReportButton } from '../../src/components/ReportButton';
+import { OrderPanel } from '../../src/components/chat/OrderPanel';
 import { type ChatMessage } from '../../src/data/mock';
 import { useAuth } from '../../src/lib/auth';
 import { useStaff } from '../../src/lib/staff';
@@ -79,6 +80,14 @@ function Bubble({ m, seen, peer, onReply, onRetry }: { m: ChatMessage; seen: boo
 }
 
 // One tap fills the box for the store side; the seller can still edit before sending.
+// For the buyer, by where the order stands.
+const BUYER_REPLIES: Record<string, string[]> = {
+  none: ['هل المنتج متوفر؟', 'هل يمكنك إرسال صور إضافية؟', 'كم مدة التسليم؟'],
+  paid: ['طلبت المنتج، متى ستقبله؟', 'أنا متصل الآن وجاهز للاستلام.'],
+  accepted: ['متى ستسلّم الطلب؟', 'أنا متصل الآن وجاهز للاستلام.', 'معرّف اللاعب موجود في صفحة الطلب.'],
+  delivered: ['استلمت، سأفحص الآن.', 'لم يصلني شيء بعد.', 'شكراً لك، تم كل شيء.'],
+  disputed: ['أرسلت التفاصيل للدعم.'],
+};
 const QUICK_REPLIES = [
   'أهلاً، المنتج متوفر. اطلبه من التطبيق وسأسلّمه لك فوراً.',
   'استلمت طلبك وأعمل عليه الآن.',
@@ -97,6 +106,7 @@ function ChatScreen() {
   useEffect(() => { if (adminView && isLive) adminLogChatView(id).catch(() => {}); }, [adminView, id]);
   const { data: convo } = useQuery<ConversationDetail | null>(() => fetchConversation(id, uid), null, [id, uid]);
   const { data: latest, reload } = useQuery(() => fetchMessages(id, uid), [] as ChatMessage[], [id, uid]);
+  const { data: panel, reload: reloadPanel } = useQuery<ChatOrderPanel | null>(() => (uid || !isLive ? fetchChatOrderPanel(id) : Promise.resolve(null)), null, [id, uid]);
   const { data: block, reload: reloadBlock } = useQuery(() => fetchBlockState(id), { iBlocked: false, blockedMe: false }, [id]);
   const [older, setOlder] = useState<ChatMessage[]>([]);
   const [hasOlder, setHasOlder] = useState(true);
@@ -135,7 +145,7 @@ function ChatScreen() {
 
   useEffect(() => { setOlder([]); setHasOlder(true); }, [id]);
   useEffect(() => { if (latest.length < MESSAGES_PAGE) setHasOlder(false); }, [latest.length]);
-  useEffect(() => subscribeMessages(id, () => { setLocal((l) => l.filter((m) => m.failed)); setPeerTyping(false); stick.current = true; reload(); }), [id, reload]);
+  useEffect(() => subscribeMessages(id, () => { setLocal((l) => l.filter((m) => m.failed)); setPeerTyping(false); stick.current = true; reload(); reloadPanel(); }), [id, reload, reloadPanel]);
   // Opening the chat (and every new message while it is open) counts as read.
   const { reload: reloadBell } = useNotifications();
   useEffect(() => { if (uid) markConversationRead(id).then(reloadBell).catch(() => undefined); }, [id, uid, latest.length, reloadBell]);
@@ -204,14 +214,29 @@ function ChatScreen() {
 
   return (
     <Screen scroll={false}>
-      <View style={{ paddingHorizontal: space(4), flexDirection: 'row', alignItems: 'center' }}>
-        <View style={{ flex: 1 }}><ScreenHeader title={convo?.name ?? ''} /></View>
+      <View style={styles.header}>
+        <IconButton icon="arrow-forward" label="رجوع" onPress={() => (router.canGoBack() ? router.back() : router.replace('/chats'))} />
+        <Pressable accessibilityRole="button" accessibilityLabel={`عرض ملف ${convo?.name ?? ''}`} disabled={adminView || !convo}
+          onPress={() => router.push(`/chat/info/${id}`)} style={{ flex: 1, gap: 1 }}>
+          <Label size={18} weight="heavy" numberOfLines={1}>{convo?.name ?? ''}</Label>
+          {!adminView && convo && (
+            <Label size={11} color={peerTyping ? colors.primary : colors.muted}>
+              {peerTyping ? 'يكتب الآن...' : convo.iAmBuyer ? 'اضغط لعرض المتجر' : 'اضغط لعرض ملف المشتري'}
+            </Label>
+          )}
+        </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel="خيارات المحادثة" onPress={() => setMenu((m) => !m)} hitSlop={8} style={{ padding: space(2) }}>
           <Ionicons name="ellipsis-vertical" size={22} color={colors.textSoft} />
         </Pressable>
       </View>
       {menu && convo && (
         <View style={styles.menu}>
+          {!adminView && (
+            <Pressable accessibilityRole="button" onPress={() => { setMenu(false); router.push(`/chat/info/${id}`); }} style={styles.menuRow}>
+              <Ionicons name="person-circle-outline" size={16} color={colors.text} />
+              <Label size={13}>عرض الملف والإعدادات</Label>
+            </Pressable>
+          )}
           {convo.iAmBuyer && <ReportButton storeId={convo.storeId} listingId={convo.listingId} label="الإبلاغ عن هذا المتجر" />}
           <Pressable accessibilityRole="button" onPress={() => (block.iBlocked ? toggleBlock() : setConfirmBlock(true))} style={styles.menuRow}>
             <Ionicons name={block.iBlocked ? 'lock-open-outline' : 'ban-outline'} size={16} color={colors.danger} />
@@ -219,7 +244,9 @@ function ChatScreen() {
           </Pressable>
         </View>
       )}
-      {convo?.order ? (
+      {panel ? (
+        <OrderPanel o={panel} onChanged={() => { reloadPanel(); reload(); }} />
+      ) : convo?.order ? (
         <Pressable accessibilityRole="button" accessibilityLabel={ar.chats.open} onPress={() => router.push(`/order/${convo.order}`)} style={styles.orderBar}>
           <Ionicons name="receipt-outline" size={18} color={colors.icon} />
           <Label size={13} color={colors.textSoft}>{ar.chats.order}</Label>
@@ -272,10 +299,11 @@ function ChatScreen() {
           </View>
         ) : (
           <View>
-          {convo && !convo.iAmBuyer && !text && (
+          {convo && !text && (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"
               contentContainerStyle={{ gap: space(2), paddingHorizontal: space(3), paddingVertical: space(2) }}>
-              {QUICK_REPLIES.map((q) => <Chip key={q} label={q.length > 28 ? `${q.slice(0, 28)}…` : q} onPress={() => setText(q)} />)}
+              {(convo.iAmBuyer ? BUYER_REPLIES[panel?.status ?? 'none'] ?? BUYER_REPLIES.none : QUICK_REPLIES)
+                .map((q) => <Chip key={q} label={q.length > 28 ? `${q.slice(0, 28)}…` : q} onPress={() => setText(q)} />)}
             </ScrollView>
           )}
           {replyTo && (
@@ -313,6 +341,7 @@ function ChatScreen() {
 }
 
 const styles = StyleSheet.create({
+  header: { paddingHorizontal: space(4), paddingVertical: space(2), flexDirection: 'row', alignItems: 'center', gap: space(2) },
   menu: { marginHorizontal: space(4), padding: space(3), borderRadius: radius.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, gap: space(1) },
   menuRow: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center', paddingVertical: space(2) },
   older: { alignSelf: 'center', paddingHorizontal: space(4), paddingVertical: space(2), borderRadius: radius.pill, backgroundColor: colors.primarySoft },

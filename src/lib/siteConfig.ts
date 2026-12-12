@@ -21,7 +21,9 @@ export function normalizeLayout(v: unknown): HomeBlock[] {
     ...defaultHomeLayout.filter((d) => !seen.has(d.id))];
 }
 
-export async function fetchSiteConfig<T>(key: 'home_layout' | 'theme'): Promise<T | null> {
+export type SiteConfigKey = 'home_layout' | 'theme' | 'chat_reminders';
+
+export async function fetchSiteConfig<T>(key: SiteConfigKey): Promise<T | null> {
   if (!isLive || !supabase) return null;
   const { data, error } = await supabase.from('site_config').select('value').eq('key', key).maybeSingle();
   if (error) throw error;
@@ -30,7 +32,14 @@ export async function fetchSiteConfig<T>(key: 'home_layout' | 'theme'): Promise<
 export async function fetchHomeLayout(): Promise<HomeBlock[]> {
   return normalizeLayout(await fetchSiteConfig<HomeBlock[]>('home_layout'));
 }
-export async function adminSetSiteConfig(key: 'home_layout' | 'theme', value: unknown) {
+export async function adminSetSiteConfig(key: SiteConfigKey, value: unknown) {
   const { error } = await supabase!.rpc('admin_set_site_config', { p_key: key, p_value: value });
   if (error) throw error;
+}
+
+/** How often a buyer may remind the seller while waiting, and the seller the buyer after delivery (hours). */
+export type ChatReminders = { buyer_hours: number; seller_hours: number };
+export const defaultChatReminders: ChatReminders = { buyer_hours: 3, seller_hours: 12 };
+export async function fetchChatReminders(): Promise<ChatReminders> {
+  return { ...defaultChatReminders, ...(await fetchSiteConfig<ChatReminders>('chat_reminders')) };
 }
