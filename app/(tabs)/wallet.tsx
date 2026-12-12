@@ -59,8 +59,8 @@ export default function WalletScreen() {
   const { session } = useAuth();
   const uid = session?.user.id;
   const needsSignIn = useNeedsSignIn();
-  const { data: wallet, reload: reloadLedger } = useQuery(() => fetchWallet(uid), emptyWallet, [uid]);
-  const { data: sum, reload: reloadSummary } = useQuery(() => fetchWalletSummary(uid), emptyWalletSummary, [uid]);
+  const { data: wallet, reload: reloadLedger } = useQuery(() => fetchWallet(uid), emptyWallet, [uid], { key: uid ? `wallet:${uid}` : null });
+  const { data: sum, reload: reloadSummary } = useQuery(() => fetchWalletSummary(uid), emptyWalletSummary, [uid], { key: uid ? `walletsum:${uid}` : null });
   const { data: platform } = useQuery(fetchPlatformStatus, openPlatform);
   const notices = [
     platform.away.paused ? (platform.away.note ?? 'مراجعة طلبات الشحن والسحب والنزاعات ستتأخر قليلاً. رصيدك وطلباتك محفوظة.') : null,

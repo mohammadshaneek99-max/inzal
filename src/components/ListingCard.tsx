@@ -79,7 +79,7 @@ export function ListingCard({ item, width = 172, subtitle, extra }: { item: List
             <View style={styles.image}>
               <Image source={item.image} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={18} accessibilityIgnoresInvertColors />
               <View style={[StyleSheet.absoluteFill, styles.imageDim]} />
-              <Image source={item.image} style={StyleSheet.absoluteFill} contentFit="contain" accessibilityIgnoresInvertColors />
+              <Image source={item.image} style={StyleSheet.absoluteFill} contentFit="contain" transition={200} accessibilityIgnoresInvertColors />
             </View>
             <View style={styles.overlay}><Countdown endsAt={item.endsAt} compact /></View>
           </View>

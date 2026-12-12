@@ -12,7 +12,7 @@ import { Label, Tap } from './ui';
  * opens the product or the store. Hidden when nothing is running.
  */
 export function BannerStrip() {
-  const { data: banners } = useQuery(fetchActiveBanners, [] as Banner[]);
+  const { data: banners } = useQuery(fetchActiveBanners, [] as Banner[], [], { key: 'home:banners', disk: true });
   const { width } = useWindowDimensions();
   const w = Math.min(width, 520) - space(8);
   const scroller = useRef<ScrollViewInstance>(null);
@@ -45,7 +45,7 @@ export function BannerStrip() {
           <Tap key={b.id} label={b.title} scaleTo={0.98}
             onPress={() => router.push(b.listingId ? `/listing/${b.listingId}` : `/store/${b.storeId}`)}>
             <View style={[styles.card, { width: w }]}>
-              <Image source={b.image} style={StyleSheet.absoluteFill} contentFit="cover" />
+              <Image source={b.image} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
               <View style={styles.shade} />
               <View style={styles.text}>
                 <Label size={17} weight="heavy" numberOfLines={1}>{b.title}</Label>

@@ -14,7 +14,8 @@ import { SkeletonRows } from '../../src/components/Skeleton';
 export default function ChatsScreen() {
   const { session } = useAuth();
   const needsSignIn = useNeedsSignIn();
-  const { data: conversations, reload, error, loading } = useQuery(() => fetchConversations(session?.user.id), [], [session?.user.id]);
+  const { data: conversations, reload, error, loading } = useQuery(() => fetchConversations(session?.user.id), [], [session?.user.id],
+    { key: session ? `chats:${session.user.id}` : null });
   useFocusEffect(useCallback(() => { reload(); }, [reload]));
   return (
     <Screen onRefresh={needsSignIn ? undefined : reload}>

@@ -13,6 +13,7 @@ import { categoryIcons, categoryOrder, type CategoryKey } from '../../src/data/m
 import { useAuth } from '../../src/lib/auth';
 import { isLive } from '../../src/lib/supabase';
 import { useQuery } from '../../src/lib/useQuery';
+import { FadeIn, SkeletonRows, SkeletonStrip } from '../../src/components/Skeleton';
 import { ar } from '../../src/i18n/ar';
 import { colors, radius, space } from '../../src/theme';
 import { useCurrency } from '../../src/lib/currency';
@@ -37,9 +38,10 @@ export default function Home() {
   const { session } = useAuth();
   const { unread } = useNotifications();
   const cart = useCart();
-  const { data: wallet, reload: reloadWallet } = useQuery(() => fetchWallet(session?.user.id), emptyWallet, [session?.user.id]);
-  const { data: stores, reload: reloadStores } = useQuery(fetchTopStores, []);
-  const { data: offers, reload: reloadOffers } = useQuery(fetchOffers, [] as ListingCardData[]);
+  const { data: wallet, reload: reloadWallet } = useQuery(() => fetchWallet(session?.user.id), emptyWallet, [session?.user.id],
+    { key: session ? `wallet:${session.user.id}` : null });
+  const { data: stores, reload: reloadStores, loading: storesLoading } = useQuery(fetchTopStores, [], [], { key: 'home:stores', disk: true });
+  const { data: offers, reload: reloadOffers, loading: offersLoading } = useQuery(fetchOffers, [] as ListingCardData[], [], { key: 'home:offers', disk: true });
   useFocusEffect(useCallback(() => { if (session) reloadWallet(); }, [session, reloadWallet]));
   const [search, setSearch] = useState('');
   const showBalance = !isLive || !!session;
@@ -83,7 +85,8 @@ export default function Home() {
         {categoryOrder.map((k) => <CategoryTile key={k} k={k} />)}
       </View>
 
-      {stores.length > 0 && <>
+      {stores.length === 0 && storesLoading && <View style={{ marginTop: space(6) }}><SkeletonRows count={3} /></View>}
+      {stores.length > 0 && <FadeIn>
       <SectionTitle title="أبرز المتاجر" action="كل المتاجر" onAction={() => router.push('/stores')} />
       <View style={{ gap: space(2) }}>
         {stores.slice(0, 4).map((store) => {
@@ -106,16 +109,17 @@ export default function Home() {
           );
         })}
       </View>
-      </>}
+      </FadeIn>}
 
-      {offers.length > 0 && <>
+      {offers.length === 0 && offersLoading && stores.length > 0 && <View style={{ marginTop: space(6) }}><SkeletonStrip /></View>}
+      {offers.length > 0 && <FadeIn>
       <SectionTitle title={ar.home.offers}
         action={ar.wallet.seeAll} onAction={() => router.push('/offers')} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -space(4) }}
         contentContainerStyle={{ paddingHorizontal: space(4), gap: space(3) }}>
         {offers.map((o) => <ListingCard key={o.id} item={o} />)}
       </ScrollView>
-      </>}
+      </FadeIn>}
     </Screen>
   );
 }

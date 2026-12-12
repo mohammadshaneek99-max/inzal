@@ -38,7 +38,7 @@ export function Avatar({ source, size = 52, level }: { source: ImageSource | num
         level === 'legend' && { borderWidth: 1, borderColor: levelColors.gold }]}>
         {source ? (
           <Image source={source} style={photo ? StyleSheet.absoluteFill : { width: inner * 0.78, height: inner * 0.78 }}
-            contentFit={photo ? 'cover' : 'contain'} accessibilityIgnoresInvertColors />
+            contentFit={photo ? 'cover' : 'contain'} transition={photo ? 200 : 0} accessibilityIgnoresInvertColors />
         ) : null}
       </View>
     </View>
