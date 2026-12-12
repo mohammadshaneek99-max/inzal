@@ -7,7 +7,7 @@ import { Chip, EmptyState, LoadMore } from '../../src/components/kit';
 import { Countdown, InstantSupportTag, ListingCard } from '../../src/components/ListingCard';
 import { Card, Label, Num, Screen, ScreenHeader, Tap } from '../../src/components/ui';
 import { SearchBox } from '../../src/components/SearchBox';
-import { fetchActiveSeason, fetchRareItems, searchCatalog, type CatalogItem, type RareItem } from '../../src/data/api';
+import { fetchActiveSeason, fetchRareItems, fetchSectionStatus, searchCatalog, type CatalogItem, type RareItem } from '../../src/data/api';
 import {
   activeFilterCount, categoryKeyFor, categorySlug, subOptions, emptyFilters, hasAccountFilters, sorts, subTypes, type CatalogFilters,
 } from '../../src/data/filters';
@@ -60,11 +60,22 @@ function CategoryList({ k }: { k: CategoryKey }) {
   const { items: rows, loading, hasMore, loadMore } = usePaged<CatalogItem>((offset, limit) => searchCatalog(k, filters, offset, limit), [k, filters], (r) => r.id, 20, false, `cat:${k}:${JSON.stringify(filters)}`);
   const active = activeFilterCount(filters);
   const { data: rares } = useQuery(fetchRareItems, [] as RareItem[], [], { key: 'rares' });
+  const { data: sections } = useQuery(fetchSectionStatus, {}, [], { key: 'home:sections', disk: true });
+  const closed = sections[k]?.open === false;
 
   return (
     <Screen>
       <ScreenHeader title={k === 'popularity' ? ar.popularity.title : ar.categories[k]} />
 
+      {closed && (
+        <Card style={styles.banner}>
+          <Ionicons name="pause-circle" size={26} color={colors.warn} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Label size={14} weight="bold">هذا القسم متوقف حالياً</Label>
+            <Label size={12} color={colors.textSoft}>يمكنك التصفح، لكن الشراء متوقف حتى يُعاد فتح القسم.</Label>
+          </View>
+        </Card>
+      )}
       {k === 'popularity' && <PopularityBattle />}
       {subTypes[k] && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -space(4) }}

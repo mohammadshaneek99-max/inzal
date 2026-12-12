@@ -6,7 +6,7 @@ import { parseVideoUrl, type VideoLink } from '../lib/videoLinks';
 import * as mock from './mock';
 import type { AccountListing, CategoryKey, ChatMessage, Conversation, LedgerItem, OrderRow, OrderStatus, Rank } from './mock';
 import { metroImage, type MetroRarity, type MetroStash, type MetroVariant, type WeaponClass } from './metro';
-import { categorySlug, dbSort, hasAccountFilters, toDbFilters, type CatalogFilters, type PopularityType } from './filters';
+import { categoryKeyFor, categorySlug, dbSort, hasAccountFilters, toDbFilters, type CatalogFilters, type PopularityType } from './filters';
 
 type Img = number | { uri: string };
 
@@ -2535,3 +2535,20 @@ export async function fetchStaffList(): Promise<StaffMember[]> {
 }
 /** An empty list removes the person from the staff. */
 export const adminSetStaff = (userId: string, sections: string[]) => rpc('admin_set_staff', { p_user: userId, p_sections: sections });
+
+// ---------------------------------------------------------------------------
+// Section status: the admin can close a section or hide it from the home screen
+// ---------------------------------------------------------------------------
+export type SectionStatus = { open: boolean; onHome: boolean };
+/** Each home section's status from the database; a section missing from the answer counts as open. */
+export async function fetchSectionStatus(): Promise<Partial<Record<CategoryKey, SectionStatus>>> {
+  if (!isLive) return {};
+  const { data, error } = await db().from('categories').select('slug, is_active, show_on_home');
+  if (error) throw error;
+  const out: Partial<Record<CategoryKey, SectionStatus>> = {};
+  for (const c of data ?? []) {
+    const k = categoryKeyFor(c.slug);
+    if (k) out[k] = { open: !!c.is_active, onHome: !!c.is_active && c.show_on_home !== false };
+  }
+  return out;
+}

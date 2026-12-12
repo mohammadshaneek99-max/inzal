@@ -89,7 +89,7 @@ const styles = StyleSheet.create({
   mine: { alignSelf: 'flex-end', backgroundColor: colors.surfaceHigh, borderBottomEndRadius: 4 },
   support: { alignSelf: 'flex-start', backgroundColor: colors.goldSoft, borderWidth: 1, borderColor: colors.gold + '55', borderBottomStartRadius: 4 },
   composer: { flexDirection: 'row', alignItems: 'center', gap: space(2), paddingHorizontal: space(3), paddingVertical: space(2), borderTopWidth: 1, borderColor: colors.line, backgroundColor: colors.tabBar },
-  input: { flex: 1, minHeight: 44, borderRadius: radius.pill, paddingHorizontal: space(4), paddingVertical: space(2), backgroundColor: colors.surface, color: colors.text, fontFamily: fonts.regular, fontSize: 15, textAlign: textStart, outlineStyle: 'none' } as never,
+  input: { flex: 1, minWidth: 0, minHeight: 44, borderRadius: radius.pill, paddingHorizontal: space(4), paddingVertical: space(2), backgroundColor: colors.surface, color: colors.text, fontFamily: fonts.regular, fontSize: 15, textAlign: textStart, outlineStyle: 'none' } as never,
   sendBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
 });
 

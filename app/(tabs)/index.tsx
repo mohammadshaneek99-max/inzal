@@ -7,7 +7,7 @@ import { Card, IconButton, Label, Num, Pill, Rating, Screen, SectionTitle, Tap, 
 import { Avatar, storeLevel } from '../../src/components/Avatar';
 import { SearchBox } from '../../src/components/SearchBox';
 import { BannerStrip } from '../../src/components/BannerStrip';
-import { emptyWallet, fetchOffers, fetchTopStores, lastSeenText, fetchWallet, type ListingCardData } from '../../src/data/api';
+import { emptyWallet, fetchOffers, fetchSectionStatus, fetchTopStores, lastSeenText, fetchWallet, type ListingCardData } from '../../src/data/api';
 import { ListingCard } from '../../src/components/ListingCard';
 import { categoryIcons, categoryOrder, type CategoryKey } from '../../src/data/mock';
 import { useAuth } from '../../src/lib/auth';
@@ -43,10 +43,13 @@ export default function Home() {
   const { data: stores, reload: reloadStores, loading: storesLoading } = useQuery(fetchTopStores, [], [], { key: 'home:stores', disk: true });
   const { data: offers, reload: reloadOffers, loading: offersLoading } = useQuery(fetchOffers, [] as ListingCardData[], [], { key: 'home:offers', disk: true });
   useFocusEffect(useCallback(() => { if (session) reloadWallet(); }, [session, reloadWallet]));
+  // Sections the admin closed or took off the home screen don't show (unknown = shown).
+  const { data: sections, reload: reloadSections } = useQuery(fetchSectionStatus, {}, [], { key: 'home:sections', disk: true });
+  const tiles = categoryOrder.filter((k) => sections[k]?.onHome !== false);
   const [search, setSearch] = useState('');
   const showBalance = !isLive || !!session;
   return (
-    <Screen onRefresh={() => Promise.all([reloadWallet(), reloadStores(), reloadOffers()])}>
+    <Screen onRefresh={() => Promise.all([reloadWallet(), reloadStores(), reloadOffers(), reloadSections()])}>
       <View style={styles.top}>
         {/* Cart on one side, notifications on the other, logo in the middle. */}
         <View>
@@ -82,7 +85,7 @@ export default function Home() {
       <BannerStrip />
 
       <View style={styles.grid}>
-        {categoryOrder.map((k) => <CategoryTile key={k} k={k} />)}
+        {tiles.map((k) => <CategoryTile key={k} k={k} />)}
       </View>
 
       {stores.length === 0 && storesLoading && <View style={{ marginTop: space(6) }}><SkeletonRows count={3} /></View>}
@@ -111,7 +114,7 @@ export default function Home() {
       </View>
       </FadeIn>}
 
-      {offers.length === 0 && offersLoading && stores.length > 0 && <View style={{ marginTop: space(6) }}><SkeletonStrip /></View>}
+      {offers.length === 0 && offersLoading && !(stores.length === 0 && storesLoading) && <View style={{ marginTop: space(6) }}><SkeletonStrip /></View>}
       {offers.length > 0 && <FadeIn>
       <SectionTitle title={ar.home.offers}
         action={ar.wallet.seeAll} onAction={() => router.push('/offers')} />
@@ -127,7 +130,6 @@ export default function Home() {
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 72 },
   logo: { width: 170, height: 62 },
-  topSpacer: { width: 44 },
   bellBadge: {
     position: 'absolute', top: -2, end: -4, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 4, backgroundColor: colors.danger,
     alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.bg,

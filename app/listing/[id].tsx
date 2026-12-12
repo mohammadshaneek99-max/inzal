@@ -12,10 +12,10 @@ import { Button, Card, Label, Num, Pill, Screen, ScreenHeader, usd, VerifiedBadg
 import { ReportButton } from '../../src/components/ReportButton';
 import { askPushOnce } from '../../src/lib/push';
 import {
-  emptyWallet, fetchAdminListingHistory, firstLinkNames, isFavorite, lastSeenText, startConversation, toggleFavorite, type FirstLink, fetchListing, fetchListingHistory, fetchMyPlayerIdentity, fetchRareItems, recordListingView, type PlayerIdentity, fetchWallet, placeOrder,
+  emptyWallet, fetchAdminListingHistory, firstLinkNames, isFavorite, lastSeenText, startConversation, toggleFavorite, type FirstLink, fetchListing, fetchListingHistory, fetchMyPlayerIdentity, fetchRareItems, recordListingView, type PlayerIdentity, fetchWallet, placeOrder, fetchSectionStatus,
   type AdminListingHistory, type ListingDetail, type RareItem,
 } from '../../src/data/api';
-import { gunLabel, linkLabels, type LinkKind } from '../../src/data/filters';
+import { categoryKeyFor, gunLabel, linkLabels, type LinkKind } from '../../src/data/filters';
 import { CollectionBadge, GunsBadge, RareTag } from '../../src/components/Badges';
 import { rankNames } from '../../src/data/mock';
 import { ar } from '../../src/i18n/ar';
@@ -217,6 +217,9 @@ function ListingScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [shortBy, setShortBy] = useState<number | null>(null);
+  const [needKyc, setNeedKyc] = useState(false);
+  // The admin can close a whole section; its products stay visible but can't be bought.
+  const { data: sections, reload: reloadSections } = useQuery(fetchSectionStatus, {}, [], { key: 'home:sections', disk: true });
   const [buyKey, renewBuyKey] = useIdempotencyKey();
   const { data: rares } = useQuery(fetchRareItems, [] as RareItem[], [], { key: 'rares' });
   const cart = useCart();
@@ -251,7 +254,7 @@ function ListingScreen() {
     if (!l) return;
     if (!isLive) { router.push('/order/INZ-482915'); return; }
     if (!session) { router.push({ pathname: '/login', params: { returnTo: `/listing/${id}` } }); return; }
-    setError(null);
+    setError(null); setNeedKyc(false);
     // Friendly early check only; the server checks the balance again inside the same
     // transaction that holds the money, and nothing is reserved if it falls short.
     if (needsPlayerId.includes(l.deliveryMethod) && !/^\d{5,15}$/.test(playerUid.trim())) { setError('أدخل معرّفك (ID) في ببجي (أرقام فقط) ليعرف البائع أين يسلّم.'); return; }
@@ -266,9 +269,15 @@ function ListingScreen() {
       router.replace(`/order/${res.order_number}`);
     } catch (e) {
       const hint = (e as { hint?: string })?.hint;
-      if (hint === 'insufficient_balance') { await reloadWallet(); setShortBy(Math.max(0.01, l.price * qty - wallet.available)); }
-      else {
+      if (hint === 'insufficient_balance') {
+        // Fresh balance, not the one captured when this screen rendered.
+        reloadWallet();
+        const fresh = await fetchWallet(uid).catch(() => wallet);
+        setShortBy(Math.max(0.01, Math.round((l.price * qty - fresh.available) * 100) / 100));
+      } else {
         setError(errorText(e));
+        setNeedKyc(hint === 'kyc_required_buy');
+        if (hint === 'category_closed') reloadSections();
         if (hint === 'price_changed') await reloadListing();
       }
     } finally {
@@ -283,7 +292,9 @@ function ListingScreen() {
       </Screen>
     );
   }
-  const available = (l.status ?? 'active') === 'active' && l.storeActive !== false;
+  const sectionKey = categoryKeyFor(l.categorySlug);
+  const sectionClosed = !!sectionKey && sections[sectionKey]?.open === false;
+  const available = (l.status ?? 'active') === 'active' && l.storeActive !== false && !sectionClosed;
   const isOwn = !!uid && l.storeOwnerId === uid;
   const isPackage = l.listingType === 'package';
   const maxQty = isPackage ? Math.max(1, Math.min(l.stock ?? 99, 99)) : 1;
@@ -310,10 +321,11 @@ function ListingScreen() {
             </Card>
           )}
           {error && <Label size={13} color={colors.danger} align="center">{error}</Label>}
+          {needKyc && <Button label="وثّق هويتك الآن" icon="id-card-outline" variant="outline" onPress={() => router.push('/verify')} />}
           {!available ? (
             <Card style={styles.short}>
               <Ionicons name="close-circle-outline" size={22} color={colors.muted} />
-              <Label size={14} weight="bold" style={{ flex: 1 }}>{l.status === 'sold' ? 'هذا المنتج مُباع أو نفدت كميته' : 'هذا المنتج غير متوفر حالياً'}</Label>
+              <Label size={14} weight="bold" style={{ flex: 1 }}>{sectionClosed ? 'هذا القسم متوقف حالياً، ولا يمكن الشراء منه الآن.' : l.status === 'sold' ? 'هذا المنتج مُباع أو نفدت كميته' : 'هذا المنتج غير متوفر حالياً'}</Label>
             </Card>
           ) : isOwn ? (
             <>
