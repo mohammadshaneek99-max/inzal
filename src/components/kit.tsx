@@ -13,6 +13,7 @@ import { useState, type ComponentType } from 'react';
 import { Button, Card, Label, Num, Screen, ScreenHeader, Tap, VerifiedBadge, money, type IconName } from './ui';
 import { textStart } from '../lib/rtl';
 import { errorText } from '../lib/errors';
+import { t } from '../lib/texts';
 
 const statusTone: Record<OrderStatus, { fg: string; bg: string; icon: IconName }> = {
   paid: { fg: colors.warn, bg: colors.warnSoft, icon: 'hourglass-outline' },
@@ -52,7 +53,8 @@ export function Field({ label, icon, ...props }: TextInputProps & { label?: stri
       {label && <Label size={14} weight="bold" color={colors.textSoft}>{label}</Label>}
       <View style={styles.field}>
         {icon && <Ionicons name={icon} size={20} color={colors.muted} />}
-        <TextInput placeholderTextColor={colors.muted} {...props} secureTextEntry={secret && !shown} onChangeText={onChangeText}
+        <TextInput placeholderTextColor={colors.muted} {...props} placeholder={props.placeholder ? t(props.placeholder) : undefined}
+          secureTextEntry={secret && !shown} onChangeText={onChangeText}
           style={[styles.input, props.multiline && { minHeight: 96, textAlignVertical: 'top', paddingTop: space(3) }]} />
         {secret && (
           <Pressable accessibilityRole="button" accessibilityLabel={shown ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}

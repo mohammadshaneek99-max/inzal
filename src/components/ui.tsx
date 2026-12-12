@@ -1,3 +1,4 @@
+import { t, useTextsVersion } from '../lib/texts';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
@@ -11,7 +12,9 @@ import { colors, fonts, gradients, motion, radius, space } from '../theme';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
-export function Label({ children, style, size = 15, weight = 'regular', color = colors.text, numberOfLines, align = 'start' }: {
+export function Label({ children, style, size = 15, weight = 'regular', color = colors.text, numberOfLines, align = 'start', raw }: {
+  /** Shows the text exactly as given, without the admin's replacements (the texts editor). */
+  raw?: boolean;
   children: ReactNode; style?: StyleProp<TextStyle>; size?: number; weight?: 'regular' | 'bold' | 'heavy';
   color?: string; numberOfLines?: number; align?: TextSide;
 }) {
@@ -19,10 +22,14 @@ export function Label({ children, style, size = 15, weight = 'regular', color = 
   // titles (18 and up); smaller text gets its emphasis from size and color, so a screen has one loud thing.
   const fontSize = size <= 12 ? size + 1 : size;
   const face = weight === 'heavy' && size < 18 ? fonts.bold : fonts[weight];
+  // The admin can reword any text from the panel; Label is where every text passes.
+  useTextsVersion();
+  const shown = raw ? children : typeof children === 'string' ? t(children)
+    : Array.isArray(children) ? children.map((c) => (typeof c === 'string' ? t(c) : c)) : children;
   return (
     <Text numberOfLines={numberOfLines}
       style={[{ fontFamily: face, fontSize, lineHeight: Math.round(fontSize * 1.55), color, textAlign: textAlignFor(align), writingDirection: 'rtl' }, style]}>
-      {children}
+      {shown}
     </Text>
   );
 }
@@ -98,6 +105,7 @@ export type ButtonSize = 'lg' | 'md' | 'sm';
 export function Button({ label, icon, onPress, style, variant = 'primary', size }: {
   label: string; icon?: IconName; onPress?: () => void; style?: StyleProp<ViewStyle>; variant?: ButtonVariant; size?: ButtonSize;
 }) {
+  useTextsVersion();
   const kind = variant === 'gold' ? 'primary' : variant === 'outline' ? 'secondary' : variant;
   const sz = size ?? (kind === 'primary' ? 'lg' : 'md');
   const look = buttonLooks[kind];
@@ -122,7 +130,7 @@ export function Button({ label, icon, onPress, style, variant = 'primary', size 
             {icon && <Ionicons name={icon} size={dim.icon} color={look.fg} />}
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}
               style={{ fontFamily: fonts.bold, fontSize: dim.font, lineHeight: Math.round(dim.font * 1.5), color: look.fg, writingDirection: 'rtl', flexShrink: 1 }}>
-              {label}
+              {t(label)}
             </Text>
           </View>
         </Animated.View>

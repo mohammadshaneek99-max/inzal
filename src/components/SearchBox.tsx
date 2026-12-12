@@ -5,6 +5,7 @@ import { Animated, Easing, Platform, StyleSheet, TextInput, View } from 'react-n
 import { fetchSuggestions, type Suggestion } from '../data/api';
 import { categoryKeyFor } from '../data/filters';
 import { ar } from '../i18n/ar';
+import { t as tx } from '../lib/texts';
 import { textStart } from '../lib/rtl';
 import { colors, fonts, radius, space } from '../theme';
 import { Label, Tap, tick } from './ui';
@@ -70,7 +71,7 @@ export function SearchBox({ value, onChangeText, onSubmit, onPick, category, aut
       }]}>
         <Ionicons name="search" size={20} color={focused ? colors.primary : colors.muted} />
         <TextInput value={value} onChangeText={(t) => { setPicked(null); onChangeText(t); }} autoFocus={autoFocus}
-          placeholder={placeholder ?? ar.searchPlaceholder} placeholderTextColor={colors.muted} returnKeyType="search"
+          placeholder={tx(placeholder ?? ar.searchPlaceholder)} placeholderTextColor={colors.muted} returnKeyType="search"
           onFocus={() => setFocused(true)} onBlur={() => setTimeout(() => setFocused(false), 150)}
           onSubmitEditing={() => { setList([]); if (term) onSubmit?.(term); }}
           style={styles.input} accessibilityLabel={placeholder ?? ar.searchPlaceholder} autoCorrect={false} />
