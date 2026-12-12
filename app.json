@@ -65,7 +65,8 @@
         "expo-notifications",
         {
           "mode": "production",
-          "enableRemoteNotifications": true
+          "enableRemoteNotifications": true,
+          "sounds": ["./assets/sounds/inzal.wav"]
         }
       ],
       [

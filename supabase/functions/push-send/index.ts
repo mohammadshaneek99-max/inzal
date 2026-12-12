@@ -54,7 +54,8 @@ Deno.serve(async (req) => {
 
   const text = describe(p.kind, p.payload ?? {});
   const message = JSON.stringify({
-    aps: { alert: { title: text.title, body: text.body }, sound: 'default', badge: p.badge, 'thread-id': p.kind },
+    // Inzal's own two-tone bell, bundled in the app (assets/sounds/inzal.wav). A build without the file plays the system sound.
+    aps: { alert: { title: text.title, body: text.body }, sound: 'inzal.wav', badge: p.badge, 'thread-id': p.kind },
     href: text.href,
   });
 

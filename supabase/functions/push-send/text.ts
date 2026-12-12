@@ -20,6 +20,10 @@ export function describe(kind: string, p: P): { title: string; body: string; hre
     case 'withdrawal_review': return { title: p?.new_destination ? 'طلب سحب جديد (وجهة سحب جديدة)' : 'طلب سحب جديد للمراجعة', body: MORE, href: '/admin' };
     case 'verification_update': return { title: 'تحديث على توثيق هويتك', body: MORE, href: '/verify' };
     case 'report_update': return { title: 'تحديث على بلاغك', body: MORE, href: '/notifications' };
+    case 'saved_search_match': return { title: 'منتج جديد يطابق بحثك المحفوظ', body: MORE, href: p?.listing_id ? `/listing/${p.listing_id}` : '/notifications' };
+    case 'request_offer': return { title: 'عرض جديد على طلبك', body: MORE, href: '/notifications' };
+    case 'deal_proposed': return { title: 'عرض صفقة جديد', body: MORE, href: p?.conversation_id ? `/chat/${p.conversation_id}` : '/notifications' };
+    case 'deal_completed': return { title: 'اكتملت الصفقة', body: MORE, href: '/notifications' };
     case 'ownership_review': return { title: 'إثبات ملكية للمراجعة', body: MORE, href: '/admin' };
     case 'player_id_conflict': return { title: 'تنبيه: معرّف لاعب مكرر بين متجرين', body: MORE, href: '/admin' };
     case 'ownership_update': return { title: 'تحديث على توثيق الملكية', body: MORE, href: p?.listing_id ? `/seller/ownership/${p.listing_id}` : null };
