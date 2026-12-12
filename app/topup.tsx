@@ -230,7 +230,7 @@ function UsdtForm({ address, min }: { address: string; min: number }) {
         {error && <Label size={13} color={colors.danger}>{error}</Label>}
         <Button label={busy ? '...' : 'حجز مبلغ التحويل'} icon="lock-closed" onPress={busy || !(net >= min) ? undefined : reserve} />
         <Label size={12} color={colors.muted}>
-          نعطيك مبلغاً خاصاً بك (مثلاً 51.37) تحوّله تماماً خلال ساعة، ويُضاف رصيدك تلقائياً فور وصوله. لا حاجة إلى إدخال رقم عملية.
+          بعد الحجز نعرض لك العنوان ومبلغاً خاصاً بك (مثلاً 51.37) تحوّله كما هو خلال ساعة، فيُضاف رصيدك تلقائياً
         </Label>
       </Card>
       <View style={styles.warning}>
@@ -254,36 +254,56 @@ function UsdtSend({ intent, onNew }: { intent: UsdtIntent; onNew: () => void }) 
     setCopied(what);
     setTimeout(() => setCopied(null), 1800);
   };
+  const fee = intent.amount - intent.credit;
+  // Keeps «$40.67» in one piece inside an Arabic sentence (otherwise the sign jumps to the other side).
+  const ltr = (t: string) => `\u2066${t}\u2069`;
   return (
     <>
-      <Card style={[styles.addressCard, { gap: space(3), borderColor: colors.gold }]}>
-        <Label size={15} weight="heavy">حوّل هذا المبلغ تماماً</Label>
-        <View style={styles.addressRow}>
-          <Num size={28} color={colors.gold} style={{ flex: 1, textAlign: textEnd }}>{`${intent.amount.toFixed(2)} USDT`}</Num>
-          <Pressable accessibilityRole="button" accessibilityLabel="نسخ المبلغ" onPress={() => copy('amount')} style={styles.copyBtn}>
-            <Ionicons name={copied === 'amount' ? 'checkmark' : 'copy-outline'} size={20} color={colors.text} />
-          </Pressable>
-        </View>
-        <Label size={13} color={colors.textSoft}>{`سيصل إلى محفظتك $${intent.credit.toFixed(2)} • عمولة الشحن $${(intent.amount - intent.credit).toFixed(2)}`}</Label>
-        <Label size={13} color={colors.danger}>
-          يجب أن يصل المبلغ كما هو تماماً دون زيادة أو نقصان. إن كانت المنصة تخصم رسوم سحب، فأضف الرسوم فوق المبلغ.
+      <Card style={[styles.addressCard, { gap: space(2), borderColor: colors.gold }]}>
+        <Label size={15} weight="heavy">{`شحن ${ltr(`$${intent.credit.toFixed(2)}`)} إلى محفظتك`}</Label>
+        <Label size={13} color={colors.textSoft}>
+          افتح التطبيق الذي لديك فيه USDT، واختر «سحب» أو «إرسال»، ثم اتبع الخطوات الثلاث
         </Label>
       </Card>
+
       <Card style={[styles.addressCard, { gap: space(3) }]}>
-        <Label size={15} weight="heavy">إلى هذا العنوان (شبكة TRC20 فقط)</Label>
+        <Label size={15} weight="heavy">1. الصق هذا العنوان واختر شبكة TRC20</Label>
         <View style={styles.addressRow}>
           <Num size={13} color={colors.textSoft} style={{ flex: 1, textAlign: textEnd }}>{intent.address}</Num>
           <Pressable accessibilityRole="button" accessibilityLabel={ar.topup.copy} onPress={() => copy('address')} style={styles.copyBtn}>
             <Ionicons name={copied === 'address' ? 'checkmark' : 'copy-outline'} size={20} color={colors.text} />
           </Pressable>
         </View>
+        <Label size={13} color={colors.danger}>الشبكة TRC20 (Tron) فقط. التحويل على شبكة أخرى يضيع ولا يُسترد</Label>
       </Card>
-      <Card style={{ alignItems: 'center', gap: space(2) }}>
-        <Label size={13} color={colors.muted}>{left > 0 ? 'الحجز صالح لمدة' : 'انتهى وقت الحجز'}</Label>
-        {left > 0 && <Num size={24}>{`${mm}:${String(ss).padStart(2, '0')}`}</Num>}
-        <Label size={12} color={colors.muted} style={{ textAlign: 'center' }}>
-          {`فور تأكيد التحويل على الشبكة (عادةً دقيقة أو دقيقتان) يُضاف رصيدك ويصلك إشعار. رقم الطلب: ${intent.reference}`}
+
+      <Card style={[styles.addressCard, { gap: space(3) }]}>
+        <Label size={15} weight="heavy">2. أرسل هذا المبلغ كما هو</Label>
+        <View style={styles.addressRow}>
+          <Num size={28} color={colors.gold} style={{ flex: 1, textAlign: textEnd }}>{`${intent.amount.toFixed(2)} USDT`}</Num>
+          <Pressable accessibilityRole="button" accessibilityLabel="نسخ المبلغ" onPress={() => copy('amount')} style={styles.copyBtn}>
+            <Ionicons name={copied === 'amount' ? 'checkmark' : 'copy-outline'} size={20} color={colors.text} />
+          </Pressable>
+        </View>
+        <Label size={13} color={colors.textSoft}>{`${ltr(`$${intent.credit.toFixed(2)}`)} لمحفظتك + ${ltr(`$${fee.toFixed(2)}`)} عمولة الشحن`}</Label>
+        <Label size={13} color={colors.textSoft}>
+          هذا الرقم خاص بك، وبه نعرف أن التحويل منك. إن وصل أكثر أو أقل ولو بسنت فلن يُضاف الرصيد تلقائياً
         </Label>
+        <Label size={13} color={colors.textSoft}>
+          إن كان تطبيقك يخصم رسوم السحب من المبلغ نفسه، فزِد الرسوم حتى يصل إلينا الرقم أعلاه تماماً
+        </Label>
+      </Card>
+
+      <Card style={[styles.addressCard, { alignItems: 'center', gap: space(2) }]}>
+        <Label size={15} weight="heavy" style={{ alignSelf: 'stretch' }}>3. انتظر، ويُضاف رصيدك تلقائياً</Label>
+        <Label size={13} color={colors.muted}>{left > 0 ? 'أرسل التحويل خلال' : 'انتهى وقت هذا المبلغ'}</Label>
+        {left > 0 && <Num size={24}>{`${mm}:${String(ss).padStart(2, '0')}`}</Num>}
+        <Label size={13} color={colors.textSoft} align="center">
+          {left > 0
+            ? 'يصل الرصيد خلال دقيقة أو دقيقتين من التحويل ويصلك إشعار. لا حاجة إلى إرسال إثبات أو رقم عملية'
+            : 'لا تحوّل هذا المبلغ الآن. احجز مبلغاً جديداً'}
+        </Label>
+        <Label size={12} color={colors.muted} align="center">{`رقم الطلب: ${intent.reference}`}</Label>
         {left <= 0 && <Button label="حجز مبلغ جديد" icon="refresh" onPress={onNew} />}
       </Card>
     </>
