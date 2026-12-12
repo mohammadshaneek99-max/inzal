@@ -136,8 +136,10 @@ function CounterpartyCard({ orderId }: { orderId: string }) {
         <View style={{ flex: 1 }} />
         {c.verified && <View style={styles.rowCenter}><Ionicons name="shield-checkmark" size={14} color={colors.success} /><Label size={11} color={colors.success}>موثّق بالهوية</Label></View>}
       </View>
+      {/* The Player ID is shown to the admin only; buyers and sellers see the name and level. */}
+      {c.playerId ? (
       <View style={styles.rowCenter}>
-        <Label size={13} color={colors.muted}>الـ ID</Label>
+        <Label size={13} color={colors.muted}>المعرّف (ID)</Label>
         <View style={{ flex: 1 }} />
         <Num size={16}>{c.playerId}</Num>
         <Ionicons name="lock-closed" size={13} color={colors.gold} />
@@ -146,6 +148,7 @@ function CounterpartyCard({ orderId }: { orderId: string }) {
           <Ionicons name={copied ? 'checkmark' : 'copy-outline'} size={16} color={copied ? colors.success : colors.icon} />
         </Pressable>
       </View>
+      ) : null}
       <View style={styles.rowCenter}>
         <Label size={13} color={colors.muted}>الاسم في اللعبة</Label>
         <View style={{ flex: 1 }} />
@@ -159,7 +162,7 @@ function CounterpartyCard({ orderId }: { orderId: string }) {
       {c.names.length > 0 && <Label size={12} color={colors.warn}>{`أسماء قديمة: ${c.names.map((n) => n.name).join('، ')}`}</Label>}
       {c.onHold && <Label size={12} weight="bold" color={colors.danger}>عليه بلاغ احتيال مفتوح يراجعه الدعم.</Label>}
       <Label size={12} color={colors.textSoft}>
-        {seller ? 'قبل تأكيد الاستلام، تأكد في اللعبة أنه المعرّف (ID) والاسم نفسيهما.' : 'سلّم إلى هذا المعرّف (ID) في اللعبة فقط، وصوّر شاشة التسليم.'}
+        {seller ? 'قبل تأكيد الاستلام، تأكد في اللعبة من أن اسم البائع مطابق.' : 'سلّم إلى المعرّف المكتوب في معلومات الطلب فقط، وصوّر شاشة التسليم.'}
       </Label>
     </Card>
   );

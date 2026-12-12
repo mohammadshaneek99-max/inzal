@@ -27,7 +27,7 @@ export function SellerPlayerCard({ storeId }: { storeId: string }) {
         <Label size={15} weight="heavy">هوية البائع في اللعبة</Label>
       </View>
       <IdentityRows p={p} showId={false} />
-      <Label size={12} color={colors.muted}>حمايةً للطرفين، يظهر المعرّف (ID) داخل الطلب بعد الدفع فقط.</Label>
+      <Label size={12} color={colors.muted}>حمايةً للطرفين، لا يظهر معرّف (ID) أي مستخدم لغيره.</Label>
     </Card>
   );
 }
