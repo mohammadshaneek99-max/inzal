@@ -1,9 +1,9 @@
 name: Web app (inzal.unimate.my)
 
-# Every change to the app on main also goes to the web version, so the website is always the
-# same app as the phones. Commits marked [skip ci] are skipped by GitHub itself.
-# Needs the repository secret HOSTINGER_API_TOKEN (hPanel → Account → API). Without it the run
-# only says so and stops; nothing else is affected.
+# Every change to the app on main also rebuilds the web version and puts it on the `web` branch.
+# The website (Hostinger, folder /app of inzal.unimate.my) is a clone of that branch and is
+# pulled after each build, so the site is always the same app as the phones.
+# Commits marked [skip ci] are skipped by GitHub itself.
 on:
   workflow_dispatch:
   push:
@@ -15,43 +15,33 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write # push the built site to the web branch
 
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - name: Check the Hostinger token
-        id: token
-        env:
-          TOKEN: ${{ secrets.HOSTINGER_API_TOKEN }}
-        run: |
-          if [ -z "$TOKEN" ]; then
-            echo "::notice::Web deploy skipped: add the HOSTINGER_API_TOKEN secret."
-            echo "ok=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "ok=true" >> "$GITHUB_OUTPUT"
-          fi
       - uses: actions/checkout@v4
-        if: steps.token.outputs.ok == 'true'
       - uses: actions/setup-node@v4
-        if: steps.token.outputs.ok == 'true'
         with:
           node-version: 22
           cache: npm
-      - if: steps.token.outputs.ok == 'true'
-        run: npm ci
+      - run: npm ci
       - name: Build the web app
-        if: steps.token.outputs.ok == 'true'
         run: |
           npx expo export -p web --output-dir dist
-          cp public/.htaccess dist/.htaccess
-          test -f dist/privacy.html && test -f dist/index.html
-      - name: Publish to inzal.unimate.my
-        if: steps.token.outputs.ok == 'true'
-        env:
-          HOSTINGER_API_TOKEN: ${{ secrets.HOSTINGER_API_TOKEN }}
+          cp public/app.htaccess dist/.htaccess
+          test -f dist/index.html
+      - name: Put it on the web branch
         run: |
-          curl -fsSL https://github.com/hostinger/api-cli/releases/latest/download/install.sh | sh
-          ~/.local/bin/hostinger up ./dist --domain inzal.unimate.my --yes --format json
+          cd dist
+          git init -q -b web
+          git add -A
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -qm "Web build of ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" web
+      - name: Tell Hostinger to pull (only when its webhook secret is set)
+        env:
+          HOOK: ${{ secrets.HOSTINGER_DEPLOY_WEBHOOK }}
+        run: |
+          if [ -n "$HOOK" ]; then curl -fsS -X POST "$HOOK" > /dev/null && echo "Hostinger pull requested"; else echo "::notice::Built. The site pulls the web branch on the next deploy."; fi

@@ -1,0 +1,19 @@
+# inzal.unimate.my: the Inzal web app lives in /app (a clone of the repository's web branch);
+# the policy pages stay at the root for the App Store.
+Options -Indexes
+DirectoryIndex disabled
+RedirectMatch 404 /\.git
+RewriteEngine On
+
+# Policy pages: /privacy, /terms, /contact, /delete-account and the style sheet.
+RewriteRule ^(privacy|terms|contact|delete-account)/?$ $1.html [L]
+RewriteRule ^s\.css$ - [L]
+
+# Everything that exists in the app build is served from /app.
+RewriteCond %{REQUEST_URI} !^/app/
+RewriteCond %{DOCUMENT_ROOT}/app%{REQUEST_URI} -f
+RewriteRule ^(.*)$ /app/$1 [L]
+
+# Every other address is a screen of the app.
+RewriteCond %{REQUEST_URI} !^/app/
+RewriteRule ^ /app/index.html [L]
