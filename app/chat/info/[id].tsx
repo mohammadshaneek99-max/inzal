@@ -147,17 +147,17 @@ function PersonSide({ p }: { p: NonNullable<PeerProfile['person']> }) {
         <Stat value={String(p.disputes)} label="نزاع" tone={p.disputes > 0 ? colors.danger : undefined} />
         <Stat value={monthYear(p.since)} label="مسجّل منذ" />
       </Card>
-      {(p.gameName || p.level) && (
+      {p.gameName || p.level ? (
         <Card style={{ gap: space(2), marginTop: space(3) }}>
           <View style={styles.inline}>
             <Ionicons name="game-controller" size={18} color={colors.primary} />
             <Label size={15} weight="heavy">حسابه في ببجي</Label>
           </View>
-          {p.gameName && <Row icon="person-outline" label="الاسم في اللعبة" value={p.gameName} />}
+          {p.gameName ? <Row icon="person-outline" label="الاسم في اللعبة" value={p.gameName} /> : null}
           {p.level != null && <Row icon="trending-up-outline" label="المستوى" value={String(p.level)} />}
           <Label size={12} color={colors.muted}>معرّف اللاعب لا يظهر هنا، ويظهر لك داخل الطلب المدفوع فقط.</Label>
         </Card>
-      )}
+      ) : null}
       {p.store && (
         <Tap label="فتح متجره" onPress={() => router.push(`/store/${p.store!.id}`)} style={styles.storeLink}>
           <Ionicons name="storefront-outline" size={16} color={colors.primaryBright} />
