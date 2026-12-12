@@ -766,7 +766,7 @@ export async function fetchConversations(userId: string | undefined): Promise<Co
     const { data: unread } = await db().rpc('my_unread_counts');
     for (const u of (unread ?? []) as { conversation_id: string; unread: number }[]) unreadByConv[u.conversation_id] = u.unread;
     const { data: msgs } = await db().from('messages').select('conversation_id, body, id').in('conversation_id', ids).order('id', { ascending: false }).limit(200);
-    for (const m of msgs ?? []) if (!lastByConv[m.conversation_id]) lastByConv[m.conversation_id] = m.body ?? '📷';
+    for (const m of msgs ?? []) if (!lastByConv[m.conversation_id]) lastByConv[m.conversation_id] = m.body ?? 'صورة';
     const { data: ords } = await db().from('orders').select('conversation_id, number, created_at').in('conversation_id', ids)
       .order('created_at', { ascending: false });
     for (const o of ords ?? []) if (!orderByConv[o.conversation_id]) orderByConv[o.conversation_id] = o.number;
@@ -817,7 +817,7 @@ export async function fetchMessages(conversationId: string, userId: string | und
   return (data ?? []).reverse().map((m: Record<string, any>) => {
     const r = Array.isArray(m.reply) ? m.reply[0] : m.reply;
     return {
-      id: String(m.id), mine: m.sender_id === userId, body: m.body ?? '📷', at: clock(m.created_at) ?? '', createdAt: m.created_at,
+      id: String(m.id), mine: m.sender_id === userId, body: m.body ?? 'صورة', at: clock(m.created_at) ?? '', createdAt: m.created_at,
       system: m.kind === 'system', support: m.kind === 'support', attachments: m.attachment_paths ?? [],
       replyTo: m.reply_to != null ? String(m.reply_to) : null, replyBody: r?.body ?? null, replyMine: r ? r.sender_id === userId : false,
     };
@@ -1388,7 +1388,7 @@ export async function fetchAdminQueues() {
     topups: (t.data ?? []).map((x: Record<string, any>) => ({ id: x.id,
       user: x.method === 'cliq' ? `${x.owner?.display_name ?? ''}${x.sender_name ? ` (المحوّل: ${x.sender_name})` : ''}` : x.sender_name ?? (x.method === 'usdt_trc20' ? 'USDT TRC20' : ''),
       method: x.method === 'usdt_trc20'
-        ? `TXID ${x.chain_tx_hash ?? ''}${String(x.auto_note ?? '').startsWith('review:') ? ` • ⚠️ ${usdtReviewNote(x.auto_note)}` : ' • الفحص التلقائي يعمل'}`
+        ? `TXID ${x.chain_tx_hash ?? ''}${String(x.auto_note ?? '').startsWith('review:') ? ` • تنبيه: ${usdtReviewNote(x.auto_note)}` : ' • الفحص التلقائي يعمل'}`
         : x.method === 'cliq' ? `كليك • ${Number(x.local_amount ?? 0).toFixed(2)} دينار` : x.local_method ?? '',
       amount: Number(x.amount), ref: x.transfer_ref ?? x.reference, when: ago(x.created_at), proofPath: (x.proof_path ?? null) as string | null })),
     withdrawals: (w.data ?? []).map((x: Record<string, any>) => ({ id: x.id, user: x.user?.display_name ?? '', amount: Number(x.amount), fee: Number(x.fee ?? 0), method: String(x.provider ?? x.method), address: x.holder_name ? `${x.destination} • باسم ${x.holder_name}` : String(x.destination), when: ago(x.created_at) })),
@@ -2322,7 +2322,7 @@ const BANNER_COLS = 'id, title, subtitle, image_path, store_id, listing_id, days
 /** Running banners for the home screen. */
 export async function fetchActiveBanners(): Promise<Banner[]> {
   if (!isLive) {
-    return [{ id: 'b1', title: 'موسم جديد! بدلات X متوفرة', subtitle: 'تسليم فوري وضمان 7 أيام', image: require('../../assets/p/xsuits.webp'),
+    return [{ id: 'b1', title: 'بدلات X للموسم الجديد', subtitle: 'تسليم فوري وضمان 7 أيام', image: require('../../assets/p/xsuits.webp'),
       storeId: 'nakhba', storeName: 'متجر النخبة', listingId: null, days: 7, status: 'approved', endsAt: null, rejectReason: null, when: '' }];
   }
   const now = new Date().toISOString();

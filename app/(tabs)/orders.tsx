@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, router } from 'expo-router';
 import { EmptyState, ErrorRetry, LoadMore, OrderCard, Segmented, SignInPrompt, useNeedsSignIn } from '../../src/components/kit';
 import { fetchMyOrders } from '../../src/data/api';
 import { useAuth } from '../../src/lib/auth';
@@ -34,7 +34,7 @@ export default function OrdersScreen() {
         options={[{ key: 'buy', label: ar.orders.buying }, { key: 'sell', label: ar.orders.selling, badge: waiting }]} />
       <View style={{ gap: space(3), marginTop: space(4) }}>
         {rows.length === 0
-          ? (loading ? <SkeletonRows /> : <EmptyState text={ar.orders.empty} icon="bag-handle-outline" />)
+          ? (loading ? <SkeletonRows /> : <EmptyState text={ar.orders.empty} icon="bag-handle-outline" action="تصفّح الأقسام" onAction={() => router.push('/')} />)
           : rows.map((o) => <OrderCard key={o.number} o={o} />)}
       </View>
       <LoadMore hasMore={hasMore} loading={loading && myOrders.length > 0} onPress={loadMore} />

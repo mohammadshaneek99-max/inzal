@@ -106,15 +106,15 @@ export default function WalletScreen() {
             <Label size={12} color={colors.textSoft}>أُعيد إلى مشترٍ مبلغ لم يغطّه رصيدك بعد قرار نزاع. يُخصم من أرباحك القادمة، والسحب والشراء موقوفان إلى أن يُسدَّد.</Label>
           </Card>
         )}
-        <Bucket icon="lock-closed" tone={colors.primaryBright} title="محجوز في طلباتك" amount={sum.escrow}
-          hint="مبالغ مشترياتك محفوظة لدى الوسيط، وتُحوَّل إلى التاجر عند تأكيد الاستلام أو تعود إليك إذا أُلغي الطلب." />
+        <Bucket icon="shield-checkmark" tone={colors.primaryBright} title="محجوز في طلباتك" amount={sum.escrow}
+          hint="يُحوَّل إلى التاجر عند تأكيد الاستلام، ويعود إليك إذا أُلغي الطلب" />
         <Bucket icon="hourglass" tone={colors.warn} title="أرباح معلّقة" amount={sum.pending}
           hint={sum.pending > 0 && sum.nextReleaseAt
-            ? `أرباح مبيعاتك خلال فترة الضمان. أقرب دفعة ${money(sum.nextReleaseAmount)} تصبح متاحة ${shortDate(sum.nextReleaseAt)}.`
-            : 'تبقى أرباح مبيعاتك هنا إلى أن تنتهي فترة الضمان، ثم تنتقل تلقائياً إلى الرصيد المتاح.'} />
+            ? `أقرب دفعة ${money(sum.nextReleaseAmount)} تصبح متاحة ${shortDate(sum.nextReleaseAt)}`
+            : 'تنتقل إلى رصيدك المتاح بعد انتهاء فترة الضمان'} />
         {sum.withdrawing > 0 && (
           <Bucket icon="arrow-up-circle" tone={colors.success} title="قيد السحب" amount={sum.withdrawing}
-            hint="طلب سحب قيد المعالجة لدى الإدارة. سيصلك إشعار فور تحويله." />
+            hint="قيد المعالجة لدى الإدارة، ويصلك إشعار فور تحويله" />
         )}
         {sum.international && (
           <Card style={[styles.bucket, { borderColor: colors.warn }]}>
@@ -128,7 +128,7 @@ export default function WalletScreen() {
 
       <SectionTitle title={ar.wallet.recent} action={ar.wallet.seeAll} onAction={() => router.push('/transactions')} />
       <View style={{ gap: space(2) }}>
-        {wallet.ledger.length === 0 ? <EmptyState text="لا توجد حركات بعد" /> : wallet.ledger.map((item) => <LedgerRow key={item.id} item={item} />)}
+        {wallet.ledger.length === 0 ? <EmptyState text="لا توجد حركات بعد" icon="wallet-outline" action="اشحن رصيدك" onAction={() => router.push('/topup')} /> : wallet.ledger.map((item) => <LedgerRow key={item.id} item={item} />)}
       </View>
 
       <Card style={styles.secure}>

@@ -74,7 +74,7 @@ function TabItem({ focused, label, onPress, onLongPress, icon, badge }: {
 const styles = StyleSheet.create({
   wrap: { backgroundColor: colors.bg, paddingHorizontal: space(3), paddingTop: space(2) },
   bar: {
-    flexDirection: 'row', height: 66, padding: 5, borderRadius: radius.pill,
+    flexDirection: 'row', height: 64, padding: 4, borderRadius: radius.pill,
     backgroundColor: colors.tabBar, borderWidth: 1, borderColor: colors.line,
   },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center' },

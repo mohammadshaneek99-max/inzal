@@ -110,7 +110,7 @@ function VerifyScreen() {
         </Label>
       </Card>
 
-      <Label size={15} weight="heavy" style={styles.h}>١. الوثيقة</Label>
+      <Label size={15} weight="heavy" style={styles.h}>1. الوثيقة</Label>
       <View style={styles.chips}>
         {docKeys.map((k) => <Chip key={k} label={docTypeNames[k]} active={docType === k} onPress={() => { setDocType(k); setNum(''); }} />)}
       </View>
@@ -121,7 +121,7 @@ function VerifyScreen() {
           placeholder={docType === 'national_id' ? '10 أرقام' : 'كما هو في الوثيقة'} />
       </View>
 
-      <Label size={15} weight="heavy" style={styles.h}>٢. طريقة التصوير</Label>
+      <Label size={15} weight="heavy" style={styles.h}>2. طريقة التصوير</Label>
       <Card style={{ gap: space(3) }}>
         <ExampleFrame />
         {[
@@ -137,7 +137,7 @@ function VerifyScreen() {
         ))}
       </Card>
 
-      <Label size={15} weight="heavy" style={styles.h}>٣. اقرأ هذا النص في الفيديو</Label>
+      <Label size={15} weight="heavy" style={styles.h}>3. اقرأ هذا النص في الفيديو</Label>
       <Card style={{ borderColor: colors.primary }}>
         <Label size={16} style={styles.pledge}>{pledge}</Label>
       </Card>

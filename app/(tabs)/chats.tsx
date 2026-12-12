@@ -23,7 +23,7 @@ export default function ChatsScreen() {
       {needsSignIn ? <SignInPrompt text="سجّل الدخول لعرض محادثاتك" /> : <>
       <ErrorRetry error={error} onRetry={reload} />
       {!error && loading && conversations.length === 0 && <SkeletonRows />}
-      {!error && !loading && conversations.length === 0 && <EmptyState text="لا توجد محادثات بعد. يمكنك مراسلة أي بائع من صفحة المنتج." icon="chatbubbles-outline" />}
+      {!error && !loading && conversations.length === 0 && <EmptyState text="لا توجد محادثات بعد. يمكنك مراسلة أي بائع من صفحة المنتج" icon="chatbubbles-outline" action="تصفّح الأقسام" onAction={() => router.push('/')} />}
       <View style={{ gap: space(2) }}>
         {conversations.map((c) => (
           <Tap key={c.id} label={`${c.name}: ${c.last}`} onPress={() => router.push(`/chat/${c.id}`)} scaleTo={0.98}>
@@ -53,5 +53,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space(3), paddingVertical: space(3), borderRadius: radius.xl },
   dot: { position: 'absolute', bottom: 2, end: 2, width: 12, height: 12, borderRadius: 6, backgroundColor: colors.success, borderWidth: 2, borderColor: colors.surface },
   top: { flexDirection: 'row', alignItems: 'center', gap: space(2) },
-  badge: { minWidth: 20, height: 20, borderRadius: radius.pill, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 },
+  badge: { minWidth: 20, height: 20, borderRadius: radius.pill, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
 });

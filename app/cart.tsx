@@ -91,7 +91,7 @@ export default function CartScreen() {
     return (
       <Screen>
         <ScreenHeader title="السلة" />
-        <EmptyState text="سلتك فارغة. أضف منتجات من أي متجر وادفع مرة واحدة." icon="cart-outline" />
+        <EmptyState text="سلتك فارغة. أضف منتجات من أي متجر وادفع مرة واحدة" icon="cart-outline" action="تصفّح الأقسام" onAction={() => router.push('/')} />
         <Button label="تصفّح الأقسام" icon="grid-outline" variant="outline" onPress={() => router.replace('/')} style={{ marginTop: space(6) }} />
       </Screen>
     );

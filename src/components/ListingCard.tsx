@@ -124,5 +124,5 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 4,
     borderRadius: radius.pill, backgroundColor: 'rgba(14,15,17,0.82)', borderWidth: 1, borderColor: colors.warn + '55',
   },
-  timerCompact: { paddingHorizontal: 7, paddingVertical: 2 },
+  timerCompact: { paddingHorizontal: 8, paddingVertical: 2 },
 });

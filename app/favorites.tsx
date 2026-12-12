@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { EmptyState, LoadMore, requireAuth } from '../src/components/kit';
 import { ListingCard } from '../src/components/ListingCard';
 import { Screen, ScreenHeader } from '../src/components/ui';
@@ -16,7 +17,7 @@ function Favorites() {
   return (
     <Screen>
       <ScreenHeader title="المفضلة" />
-      {!loading && items.length === 0 && <EmptyState text="لم تحفظ شيئاً بعد. اضغط ♡ في صفحة أي منتج لتعود إليه لاحقاً." icon="heart-outline" />}
+      {!loading && items.length === 0 && <EmptyState text="لم تحفظ شيئاً بعد. اضغط رمز القلب في صفحة أي منتج لتعود إليه لاحقاً" icon="heart-outline" action="تصفّح الأقسام" onAction={() => router.push('/')} />}
       <View style={styles.grid}>
         {items.map((item) => <View key={item.id} style={styles.cell}><ListingCard item={item} width="100%" /></View>)}
       </View>

@@ -363,11 +363,11 @@ function Topup() {
         </Card>
       )}
       <View style={styles.methods}>
-        <MethodCard active={method === 'cliq'} onPress={() => setMethod('cliq')} title="كليك" sub="(بنوك، زين كاش، أورنج موني)"
+        <MethodCard active={method === 'cliq'} onPress={() => setMethod('cliq')} title="كليك" sub="بنوك ومحافظ أردنية"
           icon={<Ionicons name="phone-portrait-outline" size={38} color={colors.icon} />} />
         <MethodCard active={method === 'usdt'} onPress={() => setMethod('usdt')} title={ar.topup.usdt} sub={ar.topup.usdtSub}
           icon={<View style={styles.tether}><Label size={22} weight="heavy" align="center">₮</Label></View>} />
-        {cardMethod && <MethodCard active={method === 'card'} onPress={() => setMethod('card')} title="بطاقة بنكية" sub="(فيزا، ماستركارد)"
+        {cardMethod && <MethodCard active={method === 'card'} onPress={() => setMethod('card')} title="بطاقة بنكية" sub="فيزا وماستركارد"
           icon={<Ionicons name="card-outline" size={38} color={colors.icon} />} />}
         {agentsEnabled && <MethodCard active={method === 'agents'} onPress={() => setMethod('agents')} title={ar.topup.agents} sub={ar.topup.agentsSub}
           icon={<Ionicons name="people" size={38} color={colors.icon} />} />}
@@ -449,8 +449,8 @@ const styles = StyleSheet.create({
   feeRow: { flexDirection: 'row', alignItems: 'center', gap: space(3), paddingTop: space(2), borderTopWidth: 1, borderColor: colors.line },
   returnCard: { flexDirection: 'row', alignItems: 'center', gap: space(3), marginBottom: space(3), borderColor: colors.gold + '55' },
   returnBtn: { backgroundColor: colors.primary, paddingHorizontal: space(3), height: 36, borderRadius: radius.md, justifyContent: 'center' },
-  methods: { flexDirection: 'row', gap: space(3) },
-  method: { alignItems: 'center', gap: space(1), paddingVertical: space(5), minHeight: 140, justifyContent: 'center' },
+  methods: { flexDirection: 'row', alignItems: 'stretch', gap: space(3) },
+  method: { flex: 1, alignItems: 'center', gap: space(1), paddingVertical: space(5), minHeight: 140, justifyContent: 'flex-start' },
   check: {
     position: 'absolute', top: -1, start: -1, width: 26, height: 26, borderTopStartRadius: radius.lg, borderBottomEndRadius: radius.sm,
     backgroundColor: colors.success, alignItems: 'center', justifyContent: 'center',

@@ -2,7 +2,7 @@
 export const ar = {
   appName: 'إنزال',
   tagline: 'وصلك مضمون',
-  searchPlaceholder: 'ابحث عن أي شيء...',
+  searchPlaceholder: 'بحث',
   tabs: { home: 'الرئيسية', orders: 'طلباتي', chats: 'المحادثات', wallet: 'محفظتي', more: 'المزيد' },
   home: {
     onlineStores: 'متاجر موثقة متصلة الآن',
@@ -26,9 +26,9 @@ export const ar = {
   topup: {
     title: 'شحن الرصيد',
     usdt: 'USDT TRC20',
-    usdtSub: '(مباشر)',
+    usdtSub: 'مباشر',
     agents: 'وكلاء الشحن',
-    agentsSub: '(سريع وآمن)',
+    agentsSub: 'وكيل في بلدك',
     address: 'عنوان المحفظة',
     copy: 'نسخ العنوان',
     copied: 'نسخ',

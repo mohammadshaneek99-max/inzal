@@ -70,7 +70,7 @@ export default function MoreScreen() {
         <Card style={styles.group}>
           <MenuRow icon="person-circle" label="الملف الشخصي" onPress={() => router.push('/profile')} />
           <MenuRow icon="finger-print" label="توثيق الهوية" tone={verif?.status === 'approved' ? undefined : 'gold'}
-            trailing={verif?.status === 'approved' ? 'موثّق ✓' : verif?.status === 'pending' ? 'قيد المراجعة' : 'غير موثّق'}
+            trailing={verif?.status === 'approved' ? 'موثّق' : verif?.status === 'pending' ? 'قيد المراجعة' : 'غير موثّق'}
             onPress={() => router.push('/verify')} />
           <MenuRow icon="lock-closed" label="الأمان" onPress={() => router.push('/security')} />
           <MenuRow icon="notifications" label="الإشعارات" trailing={unread ? String(unread) : undefined} onPress={() => router.push('/notifications')} />

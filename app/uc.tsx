@@ -59,7 +59,7 @@ function UcScreen() {
                 <Num size={17} color={colors.gold}>{o.uc.toLocaleString('en-US')}</Num>
                 <Label size={10} color={colors.muted}>شدة</Label>
               </View>
-              <View style={{ flex: 1, gap: 3 }}>
+              <View style={{ flex: 1, gap: 4 }}>
                 <Label size={14} weight="bold" numberOfLines={1}>{o.title}</Label>
                 <View style={styles.row}>
                   <Label size={12} color={colors.muted}>{o.storeName}</Label>

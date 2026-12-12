@@ -15,9 +15,13 @@ export function Label({ children, style, size = 15, weight = 'regular', color = 
   children: ReactNode; style?: StyleProp<TextStyle>; size?: number; weight?: 'regular' | 'bold' | 'heavy';
   color?: string; numberOfLines?: number; align?: TextSide;
 }) {
+  // Arabic reads small: nothing below 11, and the old 12 becomes 13. The heaviest weight is kept for
+  // titles (18 and up); smaller text gets its emphasis from size and color, so a screen has one loud thing.
+  const fontSize = size <= 12 ? size + 1 : size;
+  const face = weight === 'heavy' && size < 18 ? fonts.bold : fonts[weight];
   return (
     <Text numberOfLines={numberOfLines}
-      style={[{ fontFamily: fonts[weight], fontSize: size, lineHeight: Math.round(size * 1.55), color, textAlign: textAlignFor(align), writingDirection: 'rtl' }, style]}>
+      style={[{ fontFamily: face, fontSize, lineHeight: Math.round(fontSize * 1.55), color, textAlign: textAlignFor(align), writingDirection: 'rtl' }, style]}>
       {children}
     </Text>
   );

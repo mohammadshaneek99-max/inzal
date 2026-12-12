@@ -114,7 +114,7 @@ export function UserProfile({ userId, act, onClose }: { userId: string; act: Adm
 
       <Section title="توثيق الهوية" icon="finger-print">
         {u.verification ? <>
-          <Line k="الحالة" v={u.verification.status === 'approved' ? 'موثّق ✓' : u.verification.status === 'pending' ? 'قيد المراجعة' : 'مرفوض'} />
+          <Line k="الحالة" v={u.verification.status === 'approved' ? 'موثّق' : u.verification.status === 'pending' ? 'قيد المراجعة' : 'مرفوض'} />
           <Line k="الاسم الحقيقي" v={u.verification.legalName} />
           <Line k="الوثيقة" v={docTypeNames[u.verification.docType]} />
           {u.verification.rejectReason && <Line k="سبب الرفض" v={u.verification.rejectReason} />}

@@ -549,7 +549,7 @@ const styles = StyleSheet.create({
   gallery: { borderRadius: radius.xl, overflow: 'hidden', borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface },
   videoTag: {
     position: 'absolute', top: space(3), start: space(3), flexDirection: 'row', alignItems: 'center', gap: 4,
-    backgroundColor: 'rgba(0,0,0,0.55)', paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.pill,
+    backgroundColor: 'rgba(0,0,0,0.55)', paddingHorizontal: 8, paddingVertical: 4, borderRadius: radius.pill,
   },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: space(2) },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.surfaceHigh },
@@ -560,7 +560,7 @@ const styles = StyleSheet.create({
   spec: { width: '48.5%', gap: space(1), paddingVertical: space(3) },
   specTop: { flexDirection: 'row', alignItems: 'center', gap: space(2) },
   stashBox: { minWidth: '30%', flexGrow: 1, alignItems: 'center', gap: 2, padding: space(3), borderRadius: radius.md, backgroundColor: colors.surfaceRaised },
-  rarity: { flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 3 },
+  rarity: { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 3 },
   linkRow: { flexDirection: 'row', alignItems: 'center', gap: space(3), paddingVertical: 4, borderTopWidth: 1, borderColor: colors.line },
   row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   stats: { flexDirection: 'row', gap: space(2) },

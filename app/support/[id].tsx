@@ -85,7 +85,7 @@ function TicketScreen() {
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: space(3), marginHorizontal: space(4), padding: space(3), borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
   badge: { width: 38, height: 38, borderRadius: 19, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
-  bubble: { maxWidth: '85%', paddingHorizontal: space(3), paddingVertical: space(2), borderRadius: radius.lg, gap: 3 },
+  bubble: { maxWidth: '85%', paddingHorizontal: space(3), paddingVertical: space(2), borderRadius: radius.lg, gap: 4 },
   mine: { alignSelf: 'flex-end', backgroundColor: colors.surfaceHigh, borderBottomEndRadius: 4 },
   support: { alignSelf: 'flex-start', backgroundColor: colors.goldSoft, borderWidth: 1, borderColor: colors.gold + '55', borderBottomStartRadius: 4 },
   composer: { flexDirection: 'row', alignItems: 'center', gap: space(2), paddingHorizontal: space(3), paddingVertical: space(2), borderTopWidth: 1, borderColor: colors.line, backgroundColor: colors.tabBar },

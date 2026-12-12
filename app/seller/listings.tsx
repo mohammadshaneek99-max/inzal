@@ -38,7 +38,7 @@ function MyListingsScreen() {
       {error && <Label size={13} color={colors.danger} align="center" style={{ marginTop: space(3) }}>{error}</Label>}
       <View style={{ gap: space(3), marginTop: space(4) }}>
         {loading && rows.length === 0 && <SkeletonRows />}
-        {!loading && rows.length === 0 && <EmptyState text="لم تنشر أي منتج بعد" icon="cube-outline" />}
+        {!loading && rows.length === 0 && <EmptyState text="لم تنشر أي منتج بعد" icon="cube-outline" action="أضف منتجاً" onAction={() => router.push('/seller/new')} />}
         {rows.map((l) => {
           const st = statusLabel[l.status] ?? { text: l.status, tone: 'primary' as const };
           return (

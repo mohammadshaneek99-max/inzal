@@ -62,7 +62,7 @@ const styles = StyleSheet.create({
   inner: { overflow: 'hidden', backgroundColor: colors.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
   chip: {
     flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', borderWidth: 1,
-    borderRadius: radius.pill, paddingHorizontal: space(3), paddingVertical: 3,
+    borderRadius: radius.pill, paddingHorizontal: space(3), paddingVertical: 4,
   },
   chipDot: { width: 7, height: 7, borderRadius: 4 },
 });

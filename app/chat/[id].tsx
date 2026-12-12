@@ -188,7 +188,7 @@ function ChatScreen() {
       setError(null); stick.current = true;
       const paths: string[] = [];
       for (const p of picked) paths.push(await uploadFile('chat-media', id, p));
-      await sendMessage(id, '📷 صورة', paths);
+      await sendMessage(id, 'صورة', paths);
       reload();
     } catch (e) { setError(errorText(e)); }
   };

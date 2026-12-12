@@ -114,7 +114,7 @@ const styles = StyleSheet.create({
   },
   tabOn: { backgroundColor: colors.primary, borderColor: colors.primary },
   row: { flexDirection: 'row', alignItems: 'center', gap: space(3), paddingVertical: space(3), borderRadius: radius.xl },
-  line: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  line: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   rank: {
     position: 'absolute', top: 8, start: 8, zIndex: 2, width: 22, height: 22, borderRadius: 11,
     backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center',

@@ -129,7 +129,7 @@ const styles = StyleSheet.create({
   logo: { width: 170, height: 62 },
   topSpacer: { width: 44 },
   bellBadge: {
-    position: 'absolute', top: -2, end: -4, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: colors.danger,
+    position: 'absolute', top: -2, end: -4, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 4, backgroundColor: colors.danger,
     alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.bg,
   },
   balance: {

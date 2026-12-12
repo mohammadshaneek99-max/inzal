@@ -158,7 +158,7 @@ const styles = StyleSheet.create({
   },
   dialogBtn: { flex: 1, height: 46, borderRadius: radius.md, justifyContent: 'center' },
   dialogCancel: { backgroundColor: colors.surfaceRaised, borderWidth: 1, borderColor: colors.line },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 3, alignSelf: 'flex-start' },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4, alignSelf: 'flex-start' },
   field: {
     flexDirection: 'row', alignItems: 'center', gap: space(2), minHeight: 52, borderRadius: radius.md, paddingHorizontal: space(4),
     backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line,
@@ -167,7 +167,7 @@ const styles = StyleSheet.create({
   seg: { flexDirection: 'row', backgroundColor: colors.surface, borderRadius: radius.md, padding: 4, borderWidth: 1, borderColor: colors.line },
   segItem: { flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, height: 42, borderRadius: radius.sm },
   segOn: { backgroundColor: colors.surfaceHigh },
-  badge: { minWidth: 20, height: 20, borderRadius: 10, backgroundColor: colors.danger, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 },
+  badge: { minWidth: 20, height: 20, borderRadius: 10, backgroundColor: colors.danger, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   order: { flexDirection: 'row', alignItems: 'center', gap: space(3), padding: space(3) },
   orderImage: { width: 72, height: 72, borderRadius: radius.md },
@@ -208,11 +208,16 @@ export function AppOnlyNotice({ text }: { text: string }) {
   );
 }
 
-export function EmptyState({ text, icon = 'file-tray-outline' }: { text: string; icon?: IconName }) {
+export function EmptyState({ text, icon = 'file-tray-outline', action, onAction }: {
+  text: string; icon?: IconName;
+  /** The one useful next step from an empty screen, e.g. «تصفّح الأقسام». */
+  action?: string; onAction?: () => void;
+}) {
   return (
-    <View style={{ alignItems: 'center', gap: space(3), marginTop: space(10) }}>
+    <View style={{ alignItems: 'center', gap: space(3), marginTop: space(10), paddingHorizontal: space(4) }}>
       <Ionicons name={icon} size={40} color={colors.muted} />
-      <Label size={14} color={colors.muted} align="center">{text}</Label>
+      <Label size={15} color={colors.textSoft} align="center">{text}</Label>
+      {action && onAction && <Button label={action} variant="outline" size="md" onPress={onAction} style={{ marginTop: space(1), alignSelf: 'center', paddingHorizontal: space(6) }} />}
     </View>
   );
 }

@@ -152,13 +152,13 @@ const styles = StyleSheet.create({
     textShadowColor: 'rgba(14,15,17,0.95)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4, letterSpacing: -0.3,
   },
   plate: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.surfaceRaised, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4 },
-  plateCompact: { paddingHorizontal: 7, paddingVertical: 2 },
+  plateCompact: { paddingHorizontal: 8, paddingVertical: 2 },
   sep: { width: 1, height: 12, backgroundColor: colors.lineStrong, marginHorizontal: 2 },
   rare: {
-    flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', paddingHorizontal: 9, paddingVertical: 3,
+    flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 4,
     borderRadius: radius.pill, backgroundColor: 'rgba(247,183,49,0.12)', borderWidth: 1, borderColor: 'rgba(247,183,49,0.45)',
   },
-  rareSmall: { paddingHorizontal: 7, paddingVertical: 2 },
+  rareSmall: { paddingHorizontal: 8, paddingVertical: 2 },
 });
 
 /**
@@ -169,7 +169,7 @@ export function AccountBadges({ a }: { a: AccountSummary }) {
   const { data: rares } = useQuery(fetchRareItems, [] as RareItem[]);
   const named = a.rares.map((k) => rares.find((r) => r.key === k)).filter(Boolean) as RareItem[];
   return (
-    <View style={{ gap: 5 }}>
+    <View style={{ gap: 4 }}>
       {a.collection > 0 && <CollectionBadge level={a.collection} compact />}
       <View style={styles.badgeRow}>
         {a.mythic > 0 && <MythicBadge count={a.mythic} compact />}
