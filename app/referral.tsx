@@ -33,7 +33,6 @@ function ReferralScreen() {
         <Card style={styles.stat}><Num size={22}>{r?.invited ?? 0}</Num><Label size={12} color={colors.muted} align="center">سجّلوا برمزك</Label></Card>
         <Card style={styles.stat}><Num size={22} color={colors.success}>{r?.buyers ?? 0}</Num><Label size={12} color={colors.muted} align="center">أتمّوا أول عملية شراء</Label></Card>
       </View>
-      <Label size={12} color={colors.muted} align="center" style={{ marginTop: space(2) }}>سنعلن عن مكافآت الدعوات قريباً.</Label>
 
       <Card style={{ gap: space(3), marginTop: space(5) }}>
         <Label size={15} weight="bold">لديك رمز من صديقك؟</Label>

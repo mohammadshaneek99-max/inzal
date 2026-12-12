@@ -576,7 +576,7 @@ function Topup() {
 
       <Card style={{ gap: space(3), marginTop: space(5) }}>
         <Label size={15} weight="heavy">طرق الشحن والعمولات</Label>
-        {methods.filter((m) => m.active || m.channel === 'card').map((m) => (
+        {methods.filter((m) => m.active).map((m) => (
           <View key={m.key} style={[styles.feeRow, !m.active && { opacity: 0.5 }]}>
             <View style={{ flex: 1, gap: 2 }}>
               <Label size={14} weight="bold">{m.name}</Label>

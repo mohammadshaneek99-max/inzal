@@ -2385,6 +2385,8 @@ export async function fetchMyStoreClose(storeId: string | null | undefined): Pro
   const r = (data ?? [])[0];
   return r ? { status: r.status, reason: r.reason, note: r.note ?? null, createdAt: r.created_at } : null;
 }
+/** Deletes the signed-in account for good (refused while orders, a store, money or a review are still open). */
+export const deleteMyAccount = () => rpc('delete_my_account', {});
 export const requestStoreClose = (reason: string) => rpc('request_store_close', { p_reason: reason });
 export const cancelStoreClose = () => rpc('cancel_store_close', {});
 

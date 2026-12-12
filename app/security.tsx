@@ -2,7 +2,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ConfirmDialog, Field, requireAuth } from '../src/components/kit';
-import { openTicket } from '../src/data/api';
+import { router } from 'expo-router';
+import { deleteMyAccount } from '../src/data/api';
 import { Button, Card, Label, Pill, Screen, ScreenHeader, Toggle } from '../src/components/ui';
 import { useAppLock } from '../src/lib/appLock';
 import { useAuth } from '../src/lib/auth';
@@ -12,7 +13,7 @@ import { supabase } from '../src/lib/supabase';
 import { colors, space } from '../src/theme';
 
 function SecurityScreen() {
-  const { session, profile } = useAuth();
+  const { session, profile, signOut } = useAuth();
   const lock = useAppLock();
   const providers = (session?.user.app_metadata?.providers as string[] | undefined) ?? [];
   const hasPassword = providers.includes('email');
@@ -21,7 +22,20 @@ function SecurityScreen() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [deleteMsg, setDeleteMsg] = useState<string | null>(null);
+  const [deleteErr, setDeleteErr] = useState<{ text: string; hint?: string } | null>(null);
+  const [typed, setTyped] = useState('');
+  const [deleting, setDeleting] = useState(false);
+
+  const deleteAccount = async () => {
+    setConfirmDelete(false); setDeleting(true); setDeleteErr(null);
+    try {
+      await deleteMyAccount();
+      await signOut();
+      router.replace('/');
+    } catch (e) {
+      setDeleteErr({ text: errorText(e), hint: (e as { hint?: string })?.hint });
+    } finally { setDeleting(false); setTyped(''); }
+  };
 
   const changePassword = async () => {
     if (passwordTooWeak(pw)) { setMsg({ ok: false, text: WEAK_PASSWORD_TEXT }); return; }
@@ -47,14 +61,16 @@ function SecurityScreen() {
         <Toggle label="قفل التطبيق" value={lock.enabled} disabled={!lock.available} onValueChange={(v) => { lock.setEnabled(v); }} />
       </Card>
 
-      <Card style={[styles.row, { marginTop: space(3) }]}>
-        <Ionicons name="call-outline" size={22} color={colors.icon} />
-        <View style={{ flex: 1, gap: 2 }}>
-          <Label size={15} weight="bold">توثيق رقم الهاتف</Label>
-          <Label size={12} color={colors.muted}>يحمي حسابك ويرفع الثقة بمتجرك.</Label>
-        </View>
-        {profile?.phone_verified ? <Pill tone="success" icon="checkmark">موثّق</Pill> : <Pill tone="gold">قريباً</Pill>}
-      </Card>
+      {profile?.phone_verified && (
+        <Card style={[styles.row, { marginTop: space(3) }]}>
+          <Ionicons name="call-outline" size={22} color={colors.icon} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Label size={15} weight="bold">توثيق رقم الهاتف</Label>
+            <Label size={12} color={colors.muted}>يحمي حسابك ويرفع الثقة بمتجرك.</Label>
+          </View>
+          <Pill tone="success" icon="checkmark">موثّق</Pill>
+        </Card>
+      )}
 
       <Card style={{ gap: space(3), marginTop: space(3) }}>
         <Label size={15} weight="bold">{hasPassword ? 'تغيير كلمة المرور' : 'كلمة المرور'}</Label>
@@ -70,20 +86,20 @@ function SecurityScreen() {
 
       <Card style={{ gap: space(2), marginTop: space(3), borderColor: colors.danger + '55' }}>
         <Label size={15} weight="bold" color={colors.danger}>حذف الحساب</Label>
-        <Label size={12} color={colors.muted}>نحذف حسابك وبياناتك خلال 30 يوماً بعد التأكد من عدم وجود طلبات مفتوحة أو رصيد مستحق لك.</Label>
-        {deleteMsg && <Label size={13} color={colors.success}>{deleteMsg}</Label>}
-        {!deleteMsg && <Button label="طلب حذف حسابي" icon="trash-outline" variant="outline" onPress={() => setConfirmDelete(true)} />}
+        <Label size={12} color={colors.muted}>يُحذف حسابك فوراً: اسمك وصورتك ومفضلتك وعمليات بحثك وإشعاراتك ووسائل السحب، ولن تستطيع الدخول به مرة أخرى. نحتفظ بسجلات الطلبات والمدفوعات للمدة التي يفرضها القانون، دون اسمك.</Label>
+        <Label size={12} color={colors.muted}>قبل الحذف: لا طلبات مفتوحة، ولا رصيد في المحفظة، ومتجرك مغلق إن كان لديك متجر.</Label>
+        {deleteErr && <Label size={13} color={colors.danger}>{deleteErr.text}</Label>}
+        {deleteErr?.hint === 'account_has_balance' && <Button label="اسحب رصيدك" icon="arrow-up-outline" variant="secondary" onPress={() => router.push('/withdraw')} />}
+        {deleteErr?.hint === 'account_store_open' && <Button label="لوحة البائع" icon="storefront-outline" variant="secondary" onPress={() => router.push('/seller')} />}
+        {deleteErr?.hint === 'account_under_review' && <Button label="تواصل مع الدعم" icon="chatbubbles-outline" variant="secondary" onPress={() => router.push('/support')} />}
+        <Button label={deleting ? '...' : 'حذف حسابي نهائياً'} icon="trash-outline" variant="outline" onPress={deleting ? undefined : () => { setTyped(''); setConfirmDelete(true); }} />
       </Card>
-      <ConfirmDialog visible={confirmDelete} danger title="هل تريد حذف حسابك؟"
-        message="سنرسل طلب الحذف إلى فريق الدعم، وسيصلك التأكيد في تذاكر الدعم." confirmLabel="حذف حسابي"
+      <ConfirmDialog visible={confirmDelete} danger title="حذف الحساب نهائياً؟"
+        message="لا يمكن التراجع عن الحذف. اكتب كلمة «حذف» للتأكيد." confirmLabel="احذف حسابي"
         onCancel={() => setConfirmDelete(false)}
-        onConfirm={async () => {
-          setConfirmDelete(false);
-          try {
-            const ref = await openTicket('account', 'طلب حذف الحساب', 'طلب المستخدم حذف حسابه وجميع بياناته من داخل التطبيق.');
-            setDeleteMsg(`وصل طلب الحذف (${ref}). سنتواصل معك عبر تذاكر الدعم.`);
-          } catch (e) { setMsg({ ok: false, text: errorText(e) }); }
-        }} />
+        onConfirm={() => { if (typed.trim() === 'حذف') deleteAccount(); }}>
+        <Field placeholder="حذف" value={typed} onChangeText={setTyped} autoCapitalize="none" />
+      </ConfirmDialog>
     </Screen>
   );
 }
