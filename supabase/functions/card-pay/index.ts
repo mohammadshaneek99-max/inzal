@@ -71,10 +71,11 @@ Deno.serve(async (req) => {
             reference_id: begun.topup_id, custom_id: begun.reference, description: 'Inzal wallet top-up',
             amount: { currency_code: 'USD', value: Number(begun.charge).toFixed(2) },
           }],
-          payment_source: { paypal: { experience_context: {
-            brand_name: 'Inzal', user_action: 'PAY_NOW', shipping_preference: 'NO_SHIPPING', landing_page: 'GUEST_CHECKOUT',
+          // The payer lands on the card form (name, card number, expiry), not on the gateway's sign-in page.
+          application_context: {
+            brand_name: 'Inzal', user_action: 'PAY_NOW', shipping_preference: 'NO_SHIPPING', landing_page: 'BILLING',
             return_url: `${SELF}/return`, cancel_url: `${SELF}/cancel`,
-          } } },
+          },
         }),
       });
       const order = await res.json();
