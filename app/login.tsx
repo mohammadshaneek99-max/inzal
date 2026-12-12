@@ -27,8 +27,14 @@ export default function LoginScreen() {
   const [awaitingCode, setAwaitingCode] = useState(false);
   const [code, setCode] = useState('');
   const [canApple, setCanApple] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
 
   useEffect(() => { appleAvailable().then(setCanApple); }, []);
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const t = setTimeout(() => setCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [cooldown]);
 
   const canGoogle = googleAvailable();
   const social = async (provider: 'apple' | 'google') => {
@@ -56,13 +62,18 @@ export default function LoginScreen() {
   };
 
   const resend = async () => {
-    if (!supabase) return;
+    if (!supabase || cooldown > 0) return;
     const { error } = await supabase.auth.resend({ type: 'signup', email: email.trim() });
     setMessage(error ? { ok: false, text: 'انتظر قليلاً قبل طلب رمز جديد.' } : { ok: true, text: 'أرسلنا إليك رمزاً جديداً.' });
+    setCooldown(60);
   };
 
   const submit = async () => {
     if (!supabase) { router.replace('/'); return; }
+    const mail = email.trim();
+    if (signup && name.trim().length < 2) { setMessage({ ok: false, text: 'اكتب اسمك (حرفان على الأقل).' }); return; }
+    if (!/^\S+@\S+\.\S+$/.test(mail)) { setMessage({ ok: false, text: 'أدخل بريداً إلكترونياً صحيحاً.' }); return; }
+    if (!password) { setMessage({ ok: false, text: 'أدخل كلمة المرور.' }); return; }
     setBusy(true); setMessage(null);
     try {
       if (signup) {
@@ -74,6 +85,7 @@ export default function LoginScreen() {
         if (error) throw error;
         if (!data.session) {
           setAwaitingCode(true);
+          setCooldown(60);
           return;
         }
       } else {
@@ -102,8 +114,11 @@ export default function LoginScreen() {
           accessibilityLabel="رمز التحقق" style={styles.code} />
         {message && <Label size={14} color={message.ok ? colors.success : colors.danger} align="center" style={{ marginTop: space(3) }}>{message.text}</Label>}
         <Button label={busy ? '...' : 'تأكيد'} style={{ marginTop: space(6) }} onPress={busy || code.length < 6 ? undefined : verify} />
-        <Pressable accessibilityRole="button" onPress={resend} style={{ marginTop: space(4) }}>
-          <Label size={14} weight="bold" color={colors.primaryBright} align="center">لم يصلني الرمز، أعيدوا إرساله</Label>
+        <Label size={12} color={colors.muted} align="center" style={{ marginTop: space(3) }}>إذا لم تجده، افحص مجلد الرسائل غير المرغوب فيها (Spam).</Label>
+        <Pressable accessibilityRole="button" disabled={cooldown > 0} onPress={resend} style={{ marginTop: space(4) }}>
+          <Label size={14} weight="bold" color={cooldown > 0 ? colors.muted : colors.primaryBright} align="center">
+            {cooldown > 0 ? `إعادة الإرسال بعد ${cooldown} ثانية` : 'لم يصلني الرمز، أعيدوا إرساله'}
+          </Label>
         </Pressable>
         <Pressable accessibilityRole="button" onPress={() => { setAwaitingCode(false); setCode(''); setMessage(null); }} style={{ marginTop: space(4) }}>
           <Label size={13} color={colors.muted} align="center">تغيير البريد</Label>
@@ -147,11 +162,12 @@ export default function LoginScreen() {
       )}
 
       <View style={{ gap: space(4), marginTop: canApple || canGoogle ? space(4) : space(10) }}>
-        {signup && <Field label={ar.auth.name} icon="person-outline" value={name} onChangeText={setName} />}
+        {signup && <Field label={ar.auth.name} icon="person-outline" value={name} onChangeText={setName} maxLength={40} autoComplete="name" />}
         <Field label={ar.auth.email} icon="mail-outline" keyboardType="email-address" autoCapitalize="none"
           autoComplete="email" value={email} onChangeText={setEmail} />
         <Field label={ar.auth.password} icon="lock-closed-outline" secureTextEntry autoComplete={signup ? 'new-password' : 'password'}
-          value={password} onChangeText={setPassword} />
+          value={password} onChangeText={setPassword} returnKeyType="go" onSubmitEditing={busy ? undefined : submit} />
+        {signup && <Label size={12} color={colors.muted}>8 أحرف على الأقل، فيها حرف ورقم.</Label>}
       </View>
 
       {message && (

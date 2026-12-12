@@ -189,6 +189,7 @@ export function errorText(e: unknown): string {
   if (err?.message?.includes('Invalid login credentials')) return 'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
   if (err?.message?.includes('Email not confirmed')) return 'افتح بريدك الإلكتروني وأكّد الحساب أولاً.';
   if (err?.message?.includes('User already registered')) return 'يوجد حساب بهذا البريد. سجّل الدخول.';
+  if (/user is banned/i.test(err?.message ?? '')) return 'هذا الحساب موقوف أو محذوف. تواصل مع الدعم.';
   if (err?.message?.includes('Password should be')) return 'كلمة المرور يجب ألا تقل عن 8 أحرف.';
   if (err?.message?.includes('known to be weak')) return 'كلمة المرور هذه مسرّبة ومعروفة. اختر كلمة مرور أخرى.';
   if (/rate limit|too many requests/i.test(err?.message ?? '')) return 'محاولات كثيرة. انتظر قليلاً ثم أعد المحاولة.';

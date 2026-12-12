@@ -9,7 +9,7 @@ import { useAuth } from '../lib/auth';
 import { useCurrency } from '../lib/currency';
 import { isLive } from '../lib/supabase';
 import { colors, fonts, radius, space } from '../theme';
-import type { ComponentType } from 'react';
+import { useState, type ComponentType } from 'react';
 import { Button, Card, Label, Num, Screen, ScreenHeader, Tap, VerifiedBadge, money, type IconName } from './ui';
 import { textStart } from '../lib/rtl';
 import { errorText } from '../lib/errors';
@@ -45,13 +45,21 @@ export function Field({ label, icon, ...props }: TextInputProps & { label?: stri
   // Phones set to Arabic type ١٢٣ on number pads; everything downstream expects 123.
   const numeric = NUMERIC_KEYBOARDS.has(String(props.keyboardType ?? ''));
   const onChangeText = numeric && props.onChangeText ? (t: string) => props.onChangeText!(latinDigits(t)) : props.onChangeText;
+  const [shown, setShown] = useState(false);
+  const secret = !!props.secureTextEntry;
   return (
     <View style={{ gap: space(2) }}>
       {label && <Label size={14} weight="bold" color={colors.textSoft}>{label}</Label>}
       <View style={styles.field}>
         {icon && <Ionicons name={icon} size={20} color={colors.muted} />}
-        <TextInput placeholderTextColor={colors.muted} {...props} onChangeText={onChangeText}
+        <TextInput placeholderTextColor={colors.muted} {...props} secureTextEntry={secret && !shown} onChangeText={onChangeText}
           style={[styles.input, props.multiline && { minHeight: 96, textAlignVertical: 'top', paddingTop: space(3) }]} />
+        {secret && (
+          <Pressable accessibilityRole="button" accessibilityLabel={shown ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+            hitSlop={10} onPress={() => setShown((v) => !v)}>
+            <Ionicons name={shown ? 'eye-off-outline' : 'eye-outline'} size={20} color={colors.muted} />
+          </Pressable>
+        )}
       </View>
     </View>
   );

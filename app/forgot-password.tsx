@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Field, latinDigits } from '../src/components/kit';
 import { NewPasswordForm } from '../src/components/NewPasswordForm';
@@ -26,7 +26,13 @@ export default function ForgotPassword() {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
+  const [cooldown, setCooldown] = useState(0);
   const clean = email.trim().toLowerCase();
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const t = setTimeout(() => setCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [cooldown]);
 
   const send = async () => {
     if (!supabase) return;
@@ -36,6 +42,7 @@ export default function ForgotPassword() {
       const { error } = await supabase.auth.resetPasswordForEmail(clean, { redirectTo: RESET_REDIRECT });
       if (error) throw error;
       setStep('code');
+      setCooldown(60);
     } catch (e) {
       const status = (e as { status?: number })?.status;
       setMessage({ ok: false, text: status === 429 ? 'انتظر قليلاً قبل طلب رمز جديد.' : errorText(e) });
@@ -72,7 +79,7 @@ export default function ForgotPassword() {
       {step === 'email' && (
         <View style={{ gap: space(4), marginTop: space(8) }}>
           <Field label={ar.auth.email} icon="mail-outline" keyboardType="email-address" autoCapitalize="none" autoComplete="email"
-            value={email} onChangeText={setEmail} />
+            value={email} onChangeText={setEmail} returnKeyType="send" onSubmitEditing={busy ? undefined : send} />
           {message && <Label size={14} color={message.ok ? colors.success : colors.danger} align="center">{message.text}</Label>}
           <Button label={busy ? '...' : 'إرسال الرمز'} onPress={busy ? undefined : send} />
         </View>
@@ -85,8 +92,11 @@ export default function ForgotPassword() {
             accessibilityLabel="رمز الاسترجاع" style={styles.code} />
           {message && <Label size={14} color={message.ok ? colors.success : colors.danger} align="center" style={{ marginTop: space(3) }}>{message.text}</Label>}
           <Button label={busy ? '...' : 'تأكيد'} style={{ marginTop: space(6) }} onPress={busy || code.length < 6 ? undefined : verify} />
-          <Pressable accessibilityRole="button" onPress={busy ? undefined : send} style={{ marginTop: space(4) }}>
-            <Label size={14} weight="bold" color={colors.primaryBright} align="center">لم يصلني الرمز، أعيدوا إرساله</Label>
+          <Label size={12} color={colors.muted} align="center" style={{ marginTop: space(3) }}>إذا لم تجده، افحص مجلد الرسائل غير المرغوب فيها (Spam).</Label>
+          <Pressable accessibilityRole="button" disabled={busy || cooldown > 0} onPress={send} style={{ marginTop: space(4) }}>
+            <Label size={14} weight="bold" color={cooldown > 0 ? colors.muted : colors.primaryBright} align="center">
+              {cooldown > 0 ? `إعادة الإرسال بعد ${cooldown} ثانية` : 'لم يصلني الرمز، أعيدوا إرساله'}
+            </Label>
           </Pressable>
           <Pressable accessibilityRole="button" onPress={() => { setStep('email'); setCode(''); setMessage(null); }} style={{ marginTop: space(4) }}>
             <Label size={13} color={colors.muted} align="center">تغيير البريد</Label>

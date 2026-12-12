@@ -22,6 +22,12 @@ export default function ResetPassword() {
   const url = Linking.useURL();
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
 
+  // No link arrived (opened directly, or the link was cut): stop waiting after a few seconds.
+  useEffect(() => {
+    const t = setTimeout(() => setState((s) => (s === 'loading' ? 'failed' : s)), 8000);
+    return () => clearTimeout(t);
+  }, []);
+
   useEffect(() => {
     if (!supabase || !url) return;
     const p = params(url);
