@@ -1831,16 +1831,6 @@ function toCard(l: Record<string, any>): ListingCardData {
   };
 }
 
-/** Search across every category by words in the title and description. */
-/**
- * Every typed word matches as a word start («سي» finds «سيف»), and all words must match.
- * Only letters and digits reach the query, so typed symbols can't break or widen it.
- */
-export function prefixQuery(term: string): string {
-  const words = term.split(/\s+/).map((w) => w.replace(/[^\p{L}\p{N}]/gu, '')).filter(Boolean).slice(0, 6);
-  return words.map((w) => `${w}:*`).join(' & ');
-}
-
 export type Suggestion = { kind: 'listing' | 'metro' | 'store'; label: string; ref: string };
 
 const demoSuggestions: Suggestion[] = [
@@ -1864,16 +1854,19 @@ export async function fetchSuggestions(q: string, category?: string | null): Pro
   return (data ?? []) as Suggestion[];
 }
 
+/** Search across every section (Arabic-aware: أ/ا، ة/ه، «ال»). Closed sections never show. */
 export async function searchAll(q: string, offset = 0, limit = 20): Promise<ListingCardData[]> {
   const term = q.trim();
   if (!term || !isLive) return [];
-  const { data, error } = await db().from('listings').select(CARD_COLS)
-    .eq('status', 'active').eq('store.status', 'active')
-    .textSearch('search_text', prefixQuery(term), { config: 'simple' })
-    .order('ownership_verified', { ascending: false }).order('published_at', { ascending: false })
-    .range(offset, offset + limit - 1);
+  // The database does the Arabic matching (أ/ا، ة/ه، «ال»), then the cards are read in that order.
+  const { data: ids, error: e1 } = await db().rpc('search_listing_ids', { p_q: term, p_limit: limit, p_offset: offset });
+  if (e1) throw e1;
+  const order = ((ids ?? []) as string[]);
+  if (order.length === 0) return [];
+  const { data, error } = await db().from('listings').select(CARD_COLS).in('id', order);
   if (error) throw error;
-  return (data ?? []).map(toCard);
+  const byId = new Map((data ?? []).map((l) => [l.id as string, l]));
+  return order.map((id) => byId.get(id)).filter(Boolean).map((l) => toCard(l as Record<string, any>));
 }
 
 export async function fetchStoreListings(storeId: string, offset = 0, limit = 20): Promise<ListingCardData[]> {
