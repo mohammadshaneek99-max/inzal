@@ -31,6 +31,7 @@ import { StaffAdmin } from '../src/components/admin/StaffAdmin';
 import { useStaff } from '../src/lib/staff';
 import { ReportsAdmin } from '../src/components/admin/ReportsAdmin';
 import { SectionsAdmin } from '../src/components/admin/SectionsAdmin';
+import { HomeLayoutAdmin } from '../src/components/admin/HomeLayoutAdmin';
 import { BannersAdmin } from '../src/components/admin/BannersAdmin';
 import { AdminDrawer, type DrawerGroup } from '../src/components/admin/AdminDrawer';
 import { SeasonsAdmin } from '../src/components/admin/SeasonsAdmin';
@@ -44,7 +45,7 @@ import { daysAr } from '../src/lib/arabic';
 
 const emptyQueues: typeof demoQueues = { topups: [], withdrawals: [], disputes: [], largeOrders: [] };
 
-type Tab = 'sections' | 'staff' | 'banners' | 'metro' | 'bans' | 'seasons' | 'agents' | 'suspicious' | 'cats' | 'audit' | 'stats' | 'users' | 'support' | 'reports' | 'ownership' | 'topups' | 'withdrawals' | 'disputes' | 'verify' | 'stores' | 'shops' | 'listings' | 'rares' | 'methods' | 'fx' | 'large';
+type Tab = 'home' | 'sections' | 'staff' | 'banners' | 'metro' | 'bans' | 'seasons' | 'agents' | 'suspicious' | 'cats' | 'audit' | 'stats' | 'users' | 'support' | 'reports' | 'ownership' | 'topups' | 'withdrawals' | 'disputes' | 'verify' | 'stores' | 'shops' | 'listings' | 'rares' | 'methods' | 'fx' | 'large';
 
 function WithdrawalRow({ w, methodName, onPay, onReject, onUser }: {
   w: { id: string; user: string; address: string; when: string; amount: number; fee: number; method: string; reference?: string; destination?: string; holder?: string | null; userId?: string | null };
@@ -762,6 +763,7 @@ function AdminScreen() {
       { key: 'listings', label: 'المنتجات', icon: 'pricetags-outline' },
       { key: 'rares', label: 'النوادر', icon: 'star-outline' },
       { key: 'metro', label: 'أغراض المترو', icon: 'cube-outline' },
+      { key: 'home', label: 'ترتيب الصفحة الرئيسية', icon: 'home-outline' },
       { key: 'sections', label: 'الأقسام والأقسام الفرعية', icon: 'grid-outline' },
       { key: 'cats', label: 'إعدادات الأقسام (العمولة والمدد)', icon: 'options-outline' },
       { key: 'seasons', label: 'المواسم', icon: 'calendar-outline' },
@@ -874,6 +876,7 @@ function AdminScreen() {
         {tab === 'methods' && <CliqAliasEditor onSave={(a) => act(() => adminSetCliqAlias(a))} />}
         {tab === 'methods' && methods.map((m) => <MethodEditor key={m.key} m={m} onSave={(x) => act(() => adminSetPaymentMethod(x))} />)}
         {tab === 'fx' && <FxRates onSave={(c, r) => act(() => setFxRate(c, r))} onUnpin={(c) => act(() => unpinFxRate(c))} />}
+        {tab === 'home' && <HomeLayoutAdmin act={act} />}
         {tab === 'sections' && <SectionsAdmin act={act} />}
         {tab === 'cats' && <CategoriesAdmin act={act} />}
         {tab === 'audit' && <AuditAdmin />}

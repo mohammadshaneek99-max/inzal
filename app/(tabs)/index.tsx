@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { Fragment, useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Card, IconButton, Label, Num, Pill, Rating, Screen, SectionTitle, Tap, VerifiedBadge, money, CountingMoney } from '../../src/components/ui';
 import { Avatar, storeLevel } from '../../src/components/Avatar';
@@ -11,6 +11,7 @@ import { emptyWallet, fetchOffers, fetchTopStores, lastSeenText, fetchBalance, t
 import { ListingCard } from '../../src/components/ListingCard';
 import { sectionIcon, type Section } from '../../src/data/sections';
 import { useSections } from '../../src/lib/useSections';
+import { defaultHomeLayout, fetchHomeLayout } from '../../src/lib/siteConfig';
 import { useAuth } from '../../src/lib/auth';
 import { isLive } from '../../src/lib/supabase';
 import { useQuery } from '../../src/lib/useQuery';
@@ -21,9 +22,9 @@ import { useCurrency } from '../../src/lib/currency';
 import { useNotifications } from '../../src/lib/notifications';
 import { useCart } from '../../src/lib/cart';
 
-function CategoryTile({ s }: { s: Section }) {
+function CategoryTile({ s, columns }: { s: Section; columns: 3 | 4 }) {
   return (
-    <View style={styles.tileWrap}>
+    <View style={[styles.tileWrap, columns === 3 && { width: '33.333%' }]}>
       <Tap label={s.name} onPress={() => router.push(`/category/${s.key}`)} scaleTo={0.93}>
         <Card style={styles.tile}>
           <Image source={sectionIcon(s)} style={styles.tileIcon} contentFit="contain" accessibilityIgnoresInvertColors />
@@ -50,9 +51,10 @@ export default function Home() {
   const { data: sectionList, reload: reloadSections } = useSections();
   const tiles = sectionList.filter((s) => s.onHome);
   const [search, setSearch] = useState('');
+  const { data: layout, reload: reloadLayout } = useQuery(fetchHomeLayout, defaultHomeLayout, [], { key: 'home:layout', disk: true });
   const showBalance = !isLive || !!session;
   return (
-    <Screen onRefresh={() => Promise.all([reloadWallet(), reloadStores(), reloadOffers(), reloadSections()])}>
+    <Screen onRefresh={() => Promise.all([reloadWallet(), reloadStores(), reloadOffers(), reloadSections(), reloadLayout()])}>
       <View style={styles.top}>
         {/* Cart on one side, notifications on the other, logo in the middle. */}
         <View>
@@ -73,6 +75,9 @@ export default function Home() {
           onSubmit={(t) => router.push({ pathname: '/search', params: { q: t } })} />
       </View>
 
+      {layout.filter((b) => b.on).map((block) => {
+        switch (block.id) {
+          case 'balance': return <Fragment key="balance">
       {showBalance ? <Tap label={`${ar.home.myBalance} ${money(wallet.available)}`}
         onPress={() => router.push('/wallet')} style={styles.balance}>
         <Image source={require('../../assets/x/wallet.png')} style={{ width: 30, height: 30 }} contentFit="contain" />
@@ -88,17 +93,23 @@ export default function Home() {
         </Tap>
       )}
 
+          </Fragment>;
+          case 'banners': return <Fragment key="banners">
       <BannerStrip />
 
+          </Fragment>;
+          case 'sections': return <Fragment key="sections">
       <View style={styles.grid}>
-        {tiles.map((s) => <CategoryTile key={s.key} s={s} />)}
+        {tiles.map((s) => <CategoryTile key={s.key} s={s} columns={block.columns ?? 4} />)}
       </View>
 
+          </Fragment>;
+          case 'stores': return <Fragment key="stores">
       {stores.length === 0 && storesLoading && <View style={{ marginTop: space(6) }}><SkeletonRows count={3} /></View>}
       {stores.length > 0 && <FadeIn>
       <SectionTitle title="أبرز المتاجر" action="كل المتاجر" onAction={() => router.push('/stores')} />
       <View style={{ gap: space(2) }}>
-        {stores.slice(0, 4).map((store) => {
+        {stores.slice(0, block.count ?? 4).map((store) => {
           const seen = lastSeenText(store.lastActive);
           return (
             <Tap key={store.id} label={store.name} onPress={() => router.push(`/store/${store.id}`)} scaleTo={0.98}>
@@ -124,6 +135,8 @@ export default function Home() {
       </View>
       </FadeIn>}
 
+          </Fragment>;
+          case 'offers': return <Fragment key="offers">
       {offers.length === 0 && offersLoading && !(stores.length === 0 && storesLoading) && <View style={{ marginTop: space(6) }}><SkeletonStrip /></View>}
       {offers.length > 0 && <FadeIn>
       <SectionTitle title={ar.home.offers}
@@ -134,7 +147,13 @@ export default function Home() {
       </ScrollView>
       </FadeIn>}
 
-      {(!session || (!storesLoading && !offersLoading && stores.length === 0 && offers.length === 0)) && <HowItProtects />}
+          </Fragment>;
+          case 'how': return <Fragment key="how">
+      {(block.on && (!session || (!storesLoading && !offersLoading && stores.length === 0 && offers.length === 0)) ) && <HowItProtects />}
+          </Fragment>;
+          default: return null;
+        }
+      })}
     </Screen>
   );
 }
