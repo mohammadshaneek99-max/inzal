@@ -72,7 +72,7 @@ export default function MoreScreen() {
           {hasStore
             ? <MenuRow icon="storefront" label={ar.more.myStore} onPress={() => router.push('/seller')} />
             : <MenuRow icon="storefront" label={ar.more.openStore} tone="gold" onPress={() => router.push('/apply')} />}
-          {hasStore && <MenuRow icon="paper-plane" label="تيليجرام والمسودات" onPress={() => router.push('/seller/telegram')} />}
+          {!hasStore && <MenuRow icon="people" label="انضم كمساعد لمتجر" onPress={() => router.push('/join-store')} />}
         </Card>
       </>}
 

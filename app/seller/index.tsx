@@ -5,7 +5,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { ConfirmDialog, Field, OrderCard, requireAuth } from '../../src/components/kit';
 import { Button, Card, Label, Num, Screen, ScreenHeader, SectionTitle, money } from '../../src/components/ui';
-import { acceptOrder, appealBan, declineOrder, emptySellerStats, fetchMyBan, fetchMyOrders, fetchMySellerStats, fetchSellerStats, type MyBan, type MySellerStats } from '../../src/data/api';
+import { fetchMyStoreRole, removeStoreMember, type StoreRole, acceptOrder, appealBan, declineOrder, emptySellerStats, fetchMyBan, fetchMyOrders, fetchMySellerStats, fetchSellerStats, type MyBan, type MySellerStats } from '../../src/data/api';
 import { StoreCloseCard, StoreClosedCard } from '../../src/components/StoreCloseCard';
 import { SellerStatsCard } from '../../src/components/SellerStatsCard';
 import { useAuth } from '../../src/lib/auth';
@@ -46,9 +46,12 @@ function BanCard({ ban, onDone }: { ban: MyBan; onDone: () => void }) {
 
 function SellerDashboard() {
   useCurrency();
-  const { session, profile } = useAuth();
+  const { session, profile, refreshProfile } = useAuth();
   const uid = session?.user.id;
   const storeId = profile?.store_id;
+  const { data: role } = useQuery(fetchMyStoreRole, 'owner' as StoreRole, [profile?.store_id]);
+  const isOwner = role !== 'assistant';
+  const [leaving, setLeaving] = useState(false);
   const { data: sellerStats, reload: reloadStats } = useQuery(() => fetchSellerStats(uid, storeId), emptySellerStats, [uid, storeId]);
   const { data: myOrders, reload } = useQuery(() => fetchMyOrders(uid, storeId), [] as Awaited<ReturnType<typeof fetchMyOrders>>, [uid, storeId]);
   const { data: ban, reload: reloadBan } = useQuery(() => fetchMyBan(storeId), null as MyBan | null, [storeId]);
@@ -73,7 +76,20 @@ function SellerDashboard() {
       {ban && <BanCard ban={ban} onDone={reloadBan} />}
       {profile?.store_status === 'closed' && <StoreClosedCard />}
 
-      <View style={styles.cards}>
+      {!isOwner && (
+        <Card style={{ gap: space(2), borderColor: colors.gold }}>
+          <Label size={15} weight="heavy">أنت مساعد في هذا المتجر</Label>
+          <Label size={13} color={colors.textSoft}>ترد على الزبائن، وتقبل الطلبات وتسلّمها، وتدير المنتجات. الأرباح والسحب لصاحب المتجر</Label>
+          <Pressable accessibilityRole="button" onPress={() => setLeaving(true)} hitSlop={8}>
+            <Label size={13} weight="bold" color={colors.danger}>مغادرة المتجر</Label>
+          </Pressable>
+        </Card>
+      )}
+      <ConfirmDialog visible={leaving} danger title="مغادرة المتجر؟" message="تفقد الوصول إلى طلباته ومحادثاته ومنتجاته" confirmLabel="غادر"
+        onCancel={() => setLeaving(false)}
+        onConfirm={() => { setLeaving(false); act(async () => { await removeStoreMember(); await refreshProfile(); router.replace('/more'); }); }} />
+
+      {isOwner && <View style={styles.cards}>
         <Card glow style={styles.money}>
           <Label size={12} color={colors.muted}>{ar.seller.available}</Label>
           <Num size={22} color={colors.gold}>{money(sellerStats.available)}</Num>
@@ -87,7 +103,7 @@ function SellerDashboard() {
           <Num size={22}>{money(sellerStats.pending)}</Num>
           <Label size={11} color={colors.muted}>تُصرف بعد فترة الضمان</Label>
         </Card>
-      </View>
+      </View>}
 
       <View style={styles.kpis}>
         <Card style={styles.kpi}><Num size={20}>{sellerStats.ordersToday}</Num><Label size={12} color={colors.muted} align="center">{ar.seller.today}</Label></Card>
@@ -100,12 +116,15 @@ function SellerDashboard() {
       <Button label={ar.seller.add} icon="add-circle" variant="gold" style={{ marginTop: space(4) }} onPress={() => router.push('/seller/new')} />
       <View style={{ flexDirection: 'row', gap: space(3), marginTop: space(3) }}>
         <Button label="منتجاتي" icon="cube-outline" variant="outline" style={{ flex: 1 }} onPress={() => router.push('/seller/listings')} />
-        <Button label="توثيق المتجر" icon="shield-checkmark-outline" variant="outline" style={{ flex: 1 }} onPress={() => router.push('/seller/verify')} />
+        {isOwner && <Button label="توثيق المتجر" icon="shield-checkmark-outline" variant="outline" style={{ flex: 1 }} onPress={() => router.push('/seller/verify')} />}
       </View>
+      {isOwner && <>
       <View style={{ flexDirection: 'row', gap: space(3), marginTop: space(3) }}>
         <Button label="إعلان في الرئيسية" icon="megaphone-outline" variant="outline" style={{ flex: 1 }} onPress={() => router.push('/seller/banner')} />
         <Button label="تيليجرام" icon="paper-plane-outline" variant="outline" style={{ flex: 1 }} onPress={() => router.push('/seller/telegram')} />
       </View>
+      <Button label="مساعدو المتجر" icon="people-outline" variant="outline" style={{ marginTop: space(3) }} onPress={() => router.push('/seller/team')} />
+      </>}
 
       {error && <Label size={14} color={colors.danger} align="center" style={{ marginTop: space(3) }}>{error}</Label>}
       <SectionTitle title={ar.seller.toAccept} />
@@ -129,7 +148,7 @@ function SellerDashboard() {
 
       <SectionTitle title={ar.seller.orders} />
       <View style={{ gap: space(3) }}>{active.map((o) => <OrderCard key={o.number} o={o} />)}</View>
-      {(!isLive || profile?.store_status === 'active') && <StoreCloseCard storeId={storeId} />}
+      {isOwner && (!isLive || profile?.store_status === 'active') && <StoreCloseCard storeId={storeId} />}
     </Screen>
   );
 }

@@ -1084,6 +1084,7 @@ function describeNotification(kind: string, p: Record<string, any>): { title: st
       if (p.closed) return { title: 'أُغلق متجرك', body: p.reason ?? 'رصيدك باقٍ لك ويمكنك سحبه.', href: '/seller' };
       if (p.close_rejected) return { title: 'رُفض طلب إغلاق المتجر', body: p.reason ?? '', href: '/seller' };
       if (p.reopened) return { title: 'عاد متجرك إلى العمل', body: 'منتجاتك موقوفة. فعّلها من «منتجاتي».', href: '/seller' };
+      if (p.status === 'member_joined') return { title: 'انضم مساعد إلى متجرك', body: p.name ?? '', href: '/seller/team' };
       return { title: p.banned ? 'حُظر متجرك' : 'تحديث على متجرك', body: p.banned ? 'يمكنك الاعتراض خلال 3 أيام.' : '', href: '/seller' };
     case 'new_review': return { title: 'تقييم جديد على متجرك', body: p.rating ? `${p.rating} من 5` : '', href: '/seller' };
     case 'report_update': return { title: 'تحديث على بلاغك', body: p.reference_code ?? '', href: null };
@@ -2476,3 +2477,36 @@ export async function fetchAdminSettings(): Promise<AdminSetting[]> {
 }
 export const adminSetSetting = (key: string, value: number) => rpc('admin_set_setting', { p_key: key, p_value: value });
 export const adminSetCategoryHold = (slug: string, days: number) => rpc('admin_set_category_hold', { p_slug: slug, p_days: days });
+
+// ---------------------------------------------------------------------------
+// Store assistants: accounts the owner lets work on the store (orders, chats, products; never money).
+// ---------------------------------------------------------------------------
+export type StoreRole = 'owner' | 'assistant' | null;
+export async function fetchMyStoreRole(): Promise<StoreRole> {
+  if (!isLive) return 'owner';
+  const { data, error } = await db().rpc('my_store_role');
+  if (error) throw error;
+  return (data as StoreRole) ?? null;
+}
+export type StoreMember = { userId: string; name: string; avatar: string | null; joinedAt: string };
+export async function fetchStoreMembers(): Promise<StoreMember[]> {
+  if (!isLive) return [{ userId: 'u7', name: 'خالد', avatar: null, joinedAt: new Date().toISOString() }];
+  const { data, error } = await db().rpc('store_members_list');
+  if (error) throw error;
+  return ((data ?? []) as Record<string, any>[]).map((m) => ({ userId: m.user_id, name: m.display_name ?? '', avatar: m.avatar_url ?? null, joinedAt: m.joined_at }));
+}
+/** A one-time code, valid 30 minutes, that the owner shows to the person joining. */
+export async function createStoreInvite(): Promise<{ code: string; expiresAt: string }> {
+  if (!isLive) return { code: 'A1B2C3D4', expiresAt: new Date(Date.now() + 30 * 60_000).toISOString() };
+  const { data, error } = await db().rpc('store_member_invite');
+  if (error) throw error;
+  return { code: String((data as Record<string, any>).code), expiresAt: String((data as Record<string, any>).expires_at) };
+}
+export async function joinStore(code: string): Promise<string> {
+  if (!isLive) return 'متجر النخبة';
+  const { data, error } = await db().rpc('store_member_join', { p_code: code });
+  if (error) throw error;
+  return String(data ?? '');
+}
+/** The owner removes an assistant; without an id, an assistant leaves the store. */
+export const removeStoreMember = (userId?: string) => rpc('store_member_remove', { p_user: userId ?? null });
