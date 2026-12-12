@@ -67,16 +67,16 @@ function UcScreen() {
               </View>
               <View style={{ flex: 1, gap: 4 }}>
                 <Label size={14} weight="bold" numberOfLines={1}>{o.title}</Label>
+                <Label size={12} color={colors.muted} numberOfLines={1}>{o.storeName}</Label>
                 <View style={styles.row}>
-                  <Label size={12} color={colors.muted}>{o.storeName}</Label>
                   {o.instant && <View style={styles.row}><Ionicons name="flash" size={12} color={colors.success} /><Label size={11} color={colors.success}>فوري</Label></View>}
-                  <Label size={11} color={colors.muted}>{o.kind === 'uc_code' ? 'رمز' : 'على المعرّف (ID)'}</Label>
+                  <Label size={11} color={colors.muted}>{o.kind === 'uc_code' ? 'رمز شحن' : 'شحن على المعرّف'}</Label>
                 </View>
                 {i === 0 && <Label size={11} weight="bold" color={colors.primary}>الأرخص لكل 100 شدة</Label>}
               </View>
               <View style={{ alignItems: 'flex-end', gap: 2 }}>
                 <Num size={16}>{money(o.price)}</Num>
-                <Label size={10} color={colors.muted}>{`${money(o.perHundred)} / 100`}</Label>
+                <Label size={10} color={colors.muted}>{`${money(o.perHundred)} لكل 100`}</Label>
               </View>
             </Card>
           </Tap>
