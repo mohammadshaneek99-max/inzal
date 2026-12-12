@@ -7,6 +7,7 @@ import { EmptyState, LoadMore } from '../src/components/kit';
 import { SkeletonRows } from '../src/components/Skeleton';
 import { Card, Label, Num, Pill, Screen, ScreenHeader, Tap, VerifiedBadge } from '../src/components/ui';
 import { fetchStores, lastSeenText, type StoreCard, type StoreSort } from '../src/data/api';
+import { StoreBadgeTag } from '../src/components/ListingCard';
 import { usePaged } from '../src/lib/usePaged';
 import { colors, fonts, radius, space } from '../src/theme';
 import { textStart } from '../src/lib/rtl';
@@ -77,6 +78,7 @@ function StoreRow({ store, rank }: { store: StoreCard; rank?: number }) {
           <View style={styles.line}>
             <Label size={16} weight="heavy" numberOfLines={1} style={{ flexShrink: 1 }}>{store.name}</Label>
             {store.verified && <VerifiedBadge />}
+            <StoreBadgeTag badge={store.badge} />
           </View>
           <View style={styles.line}>
             {store.rating > 0 ? (

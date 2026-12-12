@@ -1,3 +1,4 @@
+import { storeBadgeNames, type StoreBadge } from '../data/api';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -43,6 +44,27 @@ export function IdVerifiedTag() {
 }
 
 /** «ملكية موثّقة»: an admin checked the seller's in-game proof that they own this account. */
+/** «موصى به»: a product the admin picked. */
+export function PickTag() {
+  return (
+    <View style={[styles.tag, { backgroundColor: colors.primarySoft }]} accessibilityLabel="موصى به">
+      <Ionicons name="thumbs-up" size={11} color={colors.primary} />
+      <Label size={11} weight="bold" color={colors.primary}>موصى به</Label>
+    </View>
+  );
+}
+
+/** The badge the admin gave a store («متجر مميز»، «متجر رسمي»…). */
+export function StoreBadgeTag({ badge }: { badge: StoreBadge | null | undefined }) {
+  if (!badge) return null;
+  return (
+    <View style={[styles.tag, { backgroundColor: colors.primarySoft }]} accessibilityLabel={storeBadgeNames[badge]}>
+      <Ionicons name={badge === 'official' ? 'ribbon' : badge === 'top_seller' ? 'trending-up' : 'star'} size={11} color={colors.primary} />
+      <Label size={11} weight="bold" color={colors.primary}>{storeBadgeNames[badge]}</Label>
+    </View>
+  );
+}
+
 export function OwnershipTag() {
   return (
     <View style={[styles.tag, { backgroundColor: colors.goldSoft }]} accessibilityLabel="ملكية موثّقة">
@@ -91,6 +113,7 @@ export function ListingCard({ item, width = 172, subtitle, extra }: { item: List
               <Label size={12} color={colors.textSoft} numberOfLines={1} style={{ flexShrink: 1 }}>{item.storeName}</Label>
               {item.storeVerified && <VerifiedBadge size={13} />}
             </View>
+            {item.pick && <PickTag />}
             {item.ownershipVerified && <OwnershipTag />}
             {item.storeIdVerified && <IdVerifiedTag />}
             <View style={styles.row}>

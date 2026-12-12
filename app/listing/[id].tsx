@@ -382,6 +382,7 @@ function ListingScreen() {
         </View>
         <Num size={26} color={colors.gold}>{money(l.price)}</Num>
         <View style={styles.tags}>
+          {l.pick && <Pill tone="primary" icon="thumbs-up">موصى به من إنزال</Pill>}
           {l.ownershipVerified && <Pill tone="gold" icon="shield-checkmark">ملكية موثّقة</Pill>}
           {l.subcategory === 'planes' && <Pill tone="gold" icon="flash">دعم فوري</Pill>}
           {l.subcategory && <Pill icon="pricetag">{subLabel(l.subcategory) ?? popularityTypeLabel(l.subcategory) ?? ''}</Pill>}

@@ -9,7 +9,7 @@ import { EmptyState, LoadMore } from '../../src/components/kit';
 import { ListingCard } from '../../src/components/ListingCard';
 import { usePaged } from '../../src/lib/usePaged';
 import { Button, Card, Label, Num, Pill, Screen, ScreenHeader, SectionTitle, VerifiedBadge } from '../../src/components/ui';
-import { fetchMyWorkStoreId, fetchStore, fetchStoreListings, lastSeenText, startConversation, type ListingCardData } from '../../src/data/api';
+import { fetchMyWorkStoreId, fetchStore, storeBadgeNames, fetchStoreListings, lastSeenText, startConversation, type ListingCardData } from '../../src/data/api';
 import { useAuth } from '../../src/lib/auth';
 import { ReportButton } from '../../src/components/ReportButton';
 import { errorText } from '../../src/lib/errors';
@@ -73,6 +73,7 @@ export default function StoreScreen() {
           <View style={[styles.row, { flexWrap: 'wrap' }]}>
             <LevelChip level={storeLevel(store.deals, store.rating)} />
             {lastSeenText(store.lastActive) && <Pill tone={lastSeenText(store.lastActive) === 'نشط الآن' ? 'success' : undefined} icon="time-outline">{lastSeenText(store.lastActive)!}</Pill>}
+            {store.badge && <Pill tone="primary" icon="ribbon">{storeBadgeNames[store.badge]}</Pill>}
             {store.idVerified && <Pill tone="success" icon="finger-print">موثق بالهوية</Pill>}
             {store.country && store.country !== 'JO' && <Pill tone="gold" icon="earth">{`تاجر دولي • ${countryName(store.country)}`}</Pill>}
           </View>

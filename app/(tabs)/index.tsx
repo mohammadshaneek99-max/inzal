@@ -8,7 +8,7 @@ import { Avatar, storeLevel } from '../../src/components/Avatar';
 import { SearchBox } from '../../src/components/SearchBox';
 import { BannerStrip } from '../../src/components/BannerStrip';
 import { emptyWallet, fetchOffers, fetchTopStores, lastSeenText, fetchBalance, type ListingCardData } from '../../src/data/api';
-import { ListingCard } from '../../src/components/ListingCard';
+import { ListingCard, StoreBadgeTag } from '../../src/components/ListingCard';
 import { sectionIcon, type Section } from '../../src/data/sections';
 import { useSections } from '../../src/lib/useSections';
 import { defaultHomeLayout, fetchHomeLayout } from '../../src/lib/siteConfig';
@@ -119,6 +119,7 @@ export default function Home() {
                   <View style={styles.row}>
                     <Label size={16} weight="heavy" numberOfLines={1} style={{ flexShrink: 1 }}>{store.name}</Label>
                     {store.verified && <VerifiedBadge />}
+                    <StoreBadgeTag badge={store.badge} />
                   </View>
                   <View style={[styles.row, { flexWrap: 'wrap' }]}>
                     {store.rating > 0 ? <Rating value={store.rating} count={store.reviews} /> : <Label size={12} color={colors.muted}>لا تقييمات بعد</Label>}
