@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { memory } from './useQuery';
 
 /**
  * Loads a list one page at a time. The first page loads on mount and whenever deps change;
@@ -10,6 +11,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
  * (buy + sell orders, top-ups + withdrawals). The offset then advances by one page per
  * source rather than by the merged row count, and any page that fills at least one source
  * (≥ pageSize rows) means there may be more.
+ *
+ * `cacheKey`: the first page is remembered while the app is open, so coming back to the same list
+ * (same filters) shows it at once and refreshes it behind. The key must include every filter.
  */
 export function usePaged<T>(
   loadPage: (offset: number, limit: number) => Promise<T[]>,
@@ -17,8 +21,10 @@ export function usePaged<T>(
   key: (row: T) => string,
   pageSize = 20,
   merged = false,
+  cacheKey?: string | null,
 ) {
-  const [items, setItems] = useState<T[]>([]);
+  const memoKey = cacheKey ? `paged:${cacheKey}` : null;
+  const [items, setItems] = useState<T[]>(() => (memoKey && memory.has(memoKey) ? memory.get(memoKey) as T[] : []));
   const [loading, setLoading] = useState(true);
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -30,7 +36,10 @@ export function usePaged<T>(
     if (busy.current && !reset) return;
     busy.current = true;
     const gen = reset ? ++generation.current : generation.current;
-    if (reset) offset.current = 0;
+    if (reset) {
+      offset.current = 0;
+      if (memoKey && memory.has(memoKey)) setItems(memory.get(memoKey) as T[]);
+    }
     setLoading(true);
     setError(null);
     try {
@@ -38,6 +47,7 @@ export function usePaged<T>(
       if (gen !== generation.current) return; // a newer reset started meanwhile
       offset.current += merged ? pageSize : rows.length;
       setHasMore(rows.length >= pageSize);
+      if (reset && memoKey) memory.set(memoKey, rows);
       setItems((prev) => {
         const base = reset ? [] : prev;
         const seen = new Set(base.map(key));
@@ -49,7 +59,7 @@ export function usePaged<T>(
       if (gen === generation.current) { setLoading(false); busy.current = false; }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
+  }, [...deps, memoKey]);
 
   useEffect(() => { fetchPage(true); }, [fetchPage]);
 

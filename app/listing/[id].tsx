@@ -196,8 +196,8 @@ function ListingScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { session, profile } = useAuth();
   const uid = session?.user.id;
-  const { data: l, loading, reload: reloadListing } = useQuery<ListingDetail | null>(() => fetchListing(id), null, [id]);
-  const { data: wallet, reload: reloadWallet } = useQuery(() => fetchWallet(uid), emptyWallet, [uid]);
+  const { data: l, loading, reload: reloadListing } = useQuery<ListingDetail | null>(() => fetchListing(id), null, [id], { key: `listing:${id}` });
+  const { data: wallet, reload: reloadWallet } = useQuery(() => fetchWallet(uid), emptyWallet, [uid], { key: uid ? `wallet:${uid}` : null });
   const [playerUid, setPlayerUid] = useState('');
   // The buyer's own locked PUBG ID fills in by itself; they can still type another (a gift).
   const { data: myPlayer } = useQuery(() => (uid ? fetchMyPlayerIdentity() : Promise.resolve(null)), null as PlayerIdentity | null, [uid]);
@@ -218,7 +218,7 @@ function ListingScreen() {
   const [error, setError] = useState<string | null>(null);
   const [shortBy, setShortBy] = useState<number | null>(null);
   const [buyKey, renewBuyKey] = useIdempotencyKey();
-  const { data: rares } = useQuery(fetchRareItems, [] as RareItem[]);
+  const { data: rares } = useQuery(fetchRareItems, [] as RareItem[], [], { key: 'rares' });
   const cart = useCart();
   const [cartNote, setCartNote] = useState<string | null>(null);
 

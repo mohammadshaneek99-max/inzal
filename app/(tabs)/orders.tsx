@@ -20,7 +20,7 @@ export default function OrdersScreen() {
   const needsSignIn = useNeedsSignIn();
   // 20 per side per page; «عرض المزيد» loads the next 20 of each.
   const { items: myOrders, loading, hasMore, loadMore, reload, error } = usePaged((offset, limit) => fetchMyOrders(session?.user.id, profile?.store_id, offset, limit),
-    [session?.user.id, profile?.store_id], (o) => o.number, 20, true);
+    [session?.user.id, profile?.store_id], (o) => o.number, 20, true, session ? `orders:${session.user.id}:${profile?.store_id ?? ''}` : null);
   const rows = myOrders.filter((o) => o.side === side);
   const waiting = myOrders.filter((o) => o.side === 'sell' && o.status === 'paid').length;
 

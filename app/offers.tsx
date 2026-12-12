@@ -11,7 +11,7 @@ import { SkeletonGrid } from '../src/components/Skeleton';
 
 export default function OffersScreen() {
   useCurrency();
-  const { data: offers, loading } = useQuery(fetchOffers, [] as ListingCardData[]);
+  const { data: offers, loading } = useQuery(fetchOffers, [] as ListingCardData[], [], { key: 'home:offers', disk: true });
   return (
     <Screen>
       <ScreenHeader title={ar.home.offers} />

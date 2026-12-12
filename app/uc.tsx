@@ -24,7 +24,7 @@ function UcScreen() {
   const [min, setMin] = useState(0);
   const { data: wallet } = useQuery(() => fetchWallet(uid), emptyWallet, [uid]);
   const { data: me } = useQuery(fetchMyPlayerIdentity, null as PlayerIdentity | null);
-  const { data: offers, loading } = useQuery(() => fetchUcOffers(min), [] as UcOffer[], [min]);
+  const { data: offers, loading } = useQuery(() => fetchUcOffers(min), [] as UcOffer[], [min], { key: `uc:${min}` });
 
   return (
     <Screen>

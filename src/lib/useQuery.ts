@@ -8,7 +8,7 @@ import { isLive } from './supabase';
  * content (stores, offers, banners) — never balances, orders or messages.
  */
 type Cache = { key: string | null | undefined; disk?: boolean };
-const memory = new Map<string, unknown>();
+export const memory = new Map<string, unknown>();
 const DISK_PREFIX = 'inzal.q1.';
 const DISK_MAX_AGE_MS = 7 * 24 * 3600 * 1000;
 const RETRY_AFTER_MS = 1500;

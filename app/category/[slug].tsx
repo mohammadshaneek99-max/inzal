@@ -57,9 +57,9 @@ function CategoryList({ k }: { k: CategoryKey }) {
     return () => clearTimeout(t);
   }, [qInput]);
   // 20 results at a time; «عرض المزيد» asks the server for the next page with the same filters.
-  const { items: rows, loading, hasMore, loadMore } = usePaged<CatalogItem>((offset, limit) => searchCatalog(k, filters, offset, limit), [k, filters], (r) => r.id, 20);
+  const { items: rows, loading, hasMore, loadMore } = usePaged<CatalogItem>((offset, limit) => searchCatalog(k, filters, offset, limit), [k, filters], (r) => r.id, 20, false, `cat:${k}:${JSON.stringify(filters)}`);
   const active = activeFilterCount(filters);
-  const { data: rares } = useQuery(fetchRareItems, [] as RareItem[]);
+  const { data: rares } = useQuery(fetchRareItems, [] as RareItem[], [], { key: 'rares' });
 
   return (
     <Screen>

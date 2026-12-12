@@ -23,7 +23,7 @@ export default function Stores() {
   const [q, setQ] = useState('');
   const [sort, setSort] = useState<StoreSort>('all');
   useEffect(() => { const t = setTimeout(() => setQ(text), 300); return () => clearTimeout(t); }, [text]);
-  const { items, loading, hasMore, loadMore } = usePaged<StoreCard>((o, l) => fetchStores(q, sort, o, l), [q, sort], (s) => s.id, 20);
+  const { items, loading, hasMore, loadMore } = usePaged<StoreCard>((o, l) => fetchStores(q, sort, o, l), [q, sort], (s) => s.id, 20, false, `stores:${sort}:${q}`);
 
   return (
     <Screen>

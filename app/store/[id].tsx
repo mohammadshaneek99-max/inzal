@@ -34,7 +34,7 @@ function Stat({ value, label, icon }: { value: string; label: string; icon: Reac
 export default function StoreScreen() {
   useCurrency();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data, loading: storeLoading } = useQuery(() => fetchStore(id), { store: null, listings: [] } as Awaited<ReturnType<typeof fetchStore>>, [id]);
+  const { data, loading: storeLoading } = useQuery(() => fetchStore(id), { store: null, listings: [] } as Awaited<ReturnType<typeof fetchStore>>, [id], { key: `store:${id}` });
   const [error, setError] = useState<string | null>(null);
   const store = data.store;
   const { items, loading, hasMore, loadMore } = usePaged<ListingCardData>((offset, limit) => fetchStoreListings(id, offset, limit), [id], (l) => l.id, 20);
