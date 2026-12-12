@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Chip, Field, requireAuth } from '../src/components/kit';
 import { Button, Card, Label, Screen, ScreenHeader, Tap } from '../src/components/ui';
 import {
@@ -12,6 +12,7 @@ import { useAuth } from '../src/lib/auth';
 import { errorText } from '../src/lib/errors';
 import { isLive } from '../src/lib/supabase';
 import { pickMedia, type Picked } from '../src/lib/upload';
+import { PledgeRecorder } from '../src/components/PledgeRecorder';
 import { useQuery } from '../src/lib/useQuery';
 import { colors, radius, space } from '../src/theme';
 
@@ -44,6 +45,7 @@ function VerifyScreen() {
   const role = profile?.store_id ? 'بصفتي تاجراً' : 'بصفتي عميلاً';
   // Numbers and Latin names are isolated (FSI…PDI) so they don't reorder the Arabic around them.
   const iso = (t: string) => `\u2068${t}\u2069`;
+  const [recording, setRecording] = useState(false);
   const pledge = `أنا ${legalName.trim() || '[اسمك الكامل]'}، ${numberLabel[docType]} ${numOk ? iso(cleanNum) : '[الرقم]'}، وهذه ${docMine[docType]}. `
     + `معرّف (ID) حسابي في ببجي ${player?.playerId ? iso(player.playerId) : '[المعرّف]'} واسمي في اللعبة ${player?.gameName ? iso(player.gameName) : '[اسمك في اللعبة]'}. `
     + `أنا مسؤول عن كل ما أفعله في تطبيق إنزال ${role}.`;
@@ -145,13 +147,16 @@ function VerifyScreen() {
       <View style={{ flexDirection: 'row', gap: space(3), marginTop: space(4) }}>
         <Slot label="صورة الوثيقة" hint="بالكاميرا أو من الصور، الوجه الأمامي" icon="card-outline" done={!!doc} preview={doc?.uri}
           onPick={async () => { const [p] = await pickMedia({ camera: true }); if (p) setDoc(p); }} />
-        <Slot label="فيديو التحقق" hint={`حتى ${MAX_VIDEO_SECONDS} ثانية، بالكاميرا الأمامية`} icon="videocam-outline" done={!!video}
-          onPick={async () => { const [v] = await pickMedia({ video: true, camera: true, maxSeconds: MAX_VIDEO_SECONDS, frontCamera: true }); if (v) setVideo(v); }} />
+        <Slot label="فيديو التحقق" hint={`حتى ${MAX_VIDEO_SECONDS} ثانية، والنص يظهر أمامك أثناء التسجيل`} icon="videocam-outline" done={!!video}
+          onPick={Platform.OS === 'web' ? async () => { const [v] = await pickMedia({ video: true, camera: true, maxSeconds: MAX_VIDEO_SECONDS, frontCamera: true }); if (v) setVideo(v); } : () => setRecording(true)} />
       </View>
 
       <Pressable accessibilityRole="button" onPress={async () => { const [p] = await pickMedia(); if (p) setDoc(p); }} hitSlop={8} style={{ marginTop: space(3) }}>
         <Label size={14} weight="bold" color={colors.primaryBright} align="center">أو اختر صورة الوثيقة من صور هاتفك</Label>
       </Pressable>
+
+      <PledgeRecorder visible={recording} text={pledge} maxSeconds={MAX_VIDEO_SECONDS}
+        onDone={(v) => { setVideo(v); setRecording(false); }} onClose={() => setRecording(false)} />
 
       <View style={styles.note}>
         <Ionicons name="lock-closed" size={15} color={colors.gold} />

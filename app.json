@@ -66,13 +66,23 @@
         {
           "mode": "production",
           "enableRemoteNotifications": true,
-          "sounds": ["./assets/sounds/inzal.wav"]
+          "sounds": [
+            "./assets/sounds/inzal.wav"
+          ]
         }
       ],
       [
         "expo-splash-screen",
         {
           "backgroundColor": "#000000"
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "يحتاج إنزال إلى الكاميرا لتصوير إثبات التسليم ومستندات التوثيق.",
+          "microphonePermission": "يحتاج إنزال إلى الميكروفون لتسجيل فيديو التحقق أثناء قراءة الإقرار.",
+          "recordAudioAndroid": true
         }
       ]
     ],
