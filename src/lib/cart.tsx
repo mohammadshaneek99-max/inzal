@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useAuth } from './auth';
 
-// The cart lives on the phone. It only remembers what the buyer picked; prices, stock and the
+// The cart lives on the phone, one per account. It only remembers what the buyer picked; prices, stock and the
 // balance are re-checked by the server at checkout (checkout_cart), which is the only place money moves.
 
 export type CartLine = {
@@ -38,29 +38,42 @@ const Ctx = createContext<State | null>(null);
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const [lines, setLines] = useState<CartLine[]>([]);
+  // Each account has its own cart on this phone; before signing in it's the guest cart.
+  // On signing in, what the guest picked moves into the account's cart.
+  const { session } = useAuth();
+  const uid = session?.user.id ?? null;
+  const keyFor = (id: string | null) => `${KEY}:${id ?? 'guest'}`;
+  const activeKey = useRef(keyFor(uid));
+  const read = (k: string) => AsyncStorage.getItem(k)
+    .then((raw) => { const v = raw ? JSON.parse(raw) : []; return Array.isArray(v) ? (v as CartLine[]).filter((l) => l && typeof l.listingId === 'string') : []; })
+    .catch(() => [] as CartLine[]);
 
   useEffect(() => {
-    AsyncStorage.getItem(KEY)
-      .then((raw) => {
-        const parsed = raw ? (JSON.parse(raw) as CartLine[]) : [];
-        if (Array.isArray(parsed)) setLines(parsed.filter((l) => l && typeof l.listingId === 'string'));
-      })
-      .catch(() => {});
-  }, []);
+    let alive = true;
+    const k = keyFor(uid);
+    activeKey.current = k;
+    (async () => {
+      // The old shared cart (before carts were per account) is dropped, never handed to a new account.
+      AsyncStorage.removeItem(KEY).catch(() => {});
+      let mine = await read(k);
+      if (uid) {
+        const guest = await read(keyFor(null));
+        if (guest.length) {
+          const known = new Set(mine.map((l) => l.listingId));
+          mine = [...mine, ...guest.filter((l) => !known.has(l.listingId))].slice(0, MAX_CART_LINES);
+          AsyncStorage.setItem(k, JSON.stringify(mine)).catch(() => {});
+          AsyncStorage.removeItem(keyFor(null)).catch(() => {});
+        }
+      }
+      if (alive && activeKey.current === k) setLines(mine);
+    })();
+    return () => { alive = false; };
+  }, [uid]);
 
   const save = useCallback((next: CartLine[]) => {
     setLines(next);
-    AsyncStorage.setItem(KEY, JSON.stringify(next)).catch(() => {});
+    AsyncStorage.setItem(activeKey.current, JSON.stringify(next)).catch(() => {});
   }, []);
-
-  // Signing out empties the cart, so the next person on a shared phone starts clean.
-  const { session } = useAuth();
-  const uid = session?.user.id ?? null;
-  const lastUid = useRef<string | null>(null);
-  useEffect(() => {
-    if (lastUid.current && !uid) save([]);
-    lastUid.current = uid;
-  }, [uid, save]);
 
   const value = useMemo<State>(() => ({
     lines,
