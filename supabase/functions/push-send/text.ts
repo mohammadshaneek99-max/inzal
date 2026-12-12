@@ -31,6 +31,9 @@ export function describe(kind: string, p: P): { title: string; body: string; hre
     case 'application_update': return { title: 'تحديث على طلب فتح المتجر', body: MORE, href: '/seller' };
     case 'store_status': return { title: 'تحديث على متجرك', body: MORE, href: '/seller' };
     case 'new_review': return { title: 'تقييم جديد على متجرك', body: MORE, href: '/seller' };
+    case 'application_review': return { title: 'طلب فتح متجر جديد للمراجعة', body: MORE, href: '/admin' };
+    case 'verification_review': return { title: 'طلب توثيق هوية جديد للمراجعة', body: MORE, href: '/admin' };
+    case 'report_review': return { title: 'بلاغ جديد للمراجعة', body: MORE, href: '/admin' };
     default: return { title: 'إنزال', body: 'لديك إشعار جديد.', href: '/notifications' };
   }
 }
