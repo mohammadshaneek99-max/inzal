@@ -1090,9 +1090,12 @@ function describeNotification(kind: string, p: Record<string, any>): { title: st
         ? { title: 'أُوقف بلاغ الاحتيال لديك 30 يوماً', body: `قرر الدعم أن بلاغك على الطلب ${p.order_number ?? ''} غير صحيح، وهذه المرة الثانية. البلاغ الكاذب يضرّ بأشخاص أبرياء.`, href: p.order_number ? `/order/${p.order_number}` : order }
         : { title: 'تنبيه: بلاغ احتيال غير صحيح', body: `قرر الدعم أن بلاغك على الطلب ${p.order_number ?? ''} غير صحيح. إن تكرر ذلك فسيُوقف بلاغ الاحتيال لديك 30 يوماً.`, href: p.order_number ? `/order/${p.order_number}` : order };
     }
-    return p.fraud_hold
-      ? { title: 'فُتح بلاغ احتيال على طلب', body: `حسابك موقوف مؤقتاً (السحب والبيع الجديد) إلى أن يصدر قرار الدعم في الطلب ${p.order_number ?? ''}. ردّ بالأدلة.`, href: p.order_number ? `/order/${p.order_number}` : order }
-      : { title: p.status === 'opened' ? 'فُتح نزاع' : 'تحديث على النزاع', body: `الطلب ${p.number ?? ''}`, href: order };
+    if (p.fraud_hold) return { title: 'جُمّد حسابك مؤقتاً', body: `قرر الدعم تجميد السحب والشراء والبيع الجديد في حسابك إلى أن يصدر القرار في الطلب ${p.order_number ?? ''}. ردّ بالأدلة.`, href: p.order_number ? `/order/${p.order_number}` : order };
+    if (p.fraud_hold_lifted) return { title: 'رُفع التجميد عن حسابك', body: `الطلب ${p.order_number ?? ''}`, href: p.order_number ? `/order/${p.order_number}` : order };
+    if (p.fraud_reported) return { title: 'فُتح بلاغ احتيال على طلب', body: `يراجع الدعم البلاغ على الطلب ${p.order_number ?? ''}. حسابك يعمل كالمعتاد. ردّ بالأدلة.`, href: p.order_number ? `/order/${p.order_number}` : order };
+    if (p.status === 'fraud_report') return { title: 'بلاغ احتيال جديد', body: `الطلب ${p.number ?? ''}. قرّر هل تجمّد الحساب المبلَّغ عنه.`, href: p.number ? `/admin-dispute/${p.number}` : order };
+    if (Number(p.debt) > 0) return { title: 'صدر قرار النزاع وعليك مبلغ مستحق', body: `أُعيد إلى المشتري مبلغ لم يغطّه رصيدك في الطلب ${p.number ?? ''}. المستحق عليك $${Number(p.debt).toFixed(2)}، ويُخصم من أرباحك القادمة. السحب والشراء موقوفان إلى أن يُسدَّد.`, href: order };
+    return { title: p.status === 'opened' ? 'فُتح نزاع' : 'تحديث على النزاع', body: `الطلب ${p.number ?? ''}`, href: order };
     case 'new_message': return { title: 'رسالة جديدة', body: 'لديك رسالة جديدة في المحادثات.', href: p?.conversation_id ? `/chat/${p.conversation_id}` : null };
     case 'topup_update': return { title: p.status === 'confirmed' ? 'أُضيف الرصيد' : p.status === 'rejected' ? 'رُفض طلب الشحن' : 'طلب شحن', body: p.reference ?? '', href: '/transactions' };
     case 'withdrawal_update': return { title: p.status === 'paid' ? 'حُوّل السحب' : 'تحديث على السحب', body: p.reference ?? '', href: '/transactions' };
@@ -1550,11 +1553,12 @@ export type DisputeDetail = {
   reason: string | null; sellerResponse: string | null; deliveryNote: string | null; proofPaths: string[]; evidencePaths: string[];
   conversationId: string | null; deliveredAt: string | null; disputedAt: string | null; resolutionNote: string | null; refunded: number;
   listingId: string | null; deliveryMethod: string; checklist: string[]; snapshotSpecs: Record<string, any> | null; snapshotDescription: string | null;
+  fraudReported: boolean;
 };
 export async function fetchDisputeDetail(number: string): Promise<DisputeDetail | null> {
   if (!isLive) return null;
   const { data, error } = await db().from('orders')
-    .select('id, number, listing_id, delivery_method, inspection_checklist, listing_snapshot, total, status, dispute_reason, seller_response, delivery_note, delivery_proof_paths, dispute_evidence_paths, conversation_id, delivered_at, disputed_at, resolution_note, refunded_amount, buyer:profiles!orders_buyer_id_fkey(display_name), store:stores(name)')
+    .select('id, number, listing_id, delivery_method, inspection_checklist, listing_snapshot, total, status, dispute_reason, seller_response, delivery_note, delivery_proof_paths, dispute_evidence_paths, conversation_id, delivered_at, disputed_at, resolution_note, refunded_amount, fraud_reported_at, buyer:profiles!orders_buyer_id_fkey(display_name), store:stores(name)')
     .eq('number', number).maybeSingle();
   if (error) throw error;
   if (!data) return null;
@@ -1567,6 +1571,7 @@ export async function fetchDisputeDetail(number: string): Promise<DisputeDetail 
     disputedAt: o.disputed_at, resolutionNote: o.resolution_note, refunded: Number(o.refunded_amount ?? 0),
     listingId: o.listing_id ?? null, deliveryMethod: o.delivery_method, checklist: o.inspection_checklist ?? [],
     snapshotSpecs: o.listing_snapshot?.specs ?? null, snapshotDescription: o.listing_snapshot?.description ?? null,
+    fraudReported: !!o.fraud_reported_at,
   };
 }
 
@@ -1887,15 +1892,40 @@ export async function fetchMyVerificationStatus(): Promise<string | null> {
 export type AdminCategory = {
   slug: string; name: string; commission: number; acceptMinutes: number; deliverMinutes: number;
   autoConfirmMinutes: number; warrantyDays: number;
+  /** A switched-off category cannot be published into or bought from. */
+  active: boolean;
+  /** Days the seller's earnings wait before they can be withdrawn. */
+  holdDays: number;
 };
 export async function fetchAdminCategories(): Promise<AdminCategory[]> {
-  if (!isLive) return [];
+  if (!isLive) return [
+    { slug: 'accounts', name: 'حسابات', commission: 0.1, acceptMinutes: 60, deliverMinutes: 1440, autoConfirmMinutes: 4320, warrantyDays: 30, active: true, holdDays: 14 },
+    { slug: 'uc', name: 'شدات', commission: 0.1, acceptMinutes: 10, deliverMinutes: 60, autoConfirmMinutes: 60, warrantyDays: 0, active: true, holdDays: 3 },
+    { slug: 'clans', name: 'كلانات', commission: 0.1, acceptMinutes: 60, deliverMinutes: 1440, autoConfirmMinutes: 1440, warrantyDays: 0, active: false, holdDays: 3 },
+  ];
   const { data, error } = await db().rpc('admin_categories');
   if (error) throw error;
   return (data ?? []).map((r: Record<string, any>) => ({
     slug: r.slug, name: r.name_ar, commission: Number(r.commission_rate), acceptMinutes: r.accept_minutes,
     deliverMinutes: r.deliver_minutes, autoConfirmMinutes: r.auto_confirm_minutes, warrantyDays: r.default_warranty_days,
+    active: !!r.is_active, holdDays: Number(r.protection_days ?? 0),
   }));
+}
+export const adminSetCategoryActive = (slug: string, active: boolean) => rpc('admin_set_category_active', { p_slug: slug, p_active: active });
+/** A fraud report only flags the order. Freezing the reported account is the admin's decision. */
+export const adminSetFraudFreeze = (orderId: string, frozen: boolean) => rpc('admin_set_fraud_freeze', { p_order: orderId, p_frozen: frozen });
+export async function fetchFraudFreezeState(orderId: string): Promise<boolean> {
+  if (!isLive) return false;
+  const { data, error } = await db().rpc('admin_fraud_freeze_state', { p_order: orderId });
+  if (error) throw error;
+  return !!data;
+}
+/** What a seller still owes after a refund they could not cover. */
+export async function fetchMyDebt(): Promise<number> {
+  if (!isLive) return 0;
+  const { data, error } = await db().rpc('my_debt');
+  if (error) return 0;
+  return Number(data ?? 0);
 }
 export const adminSetCategory = (c: AdminCategory) => rpc('admin_set_category', {
   p_slug: c.slug, p_commission: c.commission, p_accept_minutes: c.acceptMinutes, p_deliver_minutes: c.deliverMinutes,

@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Chip, ConfirmDialog, EmptyState, Field, requireAuth } from '../../src/components/kit';
 import { Button, Card, Label, Num, Screen, ScreenHeader, usd } from '../../src/components/ui';
-import { fetchAdminListingHistory, fetchDisputeDetail, resolveDispute, type AdminListingHistory, type DisputeDetail } from '../../src/data/api';
+import { adminSetFraudFreeze, fetchAdminListingHistory, fetchDisputeDetail, fetchFraudFreezeState, resolveDispute, type AdminListingHistory, type DisputeDetail } from '../../src/data/api';
 import { checklistFor } from '../../src/data/escrow';
 import { useAuth } from '../../src/lib/auth';
 import { errorText } from '../../src/lib/errors';
@@ -35,12 +35,19 @@ function AdminDisputeScreen() {
   const [busy, setBusy] = useState(false);
   const [history, setHistory] = useState<AdminListingHistory | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { data: frozen, reload: reloadFrozen } = useQuery(() => (d?.id ? fetchFraudFreezeState(d.id) : Promise.resolve(false)), false, [d?.id ?? '']);
+  const [askFreeze, setAskFreeze] = useState(false);
 
   if (profile?.role !== 'admin') return <Screen><ScreenHeader title="ملف النزاع" /><EmptyState text="للإدارة فقط" icon="lock-closed-outline" /></Screen>;
   if (!d) return <Screen><ScreenHeader title="ملف النزاع" /><Label color={colors.muted} align="center">...</Label></Screen>;
 
   const refund = decision === 'buyer' ? d.total : decision === 'seller' ? 0 : Math.min(d.total, Math.max(0, Number(partial) || 0));
   const canSubmit = d.status === 'disputed' && note.trim().length >= 5 && (decision !== 'partial' || (refund > 0 && refund < d.total));
+
+  const toggleFreeze = async () => {
+    setBusy(true); setError(null);
+    try { await adminSetFraudFreeze(d.id, !frozen); await reloadFrozen(); } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
+  };
 
   const submit = async () => {
     setBusy(true); setError(null);
@@ -109,6 +116,19 @@ function AdminDisputeScreen() {
         )}
         {d.conversationId && <Button label="الدخول إلى محادثة الطلب بصفة «دعم إنزال»" icon="chatbubbles" variant="outline" onPress={() => router.push(`/chat/${d.conversationId}`)} />}
 
+        {d.status === 'disputed' && d.fraudReported && (
+          <Card style={{ gap: space(2), borderColor: colors.warn + '66' }}>
+            <View style={styles.row}><Ionicons name="warning" size={18} color={colors.warn} /><Label size={15} weight="heavy">بلاغ احتيال</Label></View>
+            <Label size={12} color={colors.textSoft}>
+              {frozen
+                ? 'الحساب المبلَّغ عنه مجمّد: لا سحب ولا شراء ولا بيع جديد، إلى أن تنفّذ القرار.'
+                : 'البلاغ لا يجمّد الحساب تلقائياً. جمّده إن رأيت الأدلة كافية، ويُرفع التجميد عند تنفيذ القرار.'}
+            </Label>
+            <Button size="md" variant={frozen ? 'secondary' : 'danger'} icon={frozen ? 'lock-open-outline' : 'lock-closed-outline'}
+              label={busy ? '...' : frozen ? 'رفع التجميد' : 'تجميد الحساب المبلَّغ عنه'} onPress={busy ? undefined : () => setAskFreeze(true)} />
+          </Card>
+        )}
+
         {d.status === 'disputed' && (
           <Card style={{ gap: space(3), borderColor: colors.gold + '66' }}>
             <View style={styles.row}><Ionicons name="hammer" size={18} color={colors.gold} /><Label size={15} weight="heavy">الحكم</Label></View>
@@ -125,6 +145,9 @@ function AdminDisputeScreen() {
           </Card>
         )}
       </View>
+      <ConfirmDialog visible={askFreeze} danger={!frozen} title={frozen ? 'رفع التجميد عن الحساب؟' : 'تجميد الحساب المبلَّغ عنه؟'}
+        message={frozen ? 'يعود الحساب إلى العمل كالمعتاد.' : 'يتوقف السحب والشراء والبيع الجديد في هذا الحساب إلى أن تنفّذ القرار.'}
+        confirmLabel={frozen ? 'ارفع التجميد' : 'جمّد'} onCancel={() => setAskFreeze(false)} onConfirm={() => { setAskFreeze(false); toggleFreeze(); }} />
       <ConfirmDialog visible={confirm} danger title="تنفيذ القرار نهائي" message={`استرجاع ${usd(refund)} للمشتري من ${usd(d.total)}.`}
         confirmLabel="نفّذ" onCancel={() => setConfirm(false)} onConfirm={() => { setConfirm(false); submit(); }} />
     </Screen>

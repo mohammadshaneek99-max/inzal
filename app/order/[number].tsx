@@ -326,7 +326,7 @@ function OrderScreen() {
             <Button label="فتح محادثة النزاع" icon="chatbubbles" variant="outline" onPress={() => router.push(`/chat/${o.conversationId}`)} />
           )}
           {(o.isBuyer || o.isSeller) && (o.fraudReported
-            ? <Label size={12} color={colors.warn}>يوجد بلاغ احتيال على هذا الطلب، والطرف الآخر موقوف مؤقتاً إلى أن يصدر قرار الدعم.</Label>
+            ? <Label size={12} color={colors.warn}>يوجد بلاغ احتيال على هذا الطلب، والدعم يراجعه.</Label>
             : <FraudReport onSend={(d) => act(() => reportFraud(o.id, d))} busy={busy} />)}
           {o.isSeller && !o.sellerResponse && (
             <View style={{ gap: space(2) }}>

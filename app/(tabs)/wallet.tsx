@@ -4,7 +4,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button, Card, Label, Num, Screen, ScreenHeader, SectionTitle, money, type IconName, CountingMoney } from '../../src/components/ui';
-import { emptyWallet, emptyWalletSummary, fetchWallet, fetchWalletSummary } from '../../src/data/api';
+import { emptyWallet, emptyWalletSummary, fetchMyDebt, fetchWallet, fetchWalletSummary } from '../../src/data/api';
 import { type LedgerItem } from '../../src/data/mock';
 import { EmptyState, SignInPrompt, useNeedsSignIn } from '../../src/components/kit';
 import { useAuth } from '../../src/lib/auth';
@@ -61,6 +61,7 @@ export default function WalletScreen() {
   const needsSignIn = useNeedsSignIn();
   const { data: wallet, reload: reloadLedger } = useQuery(() => fetchWallet(uid), emptyWallet, [uid]);
   const { data: sum, reload: reloadSummary } = useQuery(() => fetchWalletSummary(uid), emptyWalletSummary, [uid]);
+  const { data: debt } = useQuery(() => (uid ? fetchMyDebt() : Promise.resolve(0)), 0, [uid]);
   useFocusEffect(useCallback(() => { if (uid) { reloadLedger(); reloadSummary(); } }, [uid, reloadLedger, reloadSummary]));
 
   if (needsSignIn) {
@@ -86,6 +87,12 @@ export default function WalletScreen() {
       <Button label="حوّل رصيدك إلى شدات" icon="logo-usd" variant="outline" style={{ marginTop: space(3) }} onPress={() => router.push('/uc')} />
 
       <View style={{ gap: space(2), marginTop: space(4) }}>
+        {debt > 0 && (
+          <Card style={{ gap: 4, borderColor: colors.danger + '66' }}>
+            <Label size={14} weight="heavy" color={colors.danger}>{`مبلغ مستحق عليك: ${money(debt)}`}</Label>
+            <Label size={12} color={colors.textSoft}>أُعيد إلى مشترٍ مبلغ لم يغطّه رصيدك بعد قرار نزاع. يُخصم من أرباحك القادمة، والسحب والشراء موقوفان إلى أن يُسدَّد.</Label>
+          </Card>
+        )}
         <Bucket icon="lock-closed" tone={colors.primaryBright} title="محجوز في طلباتك" amount={sum.escrow}
           hint="مبالغ مشترياتك محفوظة لدى الوسيط، وتُحوَّل إلى التاجر عند تأكيد الاستلام أو تعود إليك إذا أُلغي الطلب." />
         <Bucket icon="hourglass" tone={colors.warn} title="أرباح معلّقة" amount={sum.pending}
