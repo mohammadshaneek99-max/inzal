@@ -34,7 +34,7 @@ function BanCard({ ban, onDone }: { ban: MyBan; onDone: () => void }) {
       {ban.appealedAt && !ban.final && <Label size={13} color={colors.gold}>وصل اعتراضك، والإدارة تراجعه.</Label>}
       {canAppeal && (
         <>
-          <Label size={12} color={colors.muted}>{`يمكنك الاعتراض حتى ${new Date(ban.appealUntil!).toLocaleString('ar-JO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}`}</Label>
+          <Label size={12} color={colors.muted}>{`يمكنك الاعتراض حتى ${new Date(ban.appealUntil!).toLocaleString('ar-JO-u-nu-latn', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}`}</Label>
           <Field multiline placeholder="اشرح موقفك وأرفق ما لديك من أدلة" value={note} onChangeText={setNote} />
           {err && <Label size={12} color={colors.danger}>{err}</Label>}
           <Button label={busy ? '...' : 'إرسال الاعتراض'} icon="send" variant="outline" onPress={busy || note.trim().length < 10 ? undefined : send} />

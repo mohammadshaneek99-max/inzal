@@ -58,7 +58,7 @@ export function ago(iso: string): string {
 }
 
 const clock = (iso: string | null) =>
-  iso ? new Date(iso).toLocaleTimeString('ar-JO', { hour: 'numeric', minute: '2-digit' }) : null;
+  iso ? new Date(iso).toLocaleTimeString('ar-JO-u-nu-latn', { hour: 'numeric', minute: '2-digit' }) : null;
 
 // ---------------------------------------------------------------------------
 // Catalogue
@@ -659,7 +659,7 @@ export async function fetchOrder(number: string, userId: string | undefined): Pr
     ? Math.round((new Date(o.auto_complete_at).getTime() - new Date(o.delivered_at).getTime()) / 3_600_000) : null;
   return {
     id: o.id, number: o.number, title: o.listing_snapshot?.title ?? 'طلب', subtitle: o.listing_snapshot?.store_name ?? '',
-    total: Number(o.total), status: o.status, isBuyer, isSeller: !isBuyer && o.store?.owner_id === userId,
+    total: Number(o.total), status: o.status, isBuyer, isSeller: !isBuyer && !!userId && (o.store?.owner_id === userId || (await fetchMyWorkStoreId(userId)) === (o as { store_id?: string }).store_id),
     playerUid: o.player_uid ?? null, quantity: Number(o.quantity ?? 1), deliverDeadline: o.deliver_deadline ?? null, reviewed,
     fraudReported: !!o.fraud_reported_at,
     image: mediaUrl(o.listing_snapshot?.cover_path, o.listing_snapshot?.category), conversationId: o.conversation_id, listingId: o.listing_id,

@@ -119,7 +119,11 @@ function DeliveryInfo({ o, accountId }: { o: OrderDetail; accountId: string | nu
   );
 }
 
-const REVIEW_TAGS = ['سريع التسليم', 'مطابق للوصف', 'تعامل محترم', 'موصى به'];
+// The database stores the key; the person sees the Arabic label.
+const REVIEW_TAGS: { key: string; label: string }[] = [
+  { key: 'fast', label: 'سريع التسليم' }, { key: 'as_described', label: 'مطابق للوصف' },
+  { key: 'honest', label: 'تعامل محترم' }, { key: 'helpful', label: 'متعاون' },
+];
 
 /** Shown to the buyer once the order is completed: stars, quick tags and an optional comment. */
 /** The other side's locked PUBG identity: match it in the game before delivering or confirming. */
@@ -208,11 +212,11 @@ function ReviewCard({ orderId, onDone }: { orderId: string; onDone: () => void }
         ))}
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
-        {REVIEW_TAGS.map((t) => {
+        {REVIEW_TAGS.map(({ key: t, label }) => {
           const on = tags.includes(t);
           return (
-            <Pressable key={t} onPress={() => setTags((x) => (on ? x.filter((y) => y !== t) : [...x, t]))} style={[styles.tag, on && styles.tagOn]}>
-              <Label size={12} weight="bold" color={on ? colors.text : colors.textSoft}>{t}</Label>
+            <Pressable key={t} accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={() => setTags((x) => (on ? x.filter((y) => y !== t) : [...x, t]))} style={[styles.tag, on && styles.tagOn]}>
+              <Label size={12} weight="bold" color={on ? colors.text : colors.textSoft}>{label}</Label>
             </Pressable>
           );
         })}
@@ -409,7 +413,7 @@ function OrderScreen() {
           <View style={styles.rowCenter}>
             <Ionicons name="cube-outline" size={18} color={colors.success} />
             <Label size={14} weight="heavy" style={{ flex: 1 }}>{o.isBuyer ? 'ملاحظة التسليم من البائع' : 'ملاحظة التسليم التي أرسلتها'}</Label>
-            {o.deliveredAt && <Label size={11} color={colors.muted}>{new Date(o.deliveredAt).toLocaleString('ar-JO', { hour: 'numeric', minute: '2-digit', day: 'numeric', month: 'short' })}</Label>}
+            {o.deliveredAt && <Label size={11} color={colors.muted}>{new Date(o.deliveredAt).toLocaleString('ar-JO-u-nu-latn', { hour: 'numeric', minute: '2-digit', day: 'numeric', month: 'short' })}</Label>}
           </View>
           {o.deliveryNote && <Label size={14} color={colors.textSoft}>{o.deliveryNote}</Label>}
           {proofUrls.some(Boolean) && (
@@ -434,9 +438,12 @@ function OrderScreen() {
 
       <View style={{ gap: space(3), marginTop: space(4) }}>
         {o.isBuyer && o.status === 'delivered' && (
-          <View style={{ opacity: allTicked ? 1 : 0.45 }}>
-            <Button label={busy ? '...' : ar.order.confirm} icon="checkmark-done"
-              onPress={busy || !allTicked ? undefined : () => act(() => confirmOrder(o.id, ticked))} />
+          <View style={{ gap: space(1) }}>
+            <View style={{ opacity: allTicked ? 1 : 0.45 }}>
+              <Button label={busy ? '...' : ar.order.confirm} icon="checkmark-done"
+                onPress={busy || !allTicked ? undefined : () => act(() => confirmOrder(o.id, ticked))} />
+            </View>
+            {!allTicked && <Label size={12} color={colors.muted} align="center">علّم كل البنود في القائمة أعلاه ليتفعّل الزر.</Label>}
           </View>
         )}
 
@@ -490,10 +497,10 @@ function OrderScreen() {
         )}
 
         {o.isBuyer && (o.status === 'accepted' || o.status === 'delivered' || canDisputeAfter) && (
-          <Button label="فتح نزاع (Dispute)" icon="flag" variant="outline" onPress={() => router.push(`/dispute/${o.number}`)} />
+          <Button label="فتح نزاع" icon="flag" variant="outline" onPress={() => router.push(`/dispute/${o.number}`)} />
         )}
         {canDisputeAfter && (
-          <Label size={12} color={colors.muted} align="center">{`يمكنك فتح نزاع حتى ${new Date(o.disputeUntil!).toLocaleDateString('ar-JO')}`}</Label>
+          <Label size={12} color={colors.muted} align="center">{`يمكنك فتح نزاع حتى ${new Date(o.disputeUntil!).toLocaleDateString('ar-JO-u-nu-latn')}`}</Label>
         )}
       </View>
 
