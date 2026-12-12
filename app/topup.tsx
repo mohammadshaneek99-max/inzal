@@ -4,6 +4,7 @@ import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { cryptoAllowed } from '../src/lib/rtl';
 import { Chip, Field, requireAuth } from '../src/components/kit';
 import { Button, Card, Label, Num, Screen, ScreenHeader } from '../src/components/ui';
 import {
@@ -157,7 +158,7 @@ function CliqForm({ deposit }: { deposit: CliqDeposit }) {
       <Card style={[styles.addressCard, { alignItems: 'center' }]}>
         <Ionicons name="time-outline" size={36} color={colors.gold} />
         <Label size={15} weight="heavy" align="center">الشحن عبر كليك غير متاح حالياً</Label>
-        <Label size={13} color={colors.muted} align="center">إلى ذلك الحين يمكنك الشحن بـ USDT</Label>
+        <Label size={13} color={colors.muted} align="center">{cryptoAllowed ? 'إلى ذلك الحين يمكنك الشحن بـ USDT' : 'جرّب طريقة شحن أخرى أو عُد لاحقاً.'}</Label>
       </Card>
     );
   }
@@ -517,8 +518,8 @@ function Topup() {
       <View style={styles.methods}>
         <MethodCard active={method === 'cliq'} onPress={() => setMethod('cliq')} title="كليك" sub="بنوك ومحافظ أردنية"
           icon={<Ionicons name="phone-portrait-outline" size={38} color={colors.icon} />} />
-        <MethodCard active={method === 'usdt'} onPress={() => setMethod('usdt')} title={ar.topup.usdt} sub={ar.topup.usdtSub}
-          icon={<View style={styles.tether}><Label size={22} weight="heavy" align="center">₮</Label></View>} />
+        {cryptoAllowed && <MethodCard active={method === 'usdt'} onPress={() => setMethod('usdt')} title={ar.topup.usdt} sub={ar.topup.usdtSub}
+          icon={<View style={styles.tether}><Label size={22} weight="heavy" align="center">₮</Label></View>} />}
         {cardMethod && <MethodCard active={method === 'card'} onPress={() => setMethod('card')} title="بطاقة بنكية" sub="فيزا وماستركارد"
           icon={<Ionicons name="card-outline" size={38} color={colors.icon} />} />}
         {agentsEnabled && <MethodCard active={method === 'agents'} onPress={() => setMethod('agents')} title={ar.topup.agents} sub={ar.topup.agentsSub}
@@ -529,13 +530,13 @@ function Topup() {
         <Card style={[styles.addressCard, { alignItems: 'center' }]}>
           <Ionicons name="time-outline" size={36} color={colors.gold} />
           <Label size={15} weight="heavy" align="center">الشحن عبر كليك غير متاح حالياً</Label>
-          <Label size={13} color={colors.muted} align="center">اشحن بـ USDT إلى أن يعود.</Label>
+          <Label size={13} color={colors.muted} align="center">{cryptoAllowed ? 'اشحن بـ USDT إلى أن يعود.' : 'جرّب طريقة شحن أخرى أو عُد لاحقاً.'}</Label>
         </Card>
       ))}
 
       {method === 'card' && cardMethod && <CardForm feePercent={cardMethod.topupFeePercent} min={cardMethod.topupMin} result={cardResult} />}
 
-      {method === 'usdt' && (deposit ? <UsdtForm address={deposit.address} min={deposit.min} /> : (
+      {cryptoAllowed && method === 'usdt' && (deposit ? <UsdtForm address={deposit.address} min={deposit.min} /> : (
         <Card style={[styles.addressCard, { alignItems: 'center' }]}>
           <Ionicons name="time-outline" size={36} color={colors.gold} />
           <Label size={15} weight="heavy" align="center">الشحن المباشر بـ USDT غير متاح حالياً</Label>

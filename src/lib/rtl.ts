@@ -17,3 +17,10 @@ export const textEnd: 'left' | 'right' = Platform.OS === 'android' && I18nManage
 
 export type TextSide = 'start' | 'center' | 'end';
 export const textAlignFor = (side: TextSide) => (side === 'center' ? 'center' : side === 'start' ? textStart : textEnd);
+
+/**
+ * Crypto (USDT) top-up and withdrawal are hidden in the iPhone app: App Store rule 3.1.5 lets only
+ * apps published by an organization (not an individual developer account) handle crypto. The web
+ * version and Android keep them.
+ */
+export const cryptoAllowed = Platform.OS !== 'ios';

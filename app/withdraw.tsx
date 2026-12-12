@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { cryptoAllowed } from '../src/lib/rtl';
 import { ConfirmDialog, Field, requireAuth } from '../src/components/kit';
 import { Button, Card, Label, Num, Screen, ScreenHeader, usd } from '../src/components/ui';
 import {
@@ -37,7 +38,7 @@ function WithdrawScreen() {
   const { data: dest, reload: reloadDest } = useQuery(() => fetchPayoutDestination(uid), null as Awaited<ReturnType<typeof fetchPayoutDestination>>, [uid]);
   const { data: methods } = useQuery(fetchPaymentMethods, [] as PaymentMethod[]);
   const { data: verif } = useQuery(() => (uid ? fetchMyVerification() : Promise.resolve(null)), null as MyVerification, [uid]);
-  const withdrawMethods = methods.filter((m) => m.withdraw && m.active);
+  const withdrawMethods = methods.filter((m) => m.withdraw && m.active && (cryptoAllowed || m.channel !== 'usdt'));
 
   const [editing, setEditing] = useState(false);
   const [provider, setProvider] = useState<string | null>(null);
