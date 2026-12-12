@@ -43,30 +43,14 @@ export default function MoreScreen() {
         </Card>
       )}
 
-      {!needsSignIn && (
-        <Card style={styles.group}>
-          {hasStore
-            ? <MenuRow icon="storefront" label={ar.more.myStore} tone="gold" onPress={() => router.push('/seller')} />
-            : <MenuRow icon="storefront" label={ar.more.openStore} tone="gold" onPress={() => router.push('/apply')} />}
-          {hasStore && <MenuRow icon="paper-plane" label="تيليجرام والمسودات" onPress={() => router.push('/seller/telegram')} />}
-          <MenuRow icon="heart" label={ar.more.favorites} onPress={() => router.push(session ? '/favorites' : '/login')} />
-          <MenuRow icon="cart" label="السلة" onPress={() => router.push('/cart')} />
-          <MenuRow icon="logo-usd" label="حوّل رصيدك إلى شدات" tone="gold" onPress={() => router.push('/uc')} />
-        </Card>
-      )}
       {isAdmin && !needsSignIn && (
         <Card style={styles.group}>
-          <MenuRow icon="speedometer" label={ar.more.admin} onPress={() => router.push('/admin')} />
+          <MenuRow icon="speedometer" label={ar.more.admin} tone="gold" onPress={() => router.push('/admin')} />
         </Card>
       )}
-      <Card style={[styles.group, { gap: space(2), paddingVertical: space(3) }]}>
-        <Label size={15} weight="bold">عملة العرض</Label>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
-          {currencies.map((c) => <Chip key={c.code} label={`${c.label} (${c.symbol})`} active={code === c.code} onPress={() => setCode(c.code)} />)}
-        </View>
-        <Label size={12} color={colors.muted}>للعرض فقط: الرصيد والدفع بالدولار دائماً.</Label>
-      </Card>
-      {!needsSignIn && (
+
+      {!needsSignIn && <>
+        <Label size={13} color={colors.muted} style={styles.title}>حسابي</Label>
         <Card style={styles.group}>
           <MenuRow icon="person-circle" label="الملف الشخصي" onPress={() => router.push('/profile')} />
           <MenuRow icon="finger-print" label="توثيق الهوية" tone={verif?.status === 'approved' ? undefined : 'gold'}
@@ -74,30 +58,52 @@ export default function MoreScreen() {
             onPress={() => router.push('/verify')} />
           <MenuRow icon="lock-closed" label="الأمان" onPress={() => router.push('/security')} />
           <MenuRow icon="notifications" label="الإشعارات" trailing={unread ? String(unread) : undefined} onPress={() => router.push('/notifications')} />
-          <MenuRow icon="receipt" label="سجل المعاملات" onPress={() => router.push('/transactions')} />
-          <MenuRow icon="gift" label="ادعُ أصدقاءك" tone="gold" onPress={() => router.push('/referral')} />
+          <MenuRow icon="heart" label={ar.more.favorites} onPress={() => router.push('/favorites')} />
         </Card>
-      )}
-      <Card style={styles.group}>
-        <MenuRow icon="business" label="كل المتاجر" onPress={() => router.push('/stores')} />
-        <MenuRow icon="flash" label="عروض لفترة محدودة" onPress={() => router.push('/offers')} />
-        <MenuRow icon="search" label="البحث" onPress={() => router.push('/search')} />
+
+        <Label size={13} color={colors.muted} style={styles.title}>المال</Label>
+        <Card style={styles.group}>
+          <MenuRow icon="receipt" label="سجل المعاملات" onPress={() => router.push('/transactions')} />
+          <MenuRow icon="gift" label="ادعُ أصدقاءك" onPress={() => router.push('/referral')} />
+        </Card>
+
+        <Label size={13} color={colors.muted} style={styles.title}>البيع</Label>
+        <Card style={styles.group}>
+          {hasStore
+            ? <MenuRow icon="storefront" label={ar.more.myStore} onPress={() => router.push('/seller')} />
+            : <MenuRow icon="storefront" label={ar.more.openStore} tone="gold" onPress={() => router.push('/apply')} />}
+          {hasStore && <MenuRow icon="paper-plane" label="تيليجرام والمسودات" onPress={() => router.push('/seller/telegram')} />}
+        </Card>
+      </>}
+
+      <Label size={13} color={colors.muted} style={styles.title}>عملة العرض</Label>
+      <Card style={[styles.group, { gap: space(2), paddingVertical: space(3) }]}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
+          {currencies.map((c) => <Chip key={c.code} label={`${c.label} (${c.symbol})`} active={code === c.code} onPress={() => setCode(c.code)} />)}
+        </View>
+        <Label size={12} color={colors.muted}>للعرض فقط: الرصيد والدفع بالدولار دائماً</Label>
       </Card>
+
+      <Label size={13} color={colors.muted} style={styles.title}>المساعدة</Label>
       <Card style={styles.group}>
-        {!needsSignIn && <MenuRow icon="headset" label="تحدّث مع الدعم" tone="gold" onPress={() => router.push('/support')} />}
+        {!needsSignIn && <MenuRow icon="headset" label="تحدّث مع الدعم" onPress={() => router.push('/support')} />}
         <MenuRow icon="help-circle" label="مركز المساعدة" onPress={() => router.push('/help')} />
         <MenuRow icon="document-text" label={ar.more.terms} onPress={() => router.push('/legal/terms')} />
         <MenuRow icon="shield" label="سياسة الخصوصية" onPress={() => router.push('/legal/privacy')} />
-        {!needsSignIn && (
+      </Card>
+
+      {!needsSignIn && (
+        <Card style={[styles.group, { marginTop: space(5) }]}>
           <MenuRow icon="log-out" label={ar.more.logout} tone="danger"
             onPress={async () => { await signOut(); router.replace('/login'); }} />
-        )}
-      </Card>
+        </Card>
+      )}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  title: { marginTop: space(5), marginBottom: -space(1), paddingHorizontal: space(2) },
   profile: { flexDirection: 'row', alignItems: 'center', gap: space(3), borderColor: colors.lineStrong },
   avatar: { width: 64, height: 64 },
   group: { marginTop: space(3), paddingVertical: space(1) },
