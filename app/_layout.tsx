@@ -16,6 +16,8 @@ import { OpeningSplash } from '../src/components/OpeningSplash';
 import { UpdateBar } from '../src/components/UpdateBar';
 import { PlayerGate } from '../src/components/PlayerSetup';
 import { loadTexts } from '../src/lib/texts';
+import { fetchSiteConfig } from '../src/lib/siteConfig';
+import { readSavedTheme, saveTheme, type ThemeColors } from '../src/themeBoot';
 
 // Keep the native (black) splash up until the fonts are in, then the animated one takes over.
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -100,6 +102,12 @@ export default function RootLayout() {
   useEffect(() => { if (loaded) SplashScreen.hideAsync().catch(() => {}); }, [loaded]);
   // The admin's wording for texts, from the device first and then the server.
   useEffect(() => { loadTexts(); }, []);
+  // The admin's colours: stored on the device now, shown from the next opening (see src/themeBoot.ts).
+  useEffect(() => {
+    fetchSiteConfig<ThemeColors>('theme').then((t) => {
+      if (JSON.stringify(t ?? {}) !== JSON.stringify(readSavedTheme())) saveTheme(t ?? {});
+    }).catch(() => undefined);
+  }, []);
 
   if (!loaded) return <View style={{ flex: 1, backgroundColor: '#000' }} />;
   if (isAppleMobileWeb()) return <IosWebNotice />;
