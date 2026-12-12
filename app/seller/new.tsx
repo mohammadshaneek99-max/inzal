@@ -8,6 +8,7 @@ import { variantInfo, type MetroStash } from '../../src/data/metro';
 import { Button, Card, Label, Screen, ScreenHeader } from '../../src/components/ui';
 import { categoryIcons, categoryOrder, rankNames, type CategoryKey, type Rank } from '../../src/data/mock';
 import {
+  fetchMyStoreRole, type StoreRole,
   createListing, fetchListingForEdit, firstLinkNames, type FirstLink, fetchMyOwnership, fetchMyStoreIdentity, fetchRareItems, fetchMetroItems, MAX_LISTING_PHOTOS, updateListing, type MetroItem,
   type RareItem, attachListingDraft, fetchListingDraft, type ListingDraft,
 } from '../../src/data/api';
@@ -60,6 +61,8 @@ function NewListing() {
   };
   const [rank, setRank] = useState<Rank>('conqueror');
   const { profile } = useAuth();
+  const { data: storeRole } = useQuery(fetchMyStoreRole, 'owner' as StoreRole, [profile?.store_id]);
+  const isAssistant = storeRole === 'assistant';
   const [title, setTitle] = useState('');
   const [price, setPrice] = useState('');
   const [description, setDescription] = useState('');
@@ -164,7 +167,7 @@ function NewListing() {
     }
     const price = r.priceOriginal && r.priceOriginal.currency !== 'USD'
       ? ` السعر ${r.priceOriginal.amount} ${r.priceOriginal.currency === 'JOD' ? 'دينار' : 'ريال'} = \u2066$${r.priceUsd}\u2069.` : '';
-    setPasteResult(`عبّينا ${filled} حقل.${price}${r.removedContacts ? ` وشلنا ${r.removedContacts} وسيلة تواصل.` : ''} راجع الحقول قبل النشر.`);
+    setPasteResult(`مُلئ ${filled === 1 ? 'حقل واحد' : filled === 2 ? 'حقلان' : `${filled} حقول`}.${price}${r.removedContacts ? ` وحُذفت ${r.removedContacts} من وسائل التواصل.` : ''} راجع الحقول قبل النشر.`);
   };
   useEffect(() => {
     if (!tgDraft || draftFilled.current || !pasted.trim()) return;
@@ -194,7 +197,7 @@ function NewListing() {
     const metroGearPick = cat === 'metro' && subcategory === 'gear';
     if (!editId && !metroGearPick && photos.length === 0 && !tgDraft?.photos.length) { setError('أضف صورة واحدة على الأقل للمنتج.'); return; }
     if (videoProblem) { setError(videoProblem); return; }
-    const priceN = Number(price);
+    const priceN = Number(price.replace(/[٫,]/g, '.'));
     if (!(priceN > 0)) { setError('أدخل سعراً صحيحاً أكبر من صفر.'); return; }
     if (listingType === 'package' && stock.trim() && !(Number(stock) >= 1)) { setError('الكمية المتوفرة يجب أن تكون 1 أو أكثر، أو اتركها فارغة إن كانت مفتوحة.'); return; }
     if (cat === 'accounts' && collectionLevelBad(collection)) { setError(`${COLLECTION_LEVEL_ERROR}. أعلى مستوى في اللعبة ${MAX_COLLECTION_LEVEL}.`); return; }
@@ -222,7 +225,7 @@ function NewListing() {
     }
     try {
       const fields = {
-        title: title.trim(), price: Number(price), description: description.trim() || undefined,
+        title: title.trim(), price: priceN, description: description.trim() || undefined,
         warrantyDays: warranty.trim() ? Number(warranty) || 0 : undefined,
         etaMinutes: eta.trim() ? Number(eta) || 0 : undefined,
         specs: cat === 'accounts' ? {
@@ -366,10 +369,13 @@ function NewListing() {
           </View>
         </View>
         <Field label={ar.newListing.name} placeholder="مثال: حساب كونكر مع 5 بدلات X" value={title} onChangeText={setTitle} />
-        <Field label={ar.newListing.price} icon="logo-usd" keyboardType="decimal-pad" placeholder="0.00" value={price} onChangeText={setPrice} />
+        <Field label={ar.newListing.price} icon="logo-usd" keyboardType="decimal-pad" placeholder="0.00" value={price}
+          onChangeText={(t) => setPrice(t.replace(/[٫,]/g, '.').replace(/[^0-9.]/g, '').replace(/^(\d*\.\d{0,2}).*$/, '$1').slice(0, 9))}
+          editable={!isAssistant} />
+        {isAssistant && <Label size={12} color={colors.muted}>السعر يغيّره صاحب المتجر فقط.</Label>}
         {international && (
           <Label size={12} color={Number(price) > 300 ? colors.danger : colors.warn}>
-            متجرك دولي وغير موثّق بهوية أردنية: الحد الأعلى $300 للمنتج، وتبقى أرباحك معلّقة ضعف مدة الضمان.
+            متجرك دولي وغير موثّق بهوية أردنية: الحد الأعلى ⁦$300⁩ للمنتج، وتبقى أرباحك معلّقة ضعف مدة الضمان.
           </Label>
         )}
 

@@ -147,7 +147,7 @@ function TelegramGuide({ linked, onOpenBot }: { linked: boolean; onOpenBot?: () 
           <Label size={13} color={colors.textSoft} style={{ flex: 1 }}>{f}</Label>
         </View>
       ))}
-      <Label size={12} color={colors.muted}>تيليجرام محجوب في الأردن. إن لم يُفتح البوت فشغّل VPN.</Label>
+      <Label size={12} color={colors.muted}>إن لم يُفتح البوت، فتأكد من أن تيليجرام يعمل على جهازك.</Label>
     </Card>
   );
 }

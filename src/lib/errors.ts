@@ -90,6 +90,7 @@ const messages: Record<string, string> = {
   own_request: 'لا يمكنك البتّ في طلب يخصّك أنت. يراجعه مالك المنصة.',
   owner_only_listing: 'إضافة المنتجات لصاحب المتجر فقط.',
   owner_only_price: 'تغيير السعر لصاحب المتجر فقط.',
+  owner_only_remove: 'حذف المنتجات لصاحب المتجر فقط.',
   already_in_store: 'حسابك مرتبط بمتجر بالفعل.',
   draft_closed: 'هذه المسودة استُخدمت أو حُذفت.',
   draft_limit: 'لديك 30 مسودة. انشر بعضها أو احذفه قبل الإضافة.',

@@ -5,7 +5,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { ConfirmDialog, EmptyState, requireAuth } from '../../src/components/kit';
 import { Button, Card, Label, Num, Pill, Screen, ScreenHeader, money } from '../../src/components/ui';
-import { fetchMyListings, setListingStatus, type MyListing } from '../../src/data/api';
+import { fetchMyListings, fetchMyStoreRole, setListingStatus, type MyListing, type StoreRole } from '../../src/data/api';
 import { useAuth } from '../../src/lib/auth';
 import { errorText } from '../../src/lib/errors';
 import { useQuery } from '../../src/lib/useQuery';
@@ -22,6 +22,8 @@ function MyListingsScreen() {
   useCurrency();
   const { profile } = useAuth();
   const { data: rows, reload, loading } = useQuery(() => fetchMyListings(profile?.store_id), [] as MyListing[], [profile?.store_id]);
+  const { data: role } = useQuery(fetchMyStoreRole, 'owner' as StoreRole, [profile?.store_id]);
+  const isOwner = role !== 'assistant';
   const [error, setError] = useState<string | null>(null);
   const [removing, setRemoving] = useState<MyListing | null>(null);
   useFocusEffect(useCallback(() => { reload(); }, [reload]));
@@ -34,11 +36,13 @@ function MyListingsScreen() {
   return (
     <Screen>
       <ScreenHeader title="منتجاتي" />
-      <Button label="منتج جديد" icon="add-circle" variant="gold" onPress={() => router.push('/seller/new')} />
+      {isOwner
+        ? <Button label="منتج جديد" icon="add-circle" variant="gold" onPress={() => router.push('/seller/new')} />
+        : <Label size={13} color={colors.textSoft}>بصفتك مساعداً، تعدّل وصف المنتجات وصورها وتوقفها أو تنشرها. الإضافة والسعر والحذف لصاحب المتجر.</Label>}
       {error && <Label size={13} color={colors.danger} align="center" style={{ marginTop: space(3) }}>{error}</Label>}
       <View style={{ gap: space(3), marginTop: space(4) }}>
         {loading && rows.length === 0 && <SkeletonRows />}
-        {!loading && rows.length === 0 && <EmptyState text="لم تنشر أي منتج بعد" icon="cube-outline" action="أضف منتجاً" onAction={() => router.push('/seller/new')} />}
+        {!loading && rows.length === 0 && <EmptyState text="لم تنشر أي منتج بعد" icon="cube-outline" action={isOwner ? 'أضف منتجاً' : undefined} onAction={isOwner ? () => router.push('/seller/new') : undefined} />}
         {rows.map((l) => {
           const st = statusLabel[l.status] ?? { text: l.status, tone: 'primary' as const };
           return (
@@ -61,7 +65,7 @@ function MyListingsScreen() {
               {l.status !== 'sold' && (
                 <View style={styles.row}>
                   <Button size="sm" variant="secondary" icon="create-outline" label="تعديل" onPress={() => router.push({ pathname: '/seller/new', params: { id: l.id } })} />
-                  {!l.isAccount && (
+                  {isOwner && !l.isAccount && (
                     <Button size="sm" variant="secondary" icon="copy-outline" label="نسخ" onPress={() => router.push({ pathname: '/seller/new', params: { copy: l.id } })} />
                   )}
                   {l.status === 'active' && (
@@ -70,10 +74,10 @@ function MyListingsScreen() {
                   {(l.status === 'paused' || l.status === 'draft') && (
                     <Button size="sm" variant="success" icon="play-circle-outline" label="نشر" onPress={() => act(() => setListingStatus(l.id, 'active'))} />
                   )}
-                  {l.isAccount && (
+                  {isOwner && l.isAccount && (
                     <Button size="sm" variant="secondary" icon={l.ownershipVerified ? 'shield-checkmark' : 'shield-outline'} label={l.ownershipVerified ? 'ملكية موثّقة' : 'توثيق الملكية'} onPress={() => router.push(`/seller/ownership/${l.id}`)} />
                   )}
-                  <Button size="sm" variant="danger" icon="trash-outline" label="حذف" onPress={() => setRemoving(l)} />
+                  {isOwner && <Button size="sm" variant="danger" icon="trash-outline" label="حذف" onPress={() => setRemoving(l)} />}
                 </View>
               )}
             </Card>
