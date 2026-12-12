@@ -438,6 +438,16 @@ export async function fetchWallet(userId: string | undefined): Promise<WalletVie
   };
 }
 
+/** Just the balance buckets (no history), for the home screen: one small read. */
+export async function fetchBalance(userId: string | undefined): Promise<WalletView> {
+  if (!userId) return emptyWallet;
+  if (!isLive) return { ...mock.wallet, pending: 0, withdrawing: 0, ledger: [] };
+  const { data: w, error } = await db().from('wallets').select('available, escrow, pending, withdrawing').eq('user_id', userId).maybeSingle();
+  if (error) throw error;
+  return { available: Number(w?.available ?? 0), escrow: Number(w?.escrow ?? 0), pending: Number(w?.pending ?? 0),
+    withdrawing: Number(w?.withdrawing ?? 0), ledger: [] };
+}
+
 export type Agent = { id: string; name: string; country: string; methods: string[]; instructions?: string; online: boolean };
 export async function fetchAgents(): Promise<Agent[]> {
   if (!isLive) return mock.agents;

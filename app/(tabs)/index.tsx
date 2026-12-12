@@ -7,7 +7,7 @@ import { Card, IconButton, Label, Num, Pill, Rating, Screen, SectionTitle, Tap, 
 import { Avatar, storeLevel } from '../../src/components/Avatar';
 import { SearchBox } from '../../src/components/SearchBox';
 import { BannerStrip } from '../../src/components/BannerStrip';
-import { emptyWallet, fetchOffers, fetchSectionStatus, fetchTopStores, lastSeenText, fetchWallet, type ListingCardData } from '../../src/data/api';
+import { emptyWallet, fetchOffers, fetchSectionStatus, fetchTopStores, lastSeenText, fetchBalance, type ListingCardData } from '../../src/data/api';
 import { ListingCard } from '../../src/components/ListingCard';
 import { categoryIcons, categoryOrder, type CategoryKey } from '../../src/data/mock';
 import { useAuth } from '../../src/lib/auth';
@@ -38,8 +38,10 @@ export default function Home() {
   const { session } = useAuth();
   const { unread } = useNotifications();
   const cart = useCart();
-  const { data: wallet, reload: reloadWallet } = useQuery(() => fetchWallet(session?.user.id), emptyWallet, [session?.user.id],
-    { key: session ? `wallet:${session.user.id}` : null });
+  const { data: wallet, reload: reloadWallet } = useQuery(() => fetchBalance(session?.user.id), emptyWallet, [session?.user.id],
+    { key: session ? `balance:${session.user.id}` : null });
+  // Money of the person that is not free to spend yet: an open purchase, earnings on hold, a withdrawal on its way.
+  const held = wallet.escrow + wallet.pending + wallet.withdrawing;
   const { data: stores, reload: reloadStores, loading: storesLoading } = useQuery(fetchTopStores, [], [], { key: 'home:stores', disk: true });
   const { data: offers, reload: reloadOffers, loading: offersLoading } = useQuery(fetchOffers, [] as ListingCardData[], [], { key: 'home:offers', disk: true });
   useFocusEffect(useCallback(() => { if (session) reloadWallet(); }, [session, reloadWallet]));
@@ -73,7 +75,10 @@ export default function Home() {
       {showBalance ? <Tap label={`${ar.home.myBalance} ${money(wallet.available)}`}
         onPress={() => router.push('/wallet')} style={styles.balance}>
         <Image source={require('../../assets/x/wallet.png')} style={{ width: 30, height: 30 }} contentFit="contain" />
-        <CountingMoney value={wallet.available} size={18} />
+        <View style={{ alignItems: 'center' }}>
+          <CountingMoney value={wallet.available} size={18} />
+          {held > 0 && <Label size={11} color={colors.muted}>{`+ ${money(held)} معلّق`}</Label>}
+        </View>
         <Ionicons name="chevron-back" size={18} color={colors.muted} />
       </Tap> : (
         <Tap label="سجّل الدخول" onPress={() => router.push('/login')} style={styles.balance}>
@@ -127,7 +132,32 @@ export default function Home() {
         {offers.map((o) => <ListingCard key={o.id} item={o} />)}
       </ScrollView>
       </FadeIn>}
+
+      {(!session || (!storesLoading && !offersLoading && stores.length === 0 && offers.length === 0)) && <HowItProtects />}
     </Screen>
+  );
+}
+
+/** For first visitors: how the guarantee works, in three steps. */
+function HowItProtects() {
+  const steps: { icon: keyof typeof Ionicons.glyphMap; title: string; text: string }[] = [
+    { icon: 'wallet-outline', title: 'تدفع من محفظتك', text: 'يُحجز المبلغ لدى إنزال، ولا يصل إلى البائع بعد.' },
+    { icon: 'cube-outline', title: 'يسلّمك البائع', text: 'تستلم الطلب وتفحصه على مهل خلال مدة الفحص.' },
+    { icon: 'shield-checkmark-outline', title: 'تؤكد فيُحوَّل المبلغ', text: 'وإن ظهرت مشكلة تفتح نزاعاً، فيبقى المبلغ محجوزاً حتى يقرر الدعم.' },
+  ];
+  return (
+    <Card style={{ marginTop: space(6), gap: space(3) }}>
+      <Label size={16} weight="heavy">كيف يحميك إنزال</Label>
+      {steps.map((s, i) => (
+        <View key={s.title} style={[styles.row, { alignItems: 'flex-start', gap: space(3) }]}>
+          <View style={styles.stepIcon}><Ionicons name={s.icon} size={18} color={colors.gold} /></View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Label size={14} weight="bold">{`${i + 1}. ${s.title}`}</Label>
+            <Label size={12} color={colors.textSoft}>{s.text}</Label>
+          </View>
+        </View>
+      ))}
+    </Card>
   );
 }
 
@@ -149,5 +179,6 @@ const styles = StyleSheet.create({
   tileIcon: { width: 64, height: 64 },
   liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.success },
   row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  stepIcon: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
   store: { flexDirection: 'row', alignItems: 'center', gap: space(3), paddingVertical: space(3), borderRadius: radius.xl },
 });
