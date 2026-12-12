@@ -1,6 +1,7 @@
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { randomUUID } from 'expo-crypto';
+import { Alert, Linking, Platform } from 'react-native';
 import { supabase } from './supabase';
 
 export type Picked = { uri: string; mime: string; ext: string; kind: 'image' | 'video'; width?: number; height?: number; bytes?: number };
@@ -26,7 +27,19 @@ export async function compressImage(file: Picked): Promise<Picked> {
   return { uri: out.uri, mime: 'image/jpeg', ext: 'jpg', kind: 'image', width: out.width, height: out.height };
 }
 
-/** Opens the photo library. Returns nothing if the user cancels or refuses access. */
+/** Tells the user why the camera did not open; offers the Settings page when iOS will not ask again. */
+function explain(title: string, message: string, settings = false) {
+  if (Platform.OS === 'web') return;
+  Alert.alert(title, message, settings
+    ? [{ text: 'إلغاء', style: 'cancel' }, { text: 'فتح الإعدادات', onPress: () => { Linking.openSettings().catch(() => undefined); } }]
+    : [{ text: 'حسناً' }]);
+}
+
+/**
+ * Opens the camera or the photo library. Returns nothing if the user cancels or refuses access.
+ * The camera needs the user's permission first: without asking, launchCameraAsync fails and the
+ * button looks dead. Any failure is shown to the user instead of being swallowed.
+ */
 export async function pickMedia(opts: { max?: number; video?: boolean; camera?: boolean; maxSeconds?: number; frontCamera?: boolean } = {}): Promise<Picked[]> {
   const common: ImagePicker.ImagePickerOptions = {
     mediaTypes: opts.video ? ['videos'] : ['images'],
@@ -38,9 +51,24 @@ export async function pickMedia(opts: { max?: number; video?: boolean; camera?: 
     ...(opts.video ? { videoQuality: ImagePicker.UIImagePickerControllerQualityType.IFrame960x540 } : {}),
     ...(opts.frontCamera ? { cameraType: ImagePicker.CameraType.front } : {}),
   };
-  const res = opts.camera
-    ? await ImagePicker.launchCameraAsync(common)
-    : await ImagePicker.launchImageLibraryAsync(common);
+  let res: ImagePicker.ImagePickerResult;
+  try {
+    if (opts.camera && Platform.OS !== 'web') {
+      const perm = await ImagePicker.requestCameraPermissionsAsync();
+      if (!perm.granted) {
+        explain('الكاميرا غير مسموحة', 'اسمح لإنزال باستخدام الكاميرا من إعدادات الهاتف ثم أعد المحاولة.', !perm.canAskAgain);
+        return [];
+      }
+    }
+    res = opts.camera
+      ? await ImagePicker.launchCameraAsync(common)
+      : await ImagePicker.launchImageLibraryAsync(common);
+  } catch (e) {
+    console.warn('pickMedia failed', e);
+    explain(opts.camera ? 'تعذّر فتح الكاميرا' : 'تعذّر فتح الصور',
+      opts.video ? 'تأكد من السماح بالكاميرا والميكروفون لإنزال من إعدادات الهاتف، ثم أعد المحاولة.' : 'تأكد من السماح لإنزال من إعدادات الهاتف، ثم أعد المحاولة.', true);
+    return [];
+  }
   if (res.canceled) return [];
   return res.assets.slice(0, opts.max ?? 1).map((a) => {
     const kind = a.type === 'video' ? 'video' : 'image';

@@ -40,7 +40,7 @@ function TelegramScreen() {
   return (
     <Screen onRefresh={reload}>
       <ScreenHeader title="تيليجرام والمسودات" />
-      <TelegramGuide />
+      <TelegramGuide linked={link.linked} onOpenBot={link.botUsername ? () => { Linking.openURL(`https://t.me/${link.botUsername}`).catch(() => undefined); } : undefined} />
 
       <Card style={{ gap: space(3) }}>
         <View style={styles.row}>
@@ -53,9 +53,6 @@ function TelegramScreen() {
           </View>
           {link.linked && <Pill tone="success" icon="checkmark-circle">مربوط</Pill>}
         </View>
-        <Label size={13} color={colors.textSoft}>
-          حوّل إعلاناتك من قناتك أو أرسلها إلى البوت (نصاً وصوراً وفيديو)، فتصلك هنا مسودات. راجعها، وحدّد السعر، ثم انشر. يبقى الفيديو على تيليجرام ويُعرض داخل التطبيق.
-        </Label>
         {!link.botUsername ? (
           <Label size={12} color={colors.gold}>لم تفعّل الإدارة البوت بعد. حاول لاحقاً.</Label>
         ) : link.linked ? (
@@ -67,7 +64,6 @@ function TelegramScreen() {
         ) : (
           <Button label={busy ? '...' : 'ربط متجري بالبوت'} icon="link" onPress={busy ? undefined : openBot} />
         )}
-        <Label size={11} color={colors.muted}>تيليجرام محجوب في بعض الدول. التطبيق لا يتصل بتيليجرام إطلاقاً، لكن فتح البوت قد يتطلب VPN على هاتفك.</Label>
         {note && !link.linked && <Label size={12} color={colors.success}>{note}</Label>}
         {error && <Label size={13} color={colors.danger}>{error}</Label>}
       </Card>
@@ -113,23 +109,42 @@ const styles = StyleSheet.create({
   action: { flex: 1, minHeight: 40, flexDirection: 'row', gap: 6, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
 });
 
-/** Step by step: link the account once, then forward channel posts to the bot to make drafts. */
-function TelegramGuide() {
-  const steps = [
-    ['link', 'اضغط «ربط تيليجرام» في الأسفل، فيُفتح البوت @InzalStoreBot، ثم اضغط «Start». بذلك يُربط حسابك (مرة واحدة فقط).'],
-    ['share-social', 'من قناتك على تيليجرام، اضغط مطوّلاً على الإعلان واختر «إعادة توجيه» (Forward) وأرسله إلى البوت.'],
-    ['document-text', 'يحوّله البوت إلى مسودة فيها النص والصور والفيديو (حتى الحجم المسموح).'],
-    ['create', 'عُد إلى هنا، وافتح المسودة، وحدّد السعر وراجع التفاصيل، ثم انشر.'],
+/** Before linking: what the bot is for and how to link. After linking: exactly what to do next. */
+function TelegramGuide({ linked, onOpenBot }: { linked: boolean; onOpenBot?: () => void }) {
+  const steps = linked ? [
+    ['paper-plane', 'افتح قناتك في تيليجرام.'],
+    ['share-social', 'اضغط مطوّلاً على أي إعلان، واختر «إعادة توجيه» (Forward)، ثم اختر بوت إنزال.'],
+    ['chatbubble-ellipses', 'يرد عليك البوت بعبارة «وصلت المسودة».'],
+    ['create', 'عُد إلى هذه الشاشة، فتجد المسودة في الأسفل. افتحها وحدّد السعر ثم اضغط «نشر».'],
+  ] as const : [
+    ['link', 'اضغط «ربط متجري بالبوت» في الأسفل، فيُفتح البوت في تيليجرام.'],
+    ['play', 'اضغط «Start» في البوت. بذلك يُربط متجرك (مرة واحدة فقط).'],
+    ['arrow-undo', 'عُد إلى هنا، وستظهر لك الخطوات التالية.'],
   ] as const;
+  const features = [
+    'ينقل نص الإعلان وصوره (حتى 15 صورة) وفيديو واحد.',
+    'يجمع ما ترسله تباعاً خلال دقيقتين في مسودة واحدة.',
+    'يُعرض الفيديو داخل التطبيق دون رفعه مرة أخرى.',
+    'لا يُنشر أي شيء في متجرك قبل أن تراجعه وتضغط «نشر».',
+  ];
   return (
-    <Card style={{ gap: space(3), marginBottom: space(4) }}>
-      <Label size={15} weight="heavy">كيف تستخدمه؟</Label>
+    <Card style={{ gap: space(3), marginBottom: space(4), borderColor: linked ? colors.success : colors.line }}>
+      <Label size={16} weight="heavy">{linked ? 'متجرك مربوط. ما الخطوة التالية؟' : 'انقل إعلاناتك من تيليجرام إلى متجرك'}</Label>
+      {!linked && <Label size={13} color={colors.textSoft}>إن كانت لديك قناة تنشر فيها إعلاناتك، فلا حاجة إلى إعادة كتابتها هنا: حوّلها إلى بوت إنزال فتصلك مسودات جاهزة.</Label>}
       {steps.map(([icon, text], i) => (
         <View key={i} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space(3) }}>
           <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
             <Ionicons name={icon} size={16} color={colors.primary} />
           </View>
           <Label size={13} color={colors.textSoft} style={{ flex: 1 }}>{`${i + 1}. ${text}`}</Label>
+        </View>
+      ))}
+      {linked && onOpenBot && <Button label="فتح البوت وتحويل إعلان" icon="paper-plane-outline" onPress={onOpenBot} />}
+      <Label size={14} weight="bold" style={{ marginTop: space(1) }}>ما الذي يفعله البوت؟</Label>
+      {features.map((f) => (
+        <View key={f} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space(2) }}>
+          <Ionicons name="checkmark-circle" size={16} color={colors.success} style={{ marginTop: 2 }} />
+          <Label size={13} color={colors.textSoft} style={{ flex: 1 }}>{f}</Label>
         </View>
       ))}
       <Label size={12} color={colors.muted}>تيليجرام محجوب في الأردن. إن لم يُفتح البوت فشغّل VPN.</Label>

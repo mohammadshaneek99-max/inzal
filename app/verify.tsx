@@ -41,11 +41,11 @@ function VerifyScreen() {
   const cleanNum = docType === 'national_id' ? num.replace(/\D/g, '').slice(0, 10) : num.replace(/[^0-9A-Za-z]/g, '').toUpperCase().slice(0, 20);
   const numOk = docType === 'national_id' ? /^\d{10}$/.test(cleanNum) : /^[0-9A-Z]{5,20}$/.test(cleanNum);
   const nameOk = legalName.trim().split(/\s+/).length >= 2 && legalName.trim().length >= 6;
-  const role = profile?.store_id ? 'كتاجر' : 'كعميل';
+  const role = profile?.store_id ? 'بصفتي تاجراً' : 'بصفتي عميلاً';
   // Numbers and Latin names are isolated (FSI…PDI) so they don't reorder the Arabic around them.
   const iso = (t: string) => `\u2068${t}\u2069`;
-  const pledge = `أنا ${legalName.trim() || '[اسمك الكامل]'}، ${numberLabel[docType]} ${numOk ? iso(cleanNum) : '[الرقم]'}، وهاي ${docMine[docType]}. `
-    + `معرّف (ID) حسابي في ببجي ${player?.playerId ? iso(player.playerId) : '[الـ ID]'} واسمي في اللعبة ${player?.gameName ? iso(player.gameName) : '[اسمك في اللعبة]'}. `
+  const pledge = `أنا ${legalName.trim() || '[اسمك الكامل]'}، ${numberLabel[docType]} ${numOk ? iso(cleanNum) : '[الرقم]'}، وهذه ${docMine[docType]}. `
+    + `معرّف (ID) حسابي في ببجي ${player?.playerId ? iso(player.playerId) : '[المعرّف]'} واسمي في اللعبة ${player?.gameName ? iso(player.gameName) : '[اسمك في اللعبة]'}. `
     + `أنا مسؤول عن كل ما أفعله في تطبيق إنزال ${role}.`;
 
   const submit = async () => {

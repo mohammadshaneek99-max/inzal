@@ -2047,7 +2047,7 @@ export const adminClearUserFlag = (userId: string) => rpc('admin_clear_user_flag
 
 export type TelegramLink = { botUsername: string | null; linked: boolean; tgUsername: string | null; linkedAt: string | null };
 export async function fetchTelegramLink(): Promise<TelegramLink> {
-  if (!isLive) return { botUsername: null, linked: false, tgUsername: null, linkedAt: null };
+  if (!isLive) return { botUsername: 'InzalStoreBot', linked: true, tgUsername: 'shaneek', linkedAt: 'قبل دقيقة' };
   const { data, error } = await db().rpc('my_telegram_link');
   if (error) throw error;
   const r = (data ?? [])[0] ?? {};
