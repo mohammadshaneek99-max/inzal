@@ -387,14 +387,53 @@ function CategoriesAdmin({ act }: { act: (fn: () => Promise<void>) => Promise<vo
 }
 
 const auditLabels: Record<string, string> = {
-  'category.settings': 'إعدادات قسم', 'category.active': 'تشغيل أو إيقاف قسم', 'switch.set': 'مفتاح طوارئ', 'staff.set': 'صلاحيات موظف', 'store.member_join': 'انضمام مساعد متجر', 'store.member_remove': 'إزالة مساعد متجر', 'setting.set': 'قاعدة مال', 'category.hold': 'مدة تعليق الأرباح', 'fraud.freeze': 'تجميد بسبب بلاغ احتيال', 'store.tier': 'فئة متجر', 'store.country': 'دولة متجر', 'user.banned': 'حظر مستخدم', 'user.unbanned': 'فك حظر',
-  'dispute.resolve': 'حكم نزاع', 'withdrawal.paid': 'سحب مدفوع', 'withdrawal.reject': 'رفض سحب', 'topup.auto_approve': 'شحن تلقائي',
-  'topups.approved': 'قبول شحن', 'topups.rejected': 'رفض شحن', 'store_applications.approved': 'قبول متجر', 'store_applications.rejected': 'رفض متجر',
+  'category.settings': 'إعدادات قسم', 'category.active': 'تشغيل أو إيقاف قسم', 'category.hold': 'مدة تعليق الأرباح', 'switch.set': 'مفتاح طوارئ',
+  'setting.set': 'قاعدة مال', 'staff.set': 'صلاحيات موظف', 'store.member_join': 'انضمام مساعد متجر', 'store.member_remove': 'إزالة مساعد متجر',
+  'dispute.resolve': 'حكم نزاع', 'fraud.freeze': 'تجميد أو فك تجميد', 'flag.resolve': 'إغلاق تنبيه', 'user.flag_clear': 'إزالة تنبيه عن مستخدم',
+  'withdrawal.paid': 'سحب مدفوع', 'withdrawal.reject': 'رفض سحب',
+  'topup.approve': 'قبول شحن', 'topup.reject': 'رفض شحن', 'topup.auto_approve': 'شحن تلقائي', 'topup.auto_match': 'شحن USDT تلقائي',
+  'topup.assign_unmatched': 'إسناد تحويل USDT', 'topup.card': 'شحن بالبطاقة', 'topup.card_mismatch': 'مبلغ بطاقة غير مطابق',
+  'topups.approved': 'قبول شحن', 'topups.confirmed': 'قبول شحن', 'topups.rejected': 'رفض شحن',
+  'store_applications.approved': 'قبول متجر', 'store_applications.rejected': 'رفض متجر', 'store.close': 'إغلاق متجر', 'store.reopen': 'إعادة فتح متجر',
+  'store.tier': 'مستوى متجر', 'store.country': 'بلد متجر',
   'listing_ownership.approved': 'قبول ملكية', 'listing_ownership.rejected': 'رفض ملكية', 'listing.moderate': 'تعديل منتج', 'report.decide': 'قرار بلاغ',
-  'verification.review': 'مراجعة توثيق', 'payment_method.set': 'طريقة دفع', 'payment_method.cliq_alias': 'اسم كليك', 'fx.set': 'سعر صرف',
-  'promotion.activate': 'ترويج', 'subscription.activate': 'اشتراك', 'rare_item.save': 'نادرة', 'metro_item.save': 'غرض مترو', 'season.save': 'موسم', 'agent.register': 'وكيل',
+  'verification.review': 'مراجعة توثيق متجر', 'user_verification.review': 'مراجعة توثيق هوية', 'user_verification.reveal': 'عرض وثيقة هوية',
+  'user_verification.reopen': 'إعادة فتح توثيق', 'user.view': 'فتح ملف مستخدم', 'chat.view': 'قراءة محادثة', 'player_id_change': 'تغيير معرّف لاعب',
+  'scammer.ban': 'حظر محتال', 'scammer.unban': 'رفع حظر',
+  'payment_method.set': 'طريقة دفع', 'payment_method.cliq_alias': 'اسم كليك', 'fx.set': 'سعر صرف', 'fx.unpin': 'إلغاء تثبيت سعر صرف',
+  'banner.review': 'مراجعة إعلان', 'banner.stop': 'إيقاف إعلان',
+  'promotion.activate': 'ترويج', 'subscription.activate': 'اشتراك', 'rare_item.save': 'نادرة', 'metro_item.save': 'غرض مترو', 'metro_item.images': 'صور غرض مترو',
+  'season.save': 'موسم', 'agent.register': 'وكيل',
   'timer.error': 'خطأ في المؤقتات',
 };
+const auditEntities: Record<string, string> = {
+  topup: 'شحن', topups: 'شحن', withdrawal: 'سحب', withdrawals: 'سحب', order: 'طلب', orders: 'طلب', store: 'متجر', stores: 'متجر',
+  user: 'مستخدم', profile: 'مستخدم', listing: 'منتج', listings: 'منتج', setting: 'إعداد', category: 'قسم', report: 'بلاغ',
+  conversation: 'محادثة', payment_method: 'طريقة دفع', fx_rate: 'سعر صرف', store_applications: 'طلب متجر', banner: 'إعلان',
+  listing_ownership: 'ملكية', user_verification: 'توثيق هوية', switch: 'مفتاح', season: 'موسم', agent: 'وكيل',
+};
+const auditKeys: Record<string, string> = {
+  amount: 'المبلغ', fee: 'العمولة', before: 'قبل', after: 'بعد', refund: 'المُعاد للمشتري', reason: 'السبب', note: 'ملاحظة', sections: 'الأقسام',
+  paused: 'موقوف', frozen: 'مجمّد', tx: 'رقم العملية', tx_ref: 'رقم العملية', approved: 'مقبول', status: 'الحالة', tier: 'المستوى', country: 'البلد',
+  number: 'رقم الطلب', order: 'الطلب', per_usd: 'السعر', code: 'العملة', alias: 'الاسم المستعار', days: 'الأيام', active: 'يعمل', net: 'الصافي',
+};
+/** IDs of the person who acted or was acted on say nothing to a reader; they stay in the database. */
+const auditHidden = new Set(['by', 'user', 'user_id', 'admin', 'actor', 'store_id', 'order_id', 'listing_id', 'topup_id']);
+const auditSections: Record<string, string> = { support: 'الدعم', money: 'الشحن والسحب', verify: 'التوثيق', disputes: 'النزاعات' };
+const isId = (v: unknown) => typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-/.test(v);
+function auditValue(k: string, v: unknown): string {
+  if (v === true) return 'نعم';
+  if (v === false) return 'لا';
+  if (v === null || v === undefined) return 'لا شيء';
+  if (Array.isArray(v)) return v.length ? v.map((x) => auditSections[String(x)] ?? String(x)).join('، ') : 'لا شيء';
+  if (typeof v === 'number' && ['amount', 'fee', 'refund', 'net'].includes(k)) return usd(v);
+  if (typeof v === 'object') return '…';
+  return String(v);
+}
+function auditDetails(d: Record<string, unknown>): string {
+  return Object.entries(d).filter(([k, v]) => !auditHidden.has(k) && !isId(v))
+    .map(([k, v]) => `${auditKeys[k] ?? k}: ${auditValue(k, v)}`).join(' • ');
+}
 function AuditAdmin() {
   const { items, loading, hasMore, loadMore, error } = usePaged<AuditEntry>((o, l) => fetchAuditLog(o, l), [], (a) => a.id, 30);
   return (
@@ -409,8 +448,8 @@ function AuditAdmin() {
             <Label size={14} weight="heavy" style={{ flex: 1 }}>{auditLabels[a.action] ?? a.action}</Label>
             <Label size={11} color={colors.muted}>{a.when}</Label>
           </View>
-          <Label size={12} color={colors.textSoft}>{`${a.actor} • ${a.entity} ${a.entityId}`}</Label>
-          {a.details && <Label size={11} color={colors.muted} numberOfLines={4}>{JSON.stringify(a.details)}</Label>}
+          <Label size={12} color={colors.textSoft}>{`${a.actor || 'النظام'} • ${auditEntities[a.entity] ?? a.entity}${a.entityId && !isId(a.entityId) ? ` ${a.entityId}` : ''}`}</Label>
+          {a.details && !!auditDetails(a.details as Record<string, unknown>) && <Label size={12} color={colors.muted} numberOfLines={4}>{auditDetails(a.details as Record<string, unknown>)}</Label>}
         </Card>
       ))}
       <LoadMore hasMore={hasMore} loading={loading && items.length > 0} onPress={loadMore} />

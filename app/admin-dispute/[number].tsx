@@ -8,6 +8,7 @@ import { Button, Card, Label, Num, Screen, ScreenHeader, usd } from '../../src/c
 import { adminSetFraudFreeze, fetchAdminListingHistory, fetchDisputeDetail, fetchFraudFreezeState, resolveDispute, type AdminListingHistory, type DisputeDetail } from '../../src/data/api';
 import { checklistFor } from '../../src/data/escrow';
 import { useAuth } from '../../src/lib/auth';
+import { ar } from '../../src/i18n/ar';
 import { useStaff } from '../../src/lib/staff';
 import { errorText } from '../../src/lib/errors';
 import { AdminMfaGate } from '../../src/components/AdminMfaGate';
@@ -107,7 +108,7 @@ function AdminDisputeScreen() {
                 <Label size={13} color={colors.textSoft}>{`Player ID: ${history.playerId ?? 'غير مسجّل'}`}</Label>
                 {history.orders.map((o) => (
                   <Label key={o.number} size={12} color={o.disputed ? colors.danger : colors.muted}>
-                    {`${o.number} • ${o.store} • ${o.status} • ${o.when}${o.disputed ? ` • نزاع: ${o.disputeReason ?? ''}` : ''}`}
+                    {`${o.number} • ${o.store} • ${((ar.status as Record<string, string>)[o.status] ?? o.status)} • ${o.when}${o.disputed ? ` • نزاع: ${o.disputeReason ?? ''}` : ''}`}
                   </Label>
                 ))}
               </View>

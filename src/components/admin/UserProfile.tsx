@@ -1,3 +1,4 @@
+import { storeStatusName } from './StoreClosing';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -140,7 +141,7 @@ export function UserProfile({ userId, act, onClose }: { userId: string; act: Adm
           <Tap label={u.store.name} onPress={() => router.push(`/store/${u.store!.id}`)}>
             <Label size={15} weight="heavy" color={colors.primaryBright}>{u.store.name}</Label>
           </Tap>
-          <Line k="الحالة / المستوى" v={`${u.store.status} / ${u.store.tier}`} />
+          <Line k="الحالة / المستوى" v={`${storeStatusName(u.store.status)} / ${({ new: 'جديد', bronze: 'برونزي', silver: 'فضي', gold: 'ذهبي', legend: 'أسطوري', standard: 'عادي', trusted: 'موثوق', elite: 'نخبة' } as Record<string, string>)[u.store.tier] ?? u.store.tier}`} />
           <Line k="صفقات / تقييم" v={`${u.store.deals} / ${u.store.rating.toFixed(1)}`} />
           <Line k="البلد" v={u.store.country} />
         </Section>

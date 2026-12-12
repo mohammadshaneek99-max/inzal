@@ -103,13 +103,13 @@ function AccountHistory({ listingId, isAdmin }: { listingId: string; isAdmin: bo
       {err && <Label size={12} color={colors.danger}>{err}</Label>}
       {full && (
         <View style={{ gap: space(2) }}>
-          <Label size={13} color={colors.textSoft}>{`Player ID: ${full.playerId ?? 'غير مسجّل'}${full.ownership ? ` • رمز الملكية ${full.ownership.code} (${full.ownership.status})` : ''}`}</Label>
-          {full.listings.map((x) => <Label key={x.id} size={12} color={colors.muted}>{`إعلان: ${x.title} • ${x.store} • ${x.status}`}</Label>)}
+          <Label size={13} color={colors.textSoft}>{`معرّف اللاعب: ${full.playerId ?? 'غير مسجّل'}${full.ownership ? ` • رمز الملكية ${full.ownership.code} (${full.ownership.status})` : ''}`}</Label>
+          {full.listings.map((x) => <Label key={x.id} size={12} color={colors.muted}>{`إعلان: ${x.title} • ${x.store} • ${({ active: 'معروض', draft: 'مسودة', paused: 'موقوف', sold: 'مباع', removed: 'محذوف' } as Record<string, string>)[x.status] ?? x.status}`}</Label>)}
           {full.orders.length === 0 && <Label size={12} color={colors.muted}>لا توجد طلبات على هذا الحساب.</Label>}
           {full.orders.map((o) => (
             <Pressable key={o.number} onPress={() => router.push(`/order/${o.number}`)}>
               <Label size={12} color={o.disputed ? colors.danger : colors.textSoft}>
-                {`${o.number} • ${o.store} • ${o.status} • \u2066$${o.total}\u2069 • ${o.when}${o.disputed ? ` • نزاع: ${o.disputeReason ?? ''}${o.resolution ? ` ← ${o.resolution}` : ''}` : ''}`}
+                {`${o.number} • ${o.store} • ${((ar.status as Record<string, string>)[o.status] ?? o.status)} • \u2066$${o.total}\u2069 • ${o.when}${o.disputed ? ` • نزاع: ${o.disputeReason ?? ''}${o.resolution ? ` ← ${o.resolution}` : ''}` : ''}`}
               </Label>
             </Pressable>
           ))}
