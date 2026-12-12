@@ -1,10 +1,10 @@
 import { Inter_700Bold } from '@expo-google-fonts/inter';
 import { IBMPlexSansArabic_400Regular, IBMPlexSansArabic_600SemiBold, IBMPlexSansArabic_700Bold, useFonts } from '@expo-google-fonts/ibm-plex-sans-arabic';
-import { Stack } from 'expo-router';
+import { router, Stack, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { I18nManager, Platform, View } from 'react-native';
+import { I18nManager, Platform, Pressable, Text, View } from 'react-native';
 import { AuthProvider, useAuth } from '../src/lib/auth';
 import { CartProvider } from '../src/lib/cart';
 import { CurrencyProvider } from '../src/lib/currency';
@@ -36,6 +36,31 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   const { ready } = useAuth();
   if (!ready) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
   return <>{children}</>;
+}
+
+/**
+ * Safety net: if any screen throws while drawing, the person sees this instead of a white screen or a
+ * closed app, and can try again or go home. Plain React Native only, so it still works when a
+ * provider above it is what failed. The error text itself is never shown (it may hold internal detail).
+ */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  useEffect(() => { console.error('screen_error', error?.message); }, [error]);
+  const btn = { paddingVertical: 14, paddingHorizontal: 28, borderRadius: 999, alignItems: 'center' as const, minWidth: 200 };
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 14 }}>
+      <Text style={{ color: colors.text, fontSize: 20, fontWeight: '700', textAlign: 'center' }}>حدث خلل في هذه الشاشة</Text>
+      <Text style={{ color: colors.textSoft, fontSize: 14, textAlign: 'center', lineHeight: 22 }}>
+        لم يتأثر رصيدك ولا طلباتك. أعد المحاولة، وإن تكرر الخلل فارجع إلى الرئيسية وراسل الدعم.
+      </Text>
+      <Pressable accessibilityRole="button" onPress={retry} style={[btn, { backgroundColor: colors.gold }]}>
+        <Text style={{ color: '#000', fontSize: 15, fontWeight: '700' }}>أعد المحاولة</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" onPress={() => { try { router.replace('/'); } catch { /* still on the error screen */ } retry(); }}
+        style={[btn, { borderWidth: 1, borderColor: colors.line }]}>
+        <Text style={{ color: colors.text, fontSize: 15, fontWeight: '600' }}>الرئيسية</Text>
+      </Pressable>
+    </View>
+  );
 }
 
 export default function RootLayout() {
