@@ -11,14 +11,16 @@ import { categoryKeyFor, categorySlug, dbSort, hasAccountFilters, toDbFilters, t
 type Img = number | { uri: string };
 
 const categoryArt: Record<string, number> = {
-  accounts: require('../../assets/x/chest-sm.png'),
-  popularity: require('../../assets/p/heli.webp'),
-  uc: require('../../assets/x/promo.png'),
-  metro: require('../../assets/p/karambit.webp'),
-  'x-suits': require('../../assets/p/xsuits.webp'),
-  cars: require('../../assets/p/coop.webp'),
-  'coop-cards': require('../../assets/p/coop.webp'),
-  conqueror: require('../../assets/x/n_conqueror.png'),
+  // Original art (no game artwork): shown on a listing that has no photo of its own.
+  accounts: require('../../assets/x/art_accounts.png'),
+  popularity: require('../../assets/x/art_popularity.png'),
+  uc: require('../../assets/x/art_uc.png'),
+  metro: require('../../assets/x/art_metro.png'),
+  'x-suits': require('../../assets/x/art_xsuits.png'),
+  cars: require('../../assets/x/art_cars.png'),
+  'coop-cards': require('../../assets/x/art_cars.png'),
+  conqueror: require('../../assets/x/art_conqueror.png'),
+  services: require('../../assets/x/art_services.png'),
 };
 const defaultArt = require('../../assets/x/chest-sm.png');
 const storeArt = require('../../assets/x/shop.png');
