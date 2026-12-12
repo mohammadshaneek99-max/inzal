@@ -468,10 +468,10 @@ export async function fetchPayoutDestination(userId: string | undefined): Promis
   if (!isLive) return { method: 'usdt_trc20', provider: 'usdt_trc20', destination: 'TQ8f7hK2m9vYp4zR3nW6cB1xT5uJ8aZ4hN', ready: true, readyAt: new Date().toISOString() };
   const { data } = await db().from('payout_destinations').select('method, provider, destination, set_at').eq('user_id', userId).maybeSingle();
   if (!data) return null;
-  const readyAt = new Date(new Date(data.set_at).getTime() + 48 * 3600 * 1000);
+  // A destination is usable as soon as it is saved (the 48-hour wait was removed on 12/12/2026).
   return {
     method: data.method, provider: data.provider ?? (data.method === 'usdt_trc20' ? 'usdt_trc20' : null),
-    destination: data.destination, ready: Date.now() > readyAt.getTime(), readyAt: readyAt.toISOString(),
+    destination: data.destination, ready: true, readyAt: data.set_at,
   };
 }
 
@@ -1100,6 +1100,9 @@ function describeNotification(kind: string, p: Record<string, any>): { title: st
     return { title: p.status === 'opened' ? 'فُتح نزاع' : 'تحديث على النزاع', body: `الطلب ${p.number ?? ''}`, href: order };
     case 'new_message': return { title: 'رسالة جديدة', body: 'لديك رسالة جديدة في المحادثات.', href: p?.conversation_id ? `/chat/${p.conversation_id}` : null };
     case 'topup_update': return { title: p.status === 'confirmed' ? 'أُضيف الرصيد' : p.status === 'rejected' ? 'رُفض طلب الشحن' : 'طلب شحن', body: p.reference ?? '', href: '/transactions' };
+    case 'withdrawal_review': return {
+      title: 'طلب سحب للمراجعة',
+      body: `${p.reference ?? ''} • $${p.amount ?? ''}${p.new_destination ? ' • تنبيه: وجهة السحب جديدة، تأكد من صاحبها' : ''}`, href: '/admin' };
     case 'withdrawal_update': return { title: p.status === 'paid' ? 'حُوّل السحب' : 'تحديث على السحب', body: p.reference ?? '', href: '/transactions' };
     case 'ticket_reply': return { title: 'ردّ الدعم على تذكرتك', body: p.number ?? '', href: p?.ticket_id ? `/support/${p.ticket_id}` : '/support' };
     case 'ticket_new': return { title: 'تذكرة دعم جديدة', body: p.number ?? '', href: p?.ticket_id ? `/support/${p.ticket_id}` : null };

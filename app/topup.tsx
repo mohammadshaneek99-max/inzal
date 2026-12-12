@@ -139,7 +139,14 @@ function CliqForm({ deposit }: { deposit: CliqDeposit }) {
   const [key, renewKey] = useIdempotencyKey();
   const net = Number(want) || 0;
   // What to send in dinars so that exactly `net` dollars land in the wallet (fee on top, rounded up to a piastre).
-  const sendJod = net >= deposit.min ? Math.ceil(grossForNet(net) * deposit.jodPerUsd * 100) / 100 : 0;
+  // Dinars have piastres and the fee rises in steps, so of the two nearest amounts take the one whose
+  // credit lands closest to what was typed (rounding up can tip a round figure into the next fee step).
+  const creditOfJod = (j: number) => creditForGross(Math.round((j / deposit.jodPerUsd) * 100) / 100);
+  const exactJod = grossForNet(net) * deposit.jodPerUsd;
+  const upJod = Math.ceil(exactJod * 100 - 1e-6) / 100, downJod = Math.floor(exactJod * 100 + 1e-6) / 100;
+  const sendJod = net < deposit.min ? 0
+    : Math.abs(creditOfJod(upJod) - net) <= Math.abs(creditOfJod(downJod) - net) ? upJod : downJod;
+  const lands = sendJod > 0 ? creditOfJod(sendJod) : 0;
   const amount = Number(jod.replace(',', '.')) || sendJod;
   const usd = amount > 0 ? Math.round((amount / deposit.jodPerUsd) * 100) / 100 : 0;
   const cleanRef = ref.trim();
@@ -183,7 +190,9 @@ function CliqForm({ deposit }: { deposit: CliqDeposit }) {
         {net > 0 && net < deposit.min && <Label size={13} color={colors.danger}>{`أقل شحن ${dollars(deposit.min)}`}</Label>}
         {sendJod > 0 && (
           <Label size={13} color={colors.textSoft}>
-            {`يصلك ${dollars(net)} كاملة. عمولة الشحن ${dollars(feeForNet(net))} تُضاف فوق المبلغ ولا تُخصم منه`}
+            {Math.abs(lands - net) < 0.005
+              ? `يصلك ${dollars(net)} كاملة. عمولة الشحن ${dollars(feeForNet(net))} تُضاف فوق المبلغ ولا تُخصم منه`
+              : `يصلك ${dollars(lands)} (فرق سنت بسبب سعر صرف الدينار). عمولة الشحن ${dollars(feeForNet(net))} تُضاف فوق المبلغ`}
           </Label>
         )}
       </Card>

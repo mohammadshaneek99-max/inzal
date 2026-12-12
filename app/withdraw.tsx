@@ -123,7 +123,7 @@ function WithdrawScreen() {
             </View>
             <Button label={busy ? '...' : 'حفظ وجهة السحب'} icon="save" onPress={busy ? undefined : () =>
               run(async () => { await setPayoutDestination(provider, address.trim()); await reloadDest(); setEditing(false); },
-                () => 'حُفظت الوجهة. يمكنك السحب إليها بعد 48 ساعة حمايةً لك.')} />
+                () => 'حُفظت وجهة السحب')} />
           </>}
           {dest && <Button label="تراجع" variant="outline" onPress={() => setEditing(false)} />}
         </View>
@@ -139,12 +139,6 @@ function WithdrawScreen() {
               <Label size={13} weight="bold" color={colors.primaryBright}>تغيير</Label>
             </Pressable>
           </Card>
-          {!dest!.ready && (
-            <View style={[styles.hint, { marginTop: space(3) }]}>
-              <Ionicons name="time-outline" size={16} color={colors.warn} />
-              <Label size={12} color={colors.textSoft} style={{ flex: 1 }}>{`تُفعَّل الوجهة ${new Date(dest!.readyAt).toLocaleString('ar-JO')} لحمايتك من سرقة الحساب.`}</Label>
-            </View>
-          )}
 
           {done ? (
             <Card style={{ alignItems: 'center', gap: space(2), marginTop: space(4) }}>
@@ -191,7 +185,7 @@ function WithdrawScreen() {
           )}
 
           <Button label={busy ? '...' : value > 0 && !blocked ? `اسحب ${usd(value)}` : ar.withdraw.submit} icon="arrow-up-circle" style={{ marginTop: space(5) }}
-            onPress={busy || blocked || !dest!.ready ? undefined : () => setAsking(true)} />
+            onPress={busy || blocked ? undefined : () => setAsking(true)} />
           <ConfirmDialog visible={asking} title="تأكيد السحب" confirmLabel="تأكيد السحب"
             message={`تسحب ${usd(value)} ويصلك ${usd(net)} على ${current?.name ?? 'وجهتك'}: ${dest!.destination}`}
             onCancel={() => setAsking(false)}
@@ -221,7 +215,6 @@ function WithdrawScreen() {
           'من ليس لديه متجر: يلزمه طلب شراء مكتمل، ويسحب بالطريقة التي شحن بها',
           'لا سحب مع نزاع مفتوح على متجرك',
           'للسحب حد يومي. والتاجر الذي يسحب بطريقة غير التي دفع بها أغلب زبائنه تُضاف عليه رسوم تظهر قبل التأكيد',
-          'أي وجهة سحب جديدة أو معدّلة تُفعَّل بعد 48 ساعة، حمايةً من سرقة الحساب',
           'الرصيد المحجوز والأرباح المعلّقة لا تُسحب إلى أن تُحرَّر (3 أيام على الأقل بعد اكتمال الطلب)',
         ].map((t) => (
           <View key={t} style={{ flexDirection: 'row', gap: space(2) }}>
