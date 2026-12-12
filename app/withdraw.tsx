@@ -45,7 +45,7 @@ function WithdrawScreen() {
   const [amount, setAmount] = useState('');
   const [quote, setQuote] = useState<WithdrawalQuote | null>(null);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [message, setMessage] = useState<{ ok: boolean; text: string; kyc?: boolean } | null>(null);
   const [key, renewKey] = useIdempotencyKey();
   const [asking, setAsking] = useState(false);
   const [done, setDone] = useState<{ amount: number; net: number; reference: string } | null>(null);
@@ -63,7 +63,7 @@ function WithdrawScreen() {
   const run = async (fn: () => Promise<string | void>, okText: (r: string | void) => string) => {
     if (!isLive) return;
     setBusy(true); setMessage(null);
-    try { const r = await fn(); setMessage({ ok: true, text: okText(r) }); } catch (e) { setMessage({ ok: false, text: errorText(e) }); } finally { setBusy(false); }
+    try { const r = await fn(); setMessage({ ok: true, text: okText(r) }); } catch (e) { setMessage({ ok: false, text: errorText(e), kyc: (e as { hint?: string })?.hint === 'kyc_required_withdraw' }); } finally { setBusy(false); }
   };
 
   const showForm = !dest || editing;
@@ -203,6 +203,7 @@ function WithdrawScreen() {
         </>
       )}
       {message && !!message.text && <Label size={14} color={message.ok ? colors.success : colors.danger} align="center" style={{ marginTop: space(3) }}>{message.text}</Label>}
+      {message?.kyc && <Button label="وثّق هويتك الآن" icon="id-card-outline" variant="outline" style={{ marginTop: space(2) }} onPress={() => router.push('/verify')} />}
       <Pressable accessibilityRole="link" onPress={() => router.push('/transactions')} style={{ marginTop: space(4) }}>
         <Label size={14} weight="bold" color={colors.primaryBright} align="center">سجل المعاملات وحالة كل طلب</Label>
       </Pressable>
