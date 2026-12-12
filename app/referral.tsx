@@ -14,7 +14,7 @@ function ReferralScreen() {
   const [copied, setCopied] = useState(false);
   const [code, setCode] = useState('');
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const invite = r ? `جرّب «إنزال - وصلك مضمون» لشراء حسابات ببجي وخدماتها بأمان عن طريق الوسيط المضمون. استخدم رمز الدعوة: ${r.code}` : '';
+  const invite = r ? `جرّب «إنزال - وصلك مضمون» لشراء حسابات ببجي وخدماتها بأمان عن طريق الوسيط المضمون. استخدم رمز الدعوة: ${r.code}\nhttps://inzal.unimate.my` : '';
 
   return (
     <Screen>
@@ -40,7 +40,7 @@ function ReferralScreen() {
         {msg && <Label size={13} color={msg.ok ? colors.success : colors.danger}>{msg.text}</Label>}
         <Button label="تفعيل الرمز" variant="outline" onPress={!code.trim() ? undefined : async () => {
           setMsg(null);
-          try { await applyReferral(code); setMsg({ ok: true, text: 'رُبط حسابك برمز صديقك.' }); } catch (e) { setMsg({ ok: false, text: errorText(e) }); }
+          try { await applyReferral(code.trim().toUpperCase()); setMsg({ ok: true, text: 'رُبط حسابك برمز صديقك.' }); } catch (e) { setMsg({ ok: false, text: errorText(e) }); }
         }} />
       </Card>
     </Screen>

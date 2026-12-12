@@ -34,7 +34,7 @@ function Attachments({ paths }: { paths: string[] }) {
   );
 }
 
-function Bubble({ m, seen, onReply, onRetry }: { m: ChatMessage; seen: boolean; onReply: () => void; onRetry: () => void }) {
+function Bubble({ m, seen, peer, onReply, onRetry }: { m: ChatMessage; seen: boolean; peer: string; onReply: () => void; onRetry: () => void }) {
   if (m.system) {
     return (
       <View style={styles.system}>
@@ -61,7 +61,7 @@ function Bubble({ m, seen, onReply, onRetry }: { m: ChatMessage; seen: boolean; 
       style={[styles.bubble, m.mine ? styles.mine : styles.theirs, m.pending && { opacity: 0.6 }, m.failed && { borderWidth: 1, borderColor: colors.danger }]}>
       {m.replyTo && (
         <View style={styles.quote}>
-          <Label size={11} weight="bold" color={colors.primary}>{m.replyMine ? 'إنت' : 'هو'}</Label>
+          <Label size={11} weight="bold" color={colors.primary}>{m.replyMine ? 'أنت' : peer}</Label>
           <Label size={12} color={colors.textSoft} numberOfLines={2}>{m.replyBody ?? 'رسالة'}</Label>
         </View>
       )}
@@ -182,17 +182,18 @@ function ChatScreen() {
     setLocal((l) => l.map((x) => (x.id === m.id ? { ...x, failed: false, pending: true } : x)));
     deliver(m, m.body, m.replyTo ?? null);
   };
+  const [sendingPhoto, setSendingPhoto] = useState(false);
   const sendPhoto = async (camera = false) => {
-    if (!isLive) return;
+    if (!isLive || sendingPhoto) return;
     const picked = await pickMedia(camera ? { camera: true } : { max: 3 });
     if (!picked.length) return;
     try {
-      setError(null); stick.current = true;
+      setError(null); stick.current = true; setSendingPhoto(true);
       const paths: string[] = [];
       for (const p of picked) paths.push(await uploadFile('chat-media', id, p));
       await sendMessage(id, 'صورة', paths);
       reload();
-    } catch (e) { setError(errorText(e)); }
+    } catch (e) { setError(errorText(e)); } finally { setSendingPhoto(false); }
   };
   const toggleBlock = async () => {
     setConfirmBlock(false); setMenu(false);
@@ -246,7 +247,7 @@ function ChatScreen() {
             <Label size={12} color={colors.textSoft} style={{ flex: 1 }}>{ar.chats.safety}</Label>
           </View>
           {shown.map((m) => (
-            <Bubble key={m.id} m={m} seen={!!peerRead && !!m.createdAt && m.createdAt <= peerRead}
+            <Bubble key={m.id} m={m} peer={convo?.name ?? 'الطرف الآخر'} seen={!!peerRead && !!m.createdAt && m.createdAt <= peerRead}
               onReply={() => setReplyTo(m)} onRetry={() => retry(m)} />
           ))}
           {peerTyping && (
@@ -255,6 +256,7 @@ function ChatScreen() {
               <Label size={12} color={colors.textSoft}>يكتب الآن</Label>
             </View>
           )}
+          {sendingPhoto && <Label size={12} color={colors.muted} align="center">جارٍ رفع الصورة...</Label>}
           {error && <Label size={13} color={colors.danger} align="center">{error}</Label>}
         </ScrollView>
         {adminView ? (
@@ -280,7 +282,7 @@ function ChatScreen() {
             <View style={styles.replyBar}>
               <View style={styles.replyLine} />
               <View style={{ flex: 1, gap: 2 }}>
-                <Label size={12} weight="bold" color={colors.primary}>{replyTo.mine ? 'رد على رسالتك' : 'رد على رسالته'}</Label>
+                <Label size={12} weight="bold" color={colors.primary}>{replyTo.mine ? 'ردّ على رسالتك' : `ردّ على ${convo?.name ?? 'الرسالة'}`}</Label>
                 <Label size={12} color={colors.textSoft} numberOfLines={1}>{replyTo.body}</Label>
               </View>
               <Pressable accessibilityRole="button" accessibilityLabel="إلغاء الرد" hitSlop={10} onPress={() => setReplyTo(null)}>
@@ -296,7 +298,7 @@ function ChatScreen() {
               <Ionicons name="image-outline" size={22} color={colors.textSoft} />
             </Pressable>
             <TextInput value={text} onChangeText={(t) => { setText(t); if (t) typing.current?.ping(); }} placeholder={ar.chats.placeholder} placeholderTextColor={colors.muted}
-              style={[styles.input, { maxHeight: 120 }]} multiline accessibilityLabel={ar.chats.placeholder} />
+              style={[styles.input, { maxHeight: 120 }]} multiline maxLength={2000} accessibilityLabel={ar.chats.placeholder} />
             <Pressable accessibilityRole="button" accessibilityLabel={ar.chats.send} onPress={send} style={styles.sendBtn}>
               <Ionicons name="send" size={18} color={colors.onPrimary} style={{ transform: [{ scaleX: -1 }] }} />
             </Pressable>

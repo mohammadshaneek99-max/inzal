@@ -12,7 +12,9 @@ const icons: Record<string, keyof typeof Ionicons.glyphMap> = {
   topup_update: 'arrow-down-circle', withdrawal_update: 'arrow-up-circle', ticket_reply: 'help-buoy', ticket_new: 'help-buoy',
   topup_review: 'logo-usd', large_order: 'alert-circle', listing_moderated: 'create', ownership_review: 'shield-outline',
   ownership_update: 'shield-checkmark', player_id_conflict: 'warning', application_update: 'storefront', store_status: 'storefront',
-  new_review: 'star', report_update: 'flag',
+  new_review: 'star', report_update: 'flag', verification_update: 'id-card', withdrawal_review: 'arrow-up-circle',
+  application_review: 'storefront', verification_review: 'id-card', report_review: 'flag', saved_search_match: 'bookmark',
+  request_offer: 'pricetag', deal_proposed: 'pricetag', deal_completed: 'checkmark-done-circle',
 };
 
 function NotificationsScreen() {
@@ -32,7 +34,10 @@ function NotificationsScreen() {
                 <Label size={14} weight="bold">{n.title}</Label>
                 {n.body ? <Label size={12} color={colors.textSoft}>{n.body}</Label> : null}
               </View>
-              <Label size={11} color={colors.muted}>{n.when}</Label>
+              <View style={{ alignItems: 'flex-end', gap: 4 }}>
+                <Label size={11} color={colors.muted}>{n.when}</Label>
+                {n.href ? <Ionicons name="chevron-back" size={14} color={colors.muted} /> : null}
+              </View>
             </Card>
           </Pressable>
         ))}

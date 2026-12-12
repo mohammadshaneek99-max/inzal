@@ -1147,6 +1147,10 @@ function describeNotification(kind: string, p: Record<string, any>): { title: st
       body: `${p.title ?? ''}${p.reason ? ` — ${p.reason}` : ''}`, href: p?.listing_id ? `/seller/ownership/${p.listing_id}` : null };
     case 'listing_moderated': return { title: 'عدّلت الإدارة منتجك', body: `${p.title ?? ''}${p.reason ? ` — ${p.reason}` : ''}`, href: p?.listing_id ? `/listing/${p.listing_id}` : null };
     case 'large_order': return { title: 'طلب كبير', body: `${p.number} • $${p.total}`, href: order };
+    case 'saved_search_match': return { title: 'منتج جديد يطابق بحثك المحفوظ', body: 'اضغط لعرضه قبل أن يُباع.', href: p?.listing_id ? `/listing/${p.listing_id}` : null };
+    case 'request_offer': return { title: 'عرض جديد على طلبك', body: 'عرض أحد التجار منتجاً لطلبك.', href: p?.listing_id ? `/listing/${p.listing_id}` : null };
+    case 'deal_proposed': return { title: 'عرض صفقة جديد', body: 'أرسل لك البائع عرضاً في المحادثة.', href: p?.conversation_id ? `/chat/${p.conversation_id}` : null };
+    case 'deal_completed': return { title: 'اكتملت الصفقة', body: '', href: '/seller' };
     default: return { title: 'إشعار', body: '', href: null };
   }
 }
