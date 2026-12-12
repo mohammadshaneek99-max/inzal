@@ -352,12 +352,14 @@ export type CartListingState = { id: string; price: number; available: boolean; 
 export async function fetchCartListings(ids: string[], userId: string | undefined): Promise<Record<string, CartListingState>> {
   if (!ids.length || !isLive) return {};
   const { data, error } = await db().from('listings')
-    .select('id, price_usdt, status, store:stores(status, owner_id)').in('id', ids);
+    .select('id, price_usdt, status, store_id, store:stores(status, owner_id)').in('id', ids);
   if (error) throw error;
+  // An assistant can't buy from the store they work for, same as the owner.
+  const workStore = userId ? await fetchMyWorkStoreId(userId) : null;
   const out: Record<string, CartListingState> = {};
   for (const l of (data ?? []) as Record<string, any>[]) {
     out[l.id] = {
-      id: l.id, price: Number(l.price_usdt), ownStore: !!userId && l.store?.owner_id === userId,
+      id: l.id, price: Number(l.price_usdt), ownStore: !!userId && (l.store?.owner_id === userId || l.store_id === workStore),
       available: l.status === 'active' && l.store?.status === 'active',
     };
   }

@@ -105,8 +105,7 @@ export default function CartScreen() {
     return (
       <Screen>
         <ScreenHeader title="السلة" />
-        <EmptyState text="سلتك فارغة. أضف منتجات من أي متجر وادفع مرة واحدة" icon="cart-outline" action="تصفّح الأقسام" onAction={() => router.push('/')} />
-        <Button label="تصفّح الأقسام" icon="grid-outline" variant="outline" onPress={() => router.replace('/')} style={{ marginTop: space(6) }} />
+        <EmptyState text="سلتك فارغة. أضف منتجات من أي متجر وادفعها مرة واحدة." icon="cart-outline" action="تصفّح الأقسام" onAction={() => router.replace('/')} />
       </Screen>
     );
   }
@@ -116,7 +115,7 @@ export default function CartScreen() {
       footer={
         <View style={styles.footer}>
           <View style={styles.totalRow}>
-            <Label size={15} weight="bold">{`الإجمالي (${payable.length} منتج)`}</Label>
+            <Label size={15} weight="bold">{payable.length === 1 ? 'الإجمالي (منتج واحد)' : payable.length === 2 ? 'الإجمالي (منتجان)' : `الإجمالي (${payable.length} ${payable.length <= 10 ? 'منتجات' : 'منتجاً'})`}</Label>
             <Num size={22} color={colors.gold}>{money(total)}</Num>
           </View>
           {code !== 'USD' && <Label size={12} color={colors.muted}>{`يُخصم بالدولار: ${usd(total)}`}</Label>}
@@ -159,7 +158,7 @@ export default function CartScreen() {
                   {changed && <Label size={11} color={colors.warn}>{`تغيّر السعر من ${money(l.price)}`}</Label>}
                   {!p.available && <Label size={12} color={colors.danger}>{p.own ? 'هذا منتج من متجرك' : p.closed ? 'هذا القسم متوقف حالياً' : 'المنتج مُباع أو لم يعد متاحاً'}</Label>}
                 </View>
-                <Pressable accessibilityRole="button" accessibilityLabel={`شيل ${l.title} من السلة`} hitSlop={10} onPress={() => cart.remove(l.listingId)}>
+                <Pressable accessibilityRole="button" accessibilityLabel={`إزالة ${l.title} من السلة`} hitSlop={10} onPress={() => cart.remove(l.listingId)}>
                   <Ionicons name="trash-outline" size={20} color={colors.danger} />
                 </Pressable>
               </Card>
@@ -179,7 +178,7 @@ export default function CartScreen() {
             placeholder="5123456789" maxLength={15} />
           <Label size={12} color={colors.muted}>يصل إلى التجار الذين تُشحن منتجاتهم على المعرّف (شدات، شعبية، خدمات).</Label>
           {idLines.length > 1 && idLines.map((p) => (
-            <Field key={p.line.listingId} label={`ID مختلف لـ «${p.line.title}» (اختياري)`} keyboardType="number-pad" maxLength={15}
+            <Field key={p.line.listingId} label={`معرّف مختلف لـ «${p.line.title}» (اختياري)`} keyboardType="number-pad" maxLength={15}
               value={lineIds[p.line.listingId] ?? ''} onChangeText={(v) => setLineIds((x) => ({ ...x, [p.line.listingId]: v }))}
               placeholder="فارغ = المعرّف نفسه أعلاه" />
           ))}
