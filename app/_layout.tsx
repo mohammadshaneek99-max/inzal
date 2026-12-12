@@ -124,7 +124,12 @@ export default function RootLayout() {
       <AppLockProvider>
       <StatusBar style="light" />
       <PlayerGate>
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'default' }} />
+        {/* On an iPad or a wide window the app stays a comfortable centred column instead of stretching. */}
+        <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center' }}>
+          <View style={{ flex: 1, width: '100%', maxWidth: 720 }}>
+            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'default' }} />
+          </View>
+        </View>
       </PlayerGate>
       </AppLockProvider>
       <UpdateBar />

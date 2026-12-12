@@ -2657,7 +2657,7 @@ const BANNER_COLS = 'id, title, subtitle, image_path, store_id, listing_id, days
 /** Running banners for the home screen. */
 export async function fetchActiveBanners(): Promise<Banner[]> {
   if (!isLive) {
-    return [{ id: 'b1', title: 'بدلات X للموسم الجديد', subtitle: 'تسليم فوري وضمان 7 أيام', image: require('../../assets/p/xsuits.webp'),
+    return [{ id: 'b1', title: 'اشترِ وأنت مطمئن', subtitle: 'مبلغك محجوز لدى إنزال حتى تستلم طلبك', image: require('../../assets/p/cover-default.jpg'),
       storeId: 'nakhba', storeName: 'متجر النخبة', listingId: null, days: 7, status: 'approved', endsAt: null, rejectReason: null, when: '' }];
   }
   const now = new Date().toISOString();
