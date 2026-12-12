@@ -241,9 +241,9 @@ export function requireAuth<P extends object>(Inner: ComponentType<P>, title: st
 }
 
 /** In-app confirmation (same look on iOS, Android and web) for actions that cannot be undone. */
-export function ConfirmDialog({ visible, title, message, confirmLabel, cancelLabel = 'تراجع', danger, onConfirm, onCancel }: {
+export function ConfirmDialog({ visible, title, message, confirmLabel, cancelLabel = 'تراجع', danger, onConfirm, onCancel, children }: {
   visible: boolean; title: string; message?: string; confirmLabel: string; cancelLabel?: string; danger?: boolean;
-  onConfirm: () => void; onCancel: () => void;
+  onConfirm: () => void; onCancel: () => void; children?: React.ReactNode;
 }) {
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
@@ -251,6 +251,7 @@ export function ConfirmDialog({ visible, title, message, confirmLabel, cancelLab
         <View style={styles.dialog} accessibilityRole="alert">
           <Label size={17} weight="heavy" align="center">{title}</Label>
           {message && <Label size={14} color={colors.textSoft} align="center">{message}</Label>}
+          {children}
           <View style={{ flexDirection: 'row', gap: space(3), marginTop: space(2) }}>
             <Button label={confirmLabel} size="md" variant={danger ? 'danger' : 'primary'} onPress={onConfirm} style={{ flex: 1 }} />
             <Button label={cancelLabel} size="md" variant="secondary" onPress={onCancel} style={{ flex: 1 }} />

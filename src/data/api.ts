@@ -2394,3 +2394,22 @@ export async function startCardTopup(net: number): Promise<CardCheckout> {
   if (!res.ok || !body?.url) throw Object.assign(new Error('card'), { hint: body?.hint ?? 'service_unavailable' });
   return { url: body.url, reference: body.reference, charge: Number(body.charge), credit: Number(body.credit) };
 }
+
+// ---------------------------------------------------------------------------
+// Emergency switches: the admin can pause purchases, top-ups or withdrawals. The server enforces
+// them on every path; the app only reads them to tell the user before they try.
+// ---------------------------------------------------------------------------
+export type SwitchKey = 'purchases' | 'topups' | 'withdrawals' | 'away';
+export type PlatformStatus = Record<SwitchKey, { paused: boolean; note: string | null }>;
+export const openPlatform: PlatformStatus = {
+  purchases: { paused: false, note: null }, topups: { paused: false, note: null },
+  withdrawals: { paused: false, note: null }, away: { paused: false, note: null },
+};
+export async function fetchPlatformStatus(): Promise<PlatformStatus> {
+  if (!isLive) return openPlatform;
+  const { data, error } = await db().rpc('platform_status');
+  if (error || !data) return openPlatform;
+  return { ...openPlatform, ...(data as Partial<PlatformStatus>) };
+}
+export const adminSetSwitch = (key: SwitchKey, paused: boolean, note: string | null) =>
+  rpc('admin_set_switch', { p_key: key, p_paused: paused, p_note: note });

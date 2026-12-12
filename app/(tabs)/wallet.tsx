@@ -4,7 +4,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button, Card, Label, Num, Screen, ScreenHeader, SectionTitle, money, type IconName, CountingMoney } from '../../src/components/ui';
-import { emptyWallet, emptyWalletSummary, fetchMyDebt, fetchWallet, fetchWalletSummary } from '../../src/data/api';
+import { emptyWallet, emptyWalletSummary, fetchMyDebt, fetchPlatformStatus, fetchWallet, fetchWalletSummary, openPlatform } from '../../src/data/api';
 import { type LedgerItem } from '../../src/data/mock';
 import { EmptyState, SignInPrompt, useNeedsSignIn } from '../../src/components/kit';
 import { useAuth } from '../../src/lib/auth';
@@ -61,6 +61,13 @@ export default function WalletScreen() {
   const needsSignIn = useNeedsSignIn();
   const { data: wallet, reload: reloadLedger } = useQuery(() => fetchWallet(uid), emptyWallet, [uid]);
   const { data: sum, reload: reloadSummary } = useQuery(() => fetchWalletSummary(uid), emptyWalletSummary, [uid]);
+  const { data: platform } = useQuery(fetchPlatformStatus, openPlatform);
+  const notices = [
+    platform.away.paused ? (platform.away.note ?? 'مراجعة طلبات الشحن والسحب والنزاعات ستتأخر قليلاً. رصيدك وطلباتك محفوظة.') : null,
+    platform.topups.paused ? (platform.topups.note ?? 'الشحن متوقف مؤقتاً.') : null,
+    platform.withdrawals.paused ? (platform.withdrawals.note ?? 'السحب متوقف مؤقتاً. رصيدك محفوظ.') : null,
+    platform.purchases.paused ? (platform.purchases.note ?? 'الشراء متوقف مؤقتاً.') : null,
+  ].filter(Boolean) as string[];
   const { data: debt } = useQuery(() => (uid ? fetchMyDebt() : Promise.resolve(0)), 0, [uid]);
   useFocusEffect(useCallback(() => { if (uid) { reloadLedger(); reloadSummary(); } }, [uid, reloadLedger, reloadSummary]));
 
@@ -87,6 +94,12 @@ export default function WalletScreen() {
       <Button label="حوّل رصيدك إلى شدات" icon="logo-usd" variant="outline" style={{ marginTop: space(3) }} onPress={() => router.push('/uc')} />
 
       <View style={{ gap: space(2), marginTop: space(4) }}>
+        {notices.map((t) => (
+          <Card key={t} style={{ flexDirection: 'row', gap: space(2), alignItems: 'center', borderColor: colors.warn + '66' }}>
+            <Ionicons name="information-circle" size={18} color={colors.warn} />
+            <Label size={12} color={colors.textSoft} style={{ flex: 1 }}>{t}</Label>
+          </Card>
+        ))}
         {debt > 0 && (
           <Card style={{ gap: 4, borderColor: colors.danger + '66' }}>
             <Label size={14} weight="heavy" color={colors.danger}>{`مبلغ مستحق عليك: ${money(debt)}`}</Label>

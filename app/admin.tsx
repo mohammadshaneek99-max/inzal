@@ -18,6 +18,7 @@ import { errorText } from '../src/lib/errors';
 import { isLive } from '../src/lib/supabase';
 import { AdminMfaGate } from '../src/components/AdminMfaGate';
 import { AgentsAdmin } from '../src/components/admin/AgentsAdmin';
+import { Switches } from '../src/components/admin/Switches';
 import { BansAdmin } from '../src/components/admin/BansAdmin';
 import { MetroAdmin } from '../src/components/admin/MetroAdmin';
 import { UsdtUnmatched } from '../src/components/admin/UsdtUnmatched';
@@ -367,7 +368,7 @@ function CategoriesAdmin({ act }: { act: (fn: () => Promise<void>) => Promise<vo
 }
 
 const auditLabels: Record<string, string> = {
-  'category.settings': 'إعدادات قسم', 'category.active': 'تشغيل أو إيقاف قسم', 'fraud.freeze': 'تجميد بسبب بلاغ احتيال', 'store.tier': 'فئة متجر', 'store.country': 'دولة متجر', 'user.banned': 'حظر مستخدم', 'user.unbanned': 'فك حظر',
+  'category.settings': 'إعدادات قسم', 'category.active': 'تشغيل أو إيقاف قسم', 'switch.set': 'مفتاح طوارئ', 'fraud.freeze': 'تجميد بسبب بلاغ احتيال', 'store.tier': 'فئة متجر', 'store.country': 'دولة متجر', 'user.banned': 'حظر مستخدم', 'user.unbanned': 'فك حظر',
   'dispute.resolve': 'حكم نزاع', 'withdrawal.paid': 'سحب مدفوع', 'withdrawal.reject': 'رفض سحب', 'topup.auto_approve': 'شحن تلقائي',
   'topups.approved': 'قبول شحن', 'topups.rejected': 'رفض شحن', 'store_applications.approved': 'قبول متجر', 'store_applications.rejected': 'رفض متجر',
   'listing_ownership.approved': 'قبول ملكية', 'listing_ownership.rejected': 'رفض ملكية', 'listing.moderate': 'تعديل منتج', 'report.decide': 'قرار بلاغ',
@@ -689,7 +690,7 @@ function AdminScreen() {
       { key: 'banners', label: 'الإعلانات (البنرات)', icon: 'megaphone-outline' },
     ] },
     { title: 'المالية', items: [
-      { key: 'methods', label: 'طرق الدفع', icon: 'card-outline' },
+      { key: 'methods', label: 'طرق الدفع والطوارئ', icon: 'card-outline' },
       { key: 'fx', label: 'أسعار الصرف', icon: 'swap-horizontal-outline' },
       { key: 'agents', label: 'وكلاء الشحن', icon: 'person-circle-outline' },
     ] },
@@ -774,6 +775,7 @@ function AdminScreen() {
         {tab === 'listings' && <ListingsAdmin act={act} />}
         {tab === 'rares' && <RaresAdmin act={act} />}
         {tab === 'metro' && <MetroAdmin act={act} />}
+        {tab === 'methods' && <Switches act={act} />}
         {tab === 'methods' && <TelegramSetup />}
         {tab === 'methods' && <CliqAliasEditor onSave={(a) => act(() => adminSetCliqAlias(a))} />}
         {tab === 'methods' && methods.map((m) => <MethodEditor key={m.key} m={m} onSave={(x) => act(() => adminSetPaymentMethod(x))} />)}
