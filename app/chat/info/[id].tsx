@@ -63,7 +63,7 @@ function StoreSide({ storeId }: { storeId: string }) {
   return (
     <>
       <View style={styles.cover}>
-        <Image source={s.cover ? { uri: s.cover } : require('../../../assets/p/xsuits.webp')} style={StyleSheet.absoluteFill} contentFit="cover" />
+        <Image source={s.cover ? { uri: s.cover } : require('../../../assets/p/cover-default.jpg')} style={StyleSheet.absoluteFill} contentFit="cover" />
         <LinearGradient colors={['transparent', colors.bg]} style={StyleSheet.absoluteFill} start={{ x: 0.5, y: 0.2 }} end={{ x: 0.5, y: 1 }} />
       </View>
       <View style={styles.head}>

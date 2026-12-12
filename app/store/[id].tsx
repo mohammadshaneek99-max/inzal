@@ -60,7 +60,7 @@ export default function StoreScreen() {
     <Screen>
       <ScreenHeader title={store.name} />
       <View style={styles.cover}>
-        <Image source={store.cover ? { uri: store.cover } : require('../../assets/p/xsuits.webp')} style={StyleSheet.absoluteFill} contentFit="cover" />
+        <Image source={store.cover ? { uri: store.cover } : require('../../assets/p/cover-default.jpg')} style={StyleSheet.absoluteFill} contentFit="cover" />
         <LinearGradient colors={['transparent', colors.bg]} style={StyleSheet.absoluteFill} start={{ x: 0.5, y: 0.2 }} end={{ x: 0.5, y: 1 }} />
       </View>
       <View style={styles.head}>
