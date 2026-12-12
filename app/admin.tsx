@@ -254,7 +254,7 @@ function ListingsAdmin({ act }: { act: (fn: () => Promise<void>) => Promise<void
   );
 }
 
-const money2 = (n: number) => `$${n.toFixed(2)}`;
+const money2 = (n: number) => usd(n);
 
 /** Numbers at a glance: today / 7 days / 30 days, plus what is waiting right now. */
 function StatsAdmin({ onOpen }: { onOpen: (t: Tab) => void }) {
@@ -616,7 +616,7 @@ function CliqAliasEditor({ onSave }: { onSave: (alias: string) => void }) {
   return (
     <Card style={{ gap: space(3) }}>
       <Label size={15} weight="heavy">اسم كليك المستعار للمنصة</Label>
-      <Label size={12} color={colors.muted}>هذا ما يحوّل إليه المشتري. من دونه تظهر شاشة الشحن عبر كليك بعبارة «قريباً».</Label>
+      <Label size={12} color={colors.muted}>هذا ما يحوّل إليه المشتري. من دونه تظهر شاشة الشحن عبر كليك بعبارة «غير متاح حالياً».</Label>
       <Field label="Alias" icon="at-outline" autoCapitalize="characters" autoCorrect={false} value={alias} onChangeText={setAlias} />
       <Act label="حفظ الاسم المستعار" tone="ok" onPress={() => onSave(alias)} />
     </Card>

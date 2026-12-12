@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { fetchAdminHealth, type AdminHealth } from '../../data/api';
 import { useQuery } from '../../lib/useQuery';
 import { colors, space } from '../../theme';
-import { Card, Label } from '../ui';
+import { Card, Label, usd } from '../ui';
 
 const jobNames: Record<string, string> = {
   'inzal-order-timers': 'مهل الطلبات', 'inzal-order-last-call': 'التنبيه الأخير قبل الاكتمال',
@@ -43,9 +43,9 @@ export function Health() {
       <Line ok={h.timerErrors === 0} title="أخطاء المؤقتات خلال 24 ساعة" sub={h.timerErrors === 0 ? 'لا يوجد.' : `${h.timerErrors} خطأ. راجع «سجل الإدارة».`} />
       <Line ok={h.difference === 0} title="مطابقة الدفاتر"
         sub={h.difference === 0
-          ? `متطابقة. أرصدة المستخدمين \u2066$${h.wallets.toFixed(2)}\u2069، وهذا ما يجب أن يكون لديك فعلاً في كليك و USDT.`
-          : `فرق \u2066$${h.difference.toFixed(2)}\u2069 بين أرصدة المستخدمين والقيود. أوقف السحب وراجع فوراً.`} />
-      {h.debts > 0 && <Line ok={false} title="ديون على البائعين" sub={`$${h.debts.toFixed(2)} دفعتها المنصة عن بائعين بعد قرارات نزاع، وتُخصم من أرباحهم القادمة.`} />}
+          ? `متطابقة. أرصدة المستخدمين \u2066${usd(h.wallets)}\u2069، وهذا ما يجب أن يكون لديك فعلاً في كليك و USDT.`
+          : `فرق \u2066${usd(h.difference)}\u2069 بين أرصدة المستخدمين والقيود. أوقف السحب وراجع فوراً.`} />
+      {h.debts > 0 && <Line ok={false} title="ديون على البائعين" sub={`\u2066${usd(h.debts)}\u2069 دفعتها المنصة عن بائعين بعد قرارات نزاع، وتُخصم من أرباحهم القادمة.`} />}
       <Line ok={storagePct < 80} title="مساحة الملفات (الخطة المجانية)" sub={`${mb(h.storageBytes)} من ${mb(h.storageLimit)} (${storagePct}%)`} />
       <Line ok={dbPct < 80} title="قاعدة البيانات (الخطة المجانية)" sub={`${mb(h.databaseBytes)} من ${mb(h.databaseLimit)} (${dbPct}%)`} />
     </Card>
