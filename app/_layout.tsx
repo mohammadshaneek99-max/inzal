@@ -18,22 +18,7 @@ import { PlayerGate } from '../src/components/PlayerSetup';
 import { loadTexts } from '../src/lib/texts';
 import { fetchSiteConfig } from '../src/lib/siteConfig';
 import { readSavedTheme, saveTheme, type ThemeColors } from '../src/themeBoot';
-import * as Updates from 'expo-updates';
-import { supabase } from '../src/lib/supabase';
-
-/** Records a screen crash (error text and where in the code), so it can be fixed without guessing. */
-async function reportCrash(error: Error | undefined, screen: string | null) {
-  try {
-    if (!supabase || !error) return;
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) return;
-    await supabase.from('client_errors').insert({
-      screen: (screen ?? '').slice(0, 200), message: String(error.message ?? error).slice(0, 600),
-      stack: String(error.stack ?? '').slice(0, 3000), platform: Platform.OS === 'ios' || Platform.OS === 'android' ? Platform.OS : 'web',
-      app_version: String(Updates.updateId ?? 'embedded').slice(0, 60),
-    });
-  } catch { /* reporting must never break the error screen */ }
-}
+import { reportCrash } from '../src/components/SafeBox';
 
 // Keep the native (black) splash up until the fonts are in, then the animated one takes over.
 SplashScreen.preventAutoHideAsync().catch(() => {});

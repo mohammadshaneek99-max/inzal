@@ -17,6 +17,7 @@ import { useQuery } from '../../src/lib/useQuery';
 import { ar } from '../../src/i18n/ar';
 import { colors, radius, space } from '../../src/theme';
 import { SkeletonRows } from '../../src/components/Skeleton';
+import { SafeBox } from '../../src/components/SafeBox';
 import { ActionSheet, orderStage, timeLeft } from '../../src/components/chat/chatBits';
 import { ago } from '../../src/data/api';
 
@@ -103,7 +104,7 @@ function ChatsScreen() {
             <Num size={13} color={colors.muted}>{active.length}</Num>
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space(2) }}>
-            {active.map((o) => <ActiveOrderCard key={o.id} o={o} />)}
+            {active.map((o) => <SafeBox key={o.id} name="chats.activeOrder"><ActiveOrderCard o={o} /></SafeBox>)}
           </ScrollView>
         </View>
       )}

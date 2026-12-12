@@ -10,6 +10,7 @@ import {
 } from '../../src/data/api';
 import { ReportButton } from '../../src/components/ReportButton';
 import { OrderPanel } from '../../src/components/chat/OrderPanel';
+import { SafeBox } from '../../src/components/SafeBox';
 import { type ChatMessage } from '../../src/data/mock';
 import { useAuth } from '../../src/lib/auth';
 import { useStaff } from '../../src/lib/staff';
@@ -245,7 +246,7 @@ function ChatScreen() {
         </View>
       )}
       {panel ? (
-        <OrderPanel o={panel} onChanged={() => { reloadPanel(); reload(); }} />
+        <SafeBox name="chat.orderPanel"><OrderPanel o={panel} onChanged={() => { reloadPanel(); reload(); }} /></SafeBox>
       ) : convo?.order ? (
         <Pressable accessibilityRole="button" accessibilityLabel={ar.chats.open} onPress={() => router.push(`/order/${convo.order}`)} style={styles.orderBar}>
           <Ionicons name="receipt-outline" size={18} color={colors.icon} />
