@@ -1361,11 +1361,19 @@ const toIntent = (r: Record<string, any>): UsdtIntent => ({
   expiresAt: r.expires_at, credit: Number(r.credit),
 });
 export async function createUsdtIntent(credit: number, key: string): Promise<UsdtIntent> {
-  if (!isLive) return { reference: 'TP-DEMO', amount: 51.37, address: mock.usdtAddress, expiresAt: new Date(Date.now() + 3600_000).toISOString(), credit: 50.37 };
+  if (!isLive) return { reference: 'TP-DEMO', amount: credit + 1, address: mock.usdtAddress, expiresAt: new Date(Date.now() + 3600_000).toISOString(), credit };
   const { data, error } = await db().rpc('create_usdt_intent', { p_amount: credit, p_idempotency_key: key });
   if (error) throw error;
   return toIntent(data as Record<string, any>);
 }
+/** Where one of my top-ups stands (pending, confirmed, rejected…), by its reference. */
+export async function fetchTopupStatus(reference: string): Promise<string | null> {
+  if (!isLive) return 'pending';
+  const { data, error } = await db().from('topups').select('status').eq('reference', reference).maybeSingle();
+  if (error) throw error;
+  return (data?.status as string | undefined) ?? null;
+}
+
 export async function fetchMyUsdtIntents(): Promise<UsdtIntent[]> {
   if (!isLive) return [];
   const { data, error } = await db().rpc('my_usdt_intents');
