@@ -21,7 +21,7 @@ export default function OrdersScreen() {
   // 20 per side per page; «عرض المزيد» loads the next 20 of each.
   const { items: myOrders, loading, hasMore, loadMore, reload, error } = usePaged((offset, limit) => fetchMyOrders(session?.user.id, profile?.store_id, offset, limit),
     [session?.user.id, profile?.store_id], (o) => o.number, 20, true, session ? `orders:${session.user.id}:${profile?.store_id ?? ''}` : null);
-  const rows = myOrders.filter((o) => o.side === side);
+  const rows = myOrders.filter((o) => o.side === (profile?.store_id ? side : 'buy'));
   const waiting = myOrders.filter((o) => o.side === 'sell' && o.status === 'paid').length;
 
   useFocusEffect(useCallback(() => { if (!needsSignIn) reload(); }, [reload, needsSignIn]));
@@ -30,11 +30,14 @@ export default function OrdersScreen() {
       <ScreenHeader title={ar.orders.title} back={false} />
       {!needsSignIn && <ErrorRetry error={error} onRetry={reload} />}
       {needsSignIn ? <SignInPrompt text="سجّل الدخول لعرض طلباتك" /> : <>
-      <Segmented<Side> value={side} onChange={setSide}
-        options={[{ key: 'buy', label: ar.orders.buying }, { key: 'sell', label: ar.orders.selling, badge: waiting }]} />
+      {/* «مبيعاتي» only for store owners and assistants. */}
+      {profile?.store_id && <Segmented<Side> value={side} onChange={setSide}
+        options={[{ key: 'buy', label: ar.orders.buying }, { key: 'sell', label: ar.orders.selling, badge: waiting }]} />}
       <View style={{ gap: space(3), marginTop: space(4) }}>
         {rows.length === 0
-          ? (loading ? <SkeletonRows /> : <EmptyState text={ar.orders.empty} icon="bag-handle-outline" action="تصفّح الأقسام" onAction={() => router.push('/')} />)
+          ? (loading ? <SkeletonRows /> : side === 'sell'
+            ? <EmptyState text="لا توجد مبيعات بعد. تصلك هنا طلبات متجرك فور الدفع." icon="storefront-outline" action="لوحة المتجر" onAction={() => router.push('/seller')} />
+            : <EmptyState text="لا توجد مشتريات بعد. كل ما تشتريه يظهر هنا مع حالته." icon="bag-handle-outline" action="تصفّح الأقسام" onAction={() => router.push('/')} />)
           : rows.map((o) => <OrderCard key={o.number} o={o} />)}
       </View>
       <LoadMore hasMore={hasMore} loading={loading && myOrders.length > 0} onPress={loadMore} />

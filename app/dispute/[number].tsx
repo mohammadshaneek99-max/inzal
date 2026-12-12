@@ -3,7 +3,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Image } from 'expo-image';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Field, requireAuth } from '../../src/components/kit';
+import { ConfirmDialog, Field, requireAuth } from '../../src/components/kit';
 import { Button, Card, Label, Num, Screen, ScreenHeader } from '../../src/components/ui';
 import { openDispute, orderIdByNumber } from '../../src/data/api';
 import { ar } from '../../src/i18n/ar';
@@ -20,14 +20,20 @@ function DisputeScreen() {
   const [files, setFiles] = useState<Picked[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
 
-  const submit = async () => {
-    if (!isLive) return;
+  // Checks first, then a confirmation: opening a dispute freezes the money and brings support in.
+  const ask = () => {
     if (details.trim().length < 10) { setError('اشرح المشكلة في 10 أحرف على الأقل ليتمكن «دعم إنزال» من مساعدتك.'); return; }
+    setError(null); setAsking(true);
+  };
+  const submit = async () => {
+    setAsking(false);
+    if (!isLive) return;
     setBusy(true); setError(null);
     try {
       const id = await orderIdByNumber(number);
-      if (!id) throw new Error('order');
+      if (!id) { setError('لم نعثر على هذا الطلب، أو أنه ليس لك.'); return; }
       await openDispute(id, `${ar.dispute.reasons[reason]}: ${details.trim()}`, files);
       router.replace(`/order/${number}`);
     } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
@@ -64,8 +70,9 @@ function DisputeScreen() {
         {files.length > 0 && (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
             {files.map((f) => (
-              <Pressable key={f.uri} accessibilityLabel="إزالة الصورة" onPress={() => setFiles((x) => x.filter((y) => y.uri !== f.uri))}>
+              <Pressable key={f.uri} accessibilityRole="button" accessibilityLabel="إزالة الصورة" onPress={() => setFiles((x) => x.filter((y) => y.uri !== f.uri))}>
                 <Image source={{ uri: f.uri }} style={styles.thumb} contentFit="cover" />
+                <View style={styles.remove}><Ionicons name="close" size={14} color={colors.text} /></View>
               </Pressable>
             ))}
           </View>
@@ -77,7 +84,10 @@ function DisputeScreen() {
         <Label size={12} color={colors.textSoft} style={{ flex: 1 }}>{ar.dispute.note}</Label>
       </View>
       {error && <Label size={14} color={colors.danger} align="center" style={{ marginTop: space(3) }}>{error}</Label>}
-      <Button label={busy ? '...' : ar.dispute.submit} icon="flag" style={{ marginTop: space(4) }} onPress={busy ? undefined : submit} />
+      <Button label={busy ? '...' : ar.dispute.submit} icon="flag" style={{ marginTop: space(4) }} onPress={busy ? undefined : ask} />
+      <ConfirmDialog visible={asking} title="فتح نزاع على هذا الطلب؟"
+        message="يُجمَّد المبلغ فوراً ولا يصل إلى البائع، وينضم «دعم إنزال» إلى المحادثة. افتح النزاع فقط إن كانت هناك مشكلة حقيقية."
+        confirmLabel="افتح النزاع" onCancel={() => setAsking(false)} onConfirm={submit} />
     </Screen>
   );
 }
@@ -90,6 +100,7 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center', gap: space(2), backgroundColor: colors.surface,
   },
   thumb: { width: 72, height: 72, borderRadius: radius.md },
+  remove: { position: 'absolute', top: 4, end: 4, width: 22, height: 22, borderRadius: 11, backgroundColor: 'rgba(0,0,0,0.65)', alignItems: 'center', justifyContent: 'center' },
   note: { flexDirection: 'row', alignItems: 'center', gap: space(2), marginTop: space(5), padding: space(3), borderRadius: radius.md, backgroundColor: colors.goldSoft },
 });
 
