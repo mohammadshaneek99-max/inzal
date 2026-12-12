@@ -33,13 +33,15 @@ jobs:
           npx expo export -p web --output-dir dist
           cp public/app.htaccess dist/.htaccess
           test -f dist/index.html
-      - name: Put it on the web branch
+      - name: Put it on the web branch (one new commit on top, so the server can pull it)
         run: |
-          cd dist
-          git init -q -b web
+          git clone -q --depth 1 --branch web "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" site
+          find site -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -a dist/. site/
+          cd site
           git add -A
-          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -qm "Web build of ${GITHUB_SHA::7}"
-          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" web
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -qm "Web build of ${GITHUB_SHA::7}" || echo "No change"
+          git push -q origin web
       - name: Tell Hostinger to pull (only when its webhook secret is set)
         env:
           HOOK: ${{ secrets.HOSTINGER_DEPLOY_WEBHOOK }}
