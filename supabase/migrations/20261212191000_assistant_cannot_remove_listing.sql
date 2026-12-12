@@ -22,9 +22,13 @@ end $function$;
 
 -- Assistants could not see their store's paused or draft products (the read rule only knew the
 -- owner), so pausing a product failed for them. Let them see their own store's products too.
+-- NOTE: this function already existed (20261212104000_store_assistants.sql: the owner's store, else the
+-- assistant's). This first version replaced it with members only and broke owners' chats and photo
+-- uploads for about 30 minutes; 20261212203000_restore_my_work_store_id.sql put the original back.
 create or replace function private.my_work_store_id() returns uuid
 language sql stable security definer set search_path to '' as $f$
-  select m.store_id from public.store_members m where m.user_id = (select auth.uid()) limit 1;
+  select coalesce((select id from public.stores where owner_id = (select auth.uid())),
+                  (select store_id from public.store_members where user_id = (select auth.uid())));
 $f$;
 revoke all on function private.my_work_store_id() from public;
 -- Guests read listings through the same rule, so they need to call it too (it returns null for them).

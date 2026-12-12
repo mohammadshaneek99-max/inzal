@@ -56,7 +56,7 @@ export default function CartScreen() {
   const checked = !isLive || (!stateLoading && !stateError);
   const priced = cart.lines.map((l) => {
     const s = state[l.listingId];
-    const sk = categoryKeyFor(l.categorySlug);
+    const sk = categoryKeyFor(l.categorySlug) ?? l.categorySlug;
     const closed = !!sk && sections[sk]?.open === false;
     const gone = isLive && checked && !s;
     return {

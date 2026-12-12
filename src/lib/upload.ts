@@ -14,7 +14,7 @@ export const MAX_SIDE = 1080;
 export const JPEG_QUALITY = 0.75;
 
 /** Scales a photo down to MAX_SIDE on its longest side and re-encodes it as JPEG. */
-export async function compressImage(file: Picked): Promise<Picked> {
+export async function compressImage(file: Picked, png = false): Promise<Picked> {
   if (file.kind !== 'image') return file;
   const ctx = ImageManipulator.manipulate(file.uri);
   const w = file.width ?? 0;
@@ -23,6 +23,11 @@ export async function compressImage(file: Picked): Promise<Picked> {
   else if (h > w && h > MAX_SIDE) ctx.resize({ height: MAX_SIDE });
   else if (!w || !h) ctx.resize({ width: MAX_SIDE }); // unknown size: cap the width
   const ref = await ctx.renderAsync();
+  // Section icons keep their transparent background, so they stay PNG.
+  if (png) {
+    const p = await ref.saveAsync({ format: SaveFormat.PNG });
+    return { uri: p.uri, mime: 'image/png', ext: 'png', kind: 'image', width: p.width, height: p.height };
+  }
   const out = await ref.saveAsync({ compress: JPEG_QUALITY, format: SaveFormat.JPEG });
   return { uri: out.uri, mime: 'image/jpeg', ext: 'jpg', kind: 'image', width: out.width, height: out.height };
 }
@@ -82,14 +87,14 @@ export async function pickMedia(opts: { max?: number; video?: boolean; camera?: 
  * Uploads a picked file. Storage rules only accept files under a folder named after the
  * signed-in user, so every path starts with the user's id.
  */
-export async function uploadFile(bucket: string, folder: string, file: Picked): Promise<string> {
+export async function uploadFile(bucket: string, folder: string, file: Picked, opts?: { png?: boolean }): Promise<string> {
   if (!supabase) throw new Error('offline');
   const { data: auth } = await supabase.auth.getUser();
   const uid = auth.user?.id;
   if (!uid) throw new Error('auth_required');
   // Photos are always shrunk and re-encoded before upload, on the web too: re-encoding drops
   // location metadata, and the server strips anything left as a second line of defence.
-  const ready = file.kind === 'image' ? await compressImage(file) : file;
+  const ready = file.kind === 'image' ? await compressImage(file, !!opts?.png) : file;
   const path = `${uid}/${folder ? `${folder}/` : ''}${randomUUID()}.${ready.ext}`;
   if (ready.kind === 'video' && (ready.bytes ?? 0) > MAX_VIDEO_BYTES) throw Object.assign(new Error('video too big'), { hint: 'video_too_big' });
   const body = await (await fetch(ready.uri)).arrayBuffer();

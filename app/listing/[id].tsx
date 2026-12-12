@@ -28,6 +28,7 @@ import { colors, radius, space } from '../../src/theme';
 import { useCurrency } from '../../src/lib/currency';
 import { useCart } from '../../src/lib/cart';
 import { popularityTypeLabel, subOptionLabel } from '../../src/data/filters';
+import { subLabel } from '../../src/data/sections';
 import { SkeletonDetail } from '../../src/components/Skeleton';
 import { TraitChips, TraitStars, VariantTag } from '../../src/components/metro/MetroBits';
 import { rarityInfo, stashFields, type MetroStash } from '../../src/data/metro';
@@ -295,7 +296,7 @@ function ListingScreen() {
       </Screen>
     );
   }
-  const sectionKey = categoryKeyFor(l.categorySlug);
+  const sectionKey = categoryKeyFor(l.categorySlug) ?? l.categorySlug;
   const sectionClosed = !!sectionKey && sections[sectionKey]?.open === false;
   const available = (l.status ?? 'active') === 'active' && l.storeActive !== false && !sectionClosed;
   const isOwn = !!uid && (l.storeOwnerId === uid || workStore === l.storeId);
@@ -383,7 +384,7 @@ function ListingScreen() {
         <View style={styles.tags}>
           {l.ownershipVerified && <Pill tone="gold" icon="shield-checkmark">ملكية موثّقة</Pill>}
           {l.subcategory === 'planes' && <Pill tone="gold" icon="flash">دعم فوري</Pill>}
-          {l.subcategory && <Pill icon="pricetag">{popularityTypeLabel(l.subcategory) ?? ''}</Pill>}
+          {l.subcategory && <Pill icon="pricetag">{subLabel(l.subcategory) ?? popularityTypeLabel(l.subcategory) ?? ''}</Pill>}
           {subOptionLabel(l.subcategory, l.subOption) && <Pill tone="gold" icon="trophy">{subOptionLabel(l.subcategory, l.subOption)!}</Pill>}
           <DeliveryTag instant={l.instant} />
           {l.warrantyDays > 0 && <Pill tone="success" icon="shield-checkmark">{`ضمان ${daysAr(l.warrantyDays)}`}</Pill>}

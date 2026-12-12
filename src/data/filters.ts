@@ -123,7 +123,7 @@ export function categoryKeyFor(slug: string | undefined): CategoryKey | null {
   return hit ?? null;
 }
 
-export const hasAccountFilters = (k: CategoryKey) => k === 'accounts';
+export const hasAccountFilters = (k: string) => k === 'accounts';
 
 export const sorts: { key: Sort; label: string }[] = [
   { key: 'new', label: 'الأحدث' }, { key: 'cheap', label: 'الأرخص' },

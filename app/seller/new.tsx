@@ -6,14 +6,16 @@ import { AppOnlyNotice, Chip, Field, requireAuth } from '../../src/components/ki
 import { MetroSellPicker, MetroStashForm, type MetroChoice } from '../../src/components/metro/MetroSellPicker';
 import { variantInfo, type MetroStash } from '../../src/data/metro';
 import { Button, Card, Label, Screen, ScreenHeader } from '../../src/components/ui';
-import { categoryIcons, categoryOrder, rankNames, type CategoryKey, type Rank } from '../../src/data/mock';
+import { rankNames, type CategoryKey, type Rank } from '../../src/data/mock';
+import { sectionFor, sectionIcon, sectionKeyFor, slugOf, subImage, type SectionKey } from '../../src/data/sections';
+import { useSections } from '../../src/lib/useSections';
 import {
   fetchMyStoreRole, type StoreRole,
   createListing, fetchListingForEdit, firstLinkNames, type FirstLink, fetchMyOwnership, fetchMyStoreIdentity, fetchRareItems, fetchMetroItems, MAX_LISTING_PHOTOS, updateListing, type MetroItem,
   type RareItem, attachListingDraft, fetchListingDraft, type ListingDraft,
 } from '../../src/data/api';
 import { parseVideoUrl, videoUrlProblem } from '../../src/lib/videoLinks';
-import { categoryKeyFor, subOptions, subTypes, type PopularityType } from '../../src/data/filters';
+import { subOptions, type PopularityType } from '../../src/data/filters';
 import { firstPhotoWithGameId } from '../../src/lib/idScan';
 import { pickMedia, type Picked } from '../../src/lib/upload';
 import { COLLECTION_LEVEL_ERROR, MAX_COLLECTION_LEVEL, collectionLevelBad, gunCatalog, linkLabels, type LinkKind } from '../../src/data/filters';
@@ -39,16 +41,22 @@ const deliveryNames: Record<Delivery, string> = {
   redeem_code: 'رمز استرداد', clan_transfer: 'نقل كلان', service_session: 'جلسة خدمة', file: 'ملف',
 };
 /** Ways a seller may deliver in each category; the first one is the default. */
-const deliveryOptions: Record<CategoryKey, Delivery[]> = {
+const builtInDelivery: Record<CategoryKey, Delivery[]> = {
   accounts: ['account_handover'], uc: ['by_player_id', 'redeem_code'], popularity: ['by_player_id', 'gift_friendship'],
   cars: ['gift_friendship', 'by_player_id'], xsuits: ['service_session', 'gift_friendship'], metro: ['in_match'],
   services: ['service_session', 'file'], conqueror: ['service_session'],
 };
+/** Sections the admin added use the delivery set on the section. */
+const deliveryFor = (k: string): Delivery[] =>
+  (builtInDelivery as Record<string, Delivery[]>)[k] ?? [(sectionFor(k)?.delivery ?? 'by_player_id') as Delivery];
 /** Categories sold in units (packages with stock) by default. */
-const packageByDefault: CategoryKey[] = ['uc', 'popularity'];
+const packageByDefault: string[] = ['uc', 'popularity'];
 
 function NewListing() {
-  const [cat, setCat] = useState<CategoryKey>('accounts');
+  const [cat, setCat] = useState<SectionKey>('accounts');
+  const { data: sectionList } = useSections();
+  const catSubs = sectionList.find((s) => s.key === cat)?.subs;
+  const subsHere = catSubs && catSubs.length ? catSubs : undefined;
   // Kept private with the listing: buyers only see this account's past sales and disputes on Inzal.
   const [gamePlayerId, setGamePlayerId] = useState('');
   const [delivery, setDelivery] = useState<Delivery>('account_handover');
@@ -56,8 +64,8 @@ function NewListing() {
   const [listingType, setListingType] = useState<'single' | 'package'>('single');
   const [stock, setStock] = useState('');
   const [createdId, setCreatedId] = useState<string | null>(null);
-  const pickCategory = (k: CategoryKey) => {
-    setCat(k); setSubcategory(null); setDelivery(deliveryOptions[k][0]); setListingType(packageByDefault.includes(k) ? 'package' : 'single');
+  const pickCategory = (k: SectionKey) => {
+    setCat(k); setSubcategory(null); setDelivery(deliveryFor(k)[0]); setListingType(packageByDefault.includes(k) ? 'package' : 'single');
   };
   const [rank, setRank] = useState<Rank>('conqueror');
   const { profile } = useAuth();
@@ -121,7 +129,7 @@ function NewListing() {
     if (!source || !isLive) return;
     fetchListingForEdit(source).then((d) => {
       if (!d) return;
-      const k = categoryKeyFor(d.category?.slug); if (k) setCat(k);
+      const k = sectionKeyFor(d.category?.slug) ?? d.category?.slug; if (k) setCat(k);
       if (d.delivery_method) setDelivery(d.delivery_method as Delivery);
       if (d.listing_type) setListingType(d.listing_type);
       setStock(d.stock != null ? String(d.stock) : '');
@@ -184,11 +192,6 @@ function NewListing() {
     setPhotos((p) => [...p, ...picked].slice(0, MAX_LISTING_PHOTOS - existing.photos - fromTg));
   };
 
-  // Home grid keys map to database category slugs.
-  const slugFor: Record<CategoryKey, string> = {
-    accounts: 'accounts', uc: 'uc', popularity: 'popularity', cars: 'cars', services: 'services',
-    conqueror: 'conqueror', metro: 'metro', xsuits: 'x-suits',
-  };
 
   const publish = async () => {
     if (!isLive) return;
@@ -204,7 +207,7 @@ function NewListing() {
     const pid = gamePlayerId.replace(/\s/g, '');
     if (cat === 'accounts' && !firstLink) { setError('اختر طريقة التأسيس (أول ربط أُنشئ به الحساب). هذا يحمي المشتري من الاسترجاع.'); return; }
     if (cat === 'accounts' && !/^\d{5,15}$/.test(pid)) { setError('أدخل معرّف اللاعب (ID) للحساب (أرقام فقط، من 5 إلى 15 رقماً). لا يظهر للمشترين.'); return; }
-    const subs = subTypes[cat];
+    const subs = subsHere;
     if (subs && (!subcategory || !subs.some((t) => t.key === subcategory))) { setError(`اختر النوع داخل القسم: ${subs.map((t) => t.label).join('، ')}.`); return; }
     const ucPack = cat === 'uc' && (subcategory === 'uc_topup' || subcategory === 'uc_code');
     if (ucPack && !(Number(ucAmount) >= 10)) { setError('أدخل كمية الشدات بالأرقام (مثلاً 660).'); return; }
@@ -234,7 +237,7 @@ function NewListing() {
           vehicles: Number(vehicles) || 0, rares, firstLink,
         } : undefined,
         photos, videoUrl: videoUrl.trim(),
-        subcategory: subTypes[cat] && subcategory ? subcategory : undefined,
+        subcategory: subsHere && subcategory ? subcategory : undefined,
         subOption: subcategory && subOptions[subcategory] ? subOption : null,
         ucAmount: cat === 'uc' && (subcategory === 'uc_topup' || subcategory === 'uc_code') ? Math.floor(Number(ucAmount)) : null,
         deliveryMethod: delivery, listingType, stock: listingType === 'package' && stock.trim() ? Math.floor(Number(stock)) : null,
@@ -247,7 +250,7 @@ function NewListing() {
       };
       let target = editId ?? createdId;
       if (target) await updateListing(target, { ...fields, hasCover: target === editId ? existing.cover : false });
-      else target = await createListing({ storeId: profile.store_id, categorySlug: slugFor[cat], ...fields }, setCreatedId);
+      else target = await createListing({ storeId: profile.store_id, categorySlug: slugOf(cat), ...fields }, setCreatedId);
       if (tgDraft && !draftAttached && target) { await attachListingDraft(tgDraft.id, target); setDraftAttached(true); }
       router.back();
     } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
@@ -260,32 +263,33 @@ function NewListing() {
       <Label size={15} weight="heavy" style={{ marginBottom: space(3) }}>{ar.newListing.category}</Label>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -space(4) }}
         contentContainerStyle={{ gap: space(2), paddingHorizontal: space(4) }}>
-        {categoryOrder.map((k) => (
+        {sectionList.filter((s) => s.open || s.key === cat).map(({ key: k, ...s }) => (
           <Pressable key={k} accessibilityRole="radio" accessibilityState={{ selected: cat === k }} onPress={editId ? undefined : () => pickCategory(k)}>
             <Card active={cat === k} style={[styles.cat, !!editId && cat !== k && { opacity: 0.35 }]}>
-              <Image source={categoryIcons[k]} style={{ width: 44, height: 44 }} contentFit="contain" />
-              <Label size={12} weight="bold" align="center">{ar.categories[k]}</Label>
+              <Image source={sectionIcon({ key: k, iconPath: s.iconPath })} style={{ width: 44, height: 44 }} contentFit="contain" />
+              <Label size={12} weight="bold" align="center">{s.name}</Label>
             </Card>
           </Pressable>
         ))}
       </ScrollView>
 
       <View style={{ gap: space(4), marginTop: space(5) }}>
-        {subTypes[cat] && (
+        {subsHere && (
           <View style={{ gap: space(2) }}>
             <Label size={15} weight="heavy">{cat === 'popularity' ? 'نوع الشعبية' : 'النوع داخل القسم'}</Label>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
-              {subTypes[cat]!.map((t) => (
+              {subsHere.map((t) => (
                 <Pressable key={t.key} accessibilityRole="radio" accessibilityState={{ selected: subcategory === t.key }}
                   accessibilityLabel={t.label} onPress={() => { setSubcategory(t.key); if (t.key !== subcategory) setSubOption(null); }} style={{ flexBasis: '30%', flexGrow: 1 }}>
                   <Card active={subcategory === t.key} style={styles.type}>
-                    <Ionicons name={t.icon as never} size={22} color={subcategory === t.key ? colors.gold : colors.textSoft} />
+                    {subImage(t) ? <Image source={subImage(t)!} style={{ width: 28, height: 28 }} contentFit="contain" />
+                      : <Ionicons name={t.icon as never} size={22} color={subcategory === t.key ? colors.gold : colors.textSoft} />}
                     <Label size={12} weight="bold" align="center" numberOfLines={2}>{t.label}</Label>
                   </Card>
                 </Pressable>
               ))}
             </View>
-            {subTypes[cat]!.find((t) => t.key === subcategory)?.hint && <Label size={12} color={colors.gold}>{subTypes[cat]!.find((t) => t.key === subcategory)!.hint}</Label>}
+            {subsHere.find((t) => t.key === subcategory)?.hint && <Label size={12} color={colors.gold}>{subsHere.find((t) => t.key === subcategory)!.hint}</Label>}
             {cat === 'uc' && (subcategory === 'uc_topup' || subcategory === 'uc_code') && (
               <Field label="كمية الشدات" icon="logo-usd" keyboardType="number-pad" value={ucAmount}
                 onChangeText={(t) => setUcAmount(t.replace(/\D/g, '').slice(0, 6))} placeholder="مثلاً 660" />
@@ -435,7 +439,7 @@ function NewListing() {
         <Card style={{ gap: space(3) }}>
           <Label size={15} weight="heavy">{ar.newListing.delivery}</Label>
           <View style={styles.wrap}>
-            {deliveryOptions[cat].map((d) => <Chip key={d} label={deliveryNames[d]} active={delivery === d} onPress={() => setDelivery(d)} />)}
+            {deliveryFor(cat).map((d) => <Chip key={d} label={deliveryNames[d]} active={delivery === d} onPress={() => setDelivery(d)} />)}
           </View>
           {cat !== 'accounts' && (
             <>

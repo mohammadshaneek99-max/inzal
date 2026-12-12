@@ -4,7 +4,7 @@ import { isLive, supabase } from '../lib/supabase';
 import { publicUrl, uploadFile, type Picked } from '../lib/upload';
 import { parseVideoUrl, type VideoLink } from '../lib/videoLinks';
 import * as mock from './mock';
-import type { CategoryKey, ChatMessage, Conversation, LedgerItem, OrderRow, OrderStatus, Rank } from './mock';
+import type { ChatMessage, Conversation, LedgerItem, OrderRow, OrderStatus, Rank } from './mock';
 import { metroImage, type MetroRarity, type MetroStash, type MetroVariant, type WeaponClass } from './metro';
 import { categoryKeyFor, categorySlug, dbSort, hasAccountFilters, toDbFilters, type CatalogFilters, type PopularityType } from './filters';
 
@@ -86,7 +86,7 @@ export type CatalogItem = ListingCardData & {
   metro?: MetroSummary | null;
 };
 
-export async function searchCatalog(key: CategoryKey, f: CatalogFilters, offset = 0, limit = 20): Promise<CatalogItem[]> {
+export async function searchCatalog(key: string, f: CatalogFilters, offset = 0, limit = 20): Promise<CatalogItem[]> {
   const withAccount = hasAccountFilters(key);
   if (!isLive) {
     if (offset > 0) return [];
@@ -100,7 +100,8 @@ export async function searchCatalog(key: CategoryKey, f: CatalogFilters, offset 
     }
     return [];
   }
-  const cat = await categoryId(categorySlug[key]);
+  const slug = (categorySlug as Record<string, string>)[key] ?? key;
+  const cat = await categoryId(slug);
   if (cat == null) return [];
   const { data, error } = await db().rpc('search_listings', {
     p_category: cat, p_filters: toDbFilters(f, withAccount), p_sort: dbSort[f.sort], p_limit: limit, p_offset: offset,
@@ -115,7 +116,7 @@ export async function searchCatalog(key: CategoryKey, f: CatalogFilters, offset 
   }
   return (data ?? []).map((r: Record<string, any>) => ({
     ownershipVerified: verified.has(r.listing_id),
-    id: r.listing_id, title: r.title, price: Number(r.price_usdt), image: mediaUrl(r.cover_path, categorySlug[key]),
+    id: r.listing_id, title: r.title, price: Number(r.price_usdt), image: mediaUrl(r.cover_path, slug),
     href: `/listing/${r.listing_id}`, storeName: r.store_name, storeVerified: !!r.store_verified,
     rating: Number(r.store_rating ?? 0), reviews: r.store_reviews ?? 0, instant: !!r.instant, endsAt: null,
     subcategory: (r.subcategory ?? null) as PopularityType | null,
@@ -1959,6 +1960,34 @@ export async function fetchAdminCategories(): Promise<AdminCategory[]> {
   }));
 }
 export const adminSetCategoryActive = (slug: string, active: boolean) => rpc('admin_set_category_active', { p_slug: slug, p_active: active });
+
+/** Sections with every sub-section, hidden ones included, for the admin's editor. */
+export type AdminSub = { key: string; label: string; icon: string | null; imagePath: string | null; hint: string | null; active: boolean };
+export type AdminSection = { slug: string; name: string; iconPath: string | null; hint: string | null; active: boolean; onHome: boolean; delivery: string; subs: AdminSub[] };
+export async function adminFetchSections(): Promise<AdminSection[]> {
+  const [{ data: cats, error }, { data: subs, error: e2 }] = await Promise.all([
+    db().from('categories').select('id, slug, name_ar, icon_path, hint, is_active, show_on_home, default_delivery, sort_order').order('sort_order'),
+    db().from('subcategories').select('category_id, key, label, icon, image_path, hint, is_active, sort_order').order('sort_order'),
+  ]);
+  if (error) throw error;
+  if (e2) throw e2;
+  return (cats ?? []).map((c: Record<string, any>) => ({
+    slug: c.slug, name: c.name_ar, iconPath: c.icon_path ?? null, hint: c.hint ?? null, active: !!c.is_active,
+    onHome: c.show_on_home !== false, delivery: c.default_delivery,
+    subs: (subs ?? []).filter((s: Record<string, any>) => s.category_id === c.id).map((s: Record<string, any>) => ({
+      key: s.key, label: s.label, icon: s.icon ?? null, imagePath: s.image_path ?? null, hint: s.hint ?? null, active: !!s.is_active,
+    })),
+  }));
+}
+export const adminSaveSection = (s: { slug: string; name: string; iconPath: string | null; hint: string | null; onHome: boolean }) =>
+  rpc('admin_save_section', { p_slug: s.slug, p_name: s.name, p_icon_path: s.iconPath, p_hint: s.hint, p_show_on_home: s.onHome });
+export const adminCreateSection = (name: string, slug: string, delivery: string) =>
+  rpc('admin_create_section', { p_name: name, p_slug: slug, p_delivery: delivery });
+export const adminReorderSections = (slugs: string[]) => rpc('admin_reorder_sections', { p_slugs: slugs });
+export const adminSaveSubsection = (slug: string, t: AdminSub) => rpc('admin_save_subsection', {
+  p_slug: slug, p_key: t.key, p_label: t.label, p_icon: t.icon, p_image_path: t.imagePath, p_hint: t.hint, p_active: t.active,
+});
+export const adminReorderSubsections = (slug: string, keys: string[]) => rpc('admin_reorder_subsections', { p_slug: slug, p_keys: keys });
 /** A fraud report only flags the order. Freezing the reported account is the admin's decision. */
 export const adminSetFraudFreeze = (orderId: string, frozen: boolean) => rpc('admin_set_fraud_freeze', { p_order: orderId, p_frozen: frozen });
 export async function fetchFraudFreezeState(orderId: string): Promise<boolean> {
@@ -2568,14 +2597,14 @@ export const adminSetStaff = (userId: string, sections: string[]) => rpc('admin_
 // ---------------------------------------------------------------------------
 export type SectionStatus = { open: boolean; onHome: boolean };
 /** Each home section's status from the database; a section missing from the answer counts as open. */
-export async function fetchSectionStatus(): Promise<Partial<Record<CategoryKey, SectionStatus>>> {
+export async function fetchSectionStatus(): Promise<Partial<Record<string, SectionStatus>>> {
   if (!isLive) return {};
   const { data, error } = await db().from('categories').select('slug, is_active, show_on_home');
   if (error) throw error;
-  const out: Partial<Record<CategoryKey, SectionStatus>> = {};
+  const out: Partial<Record<string, SectionStatus>> = {};
   for (const c of data ?? []) {
-    const k = categoryKeyFor(c.slug);
-    if (k) out[k] = { open: !!c.is_active, onHome: !!c.is_active && c.show_on_home !== false };
+    const k = categoryKeyFor(c.slug) ?? c.slug;
+    out[k] = { open: !!c.is_active, onHome: !!c.is_active && c.show_on_home !== false };
   }
   return out;
 }

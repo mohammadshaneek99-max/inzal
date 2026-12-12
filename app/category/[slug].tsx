@@ -9,9 +9,11 @@ import { Card, Label, Num, Screen, ScreenHeader, Tap } from '../../src/component
 import { SearchBox } from '../../src/components/SearchBox';
 import { fetchActiveSeason, fetchRareItems, fetchSectionStatus, searchCatalog, type CatalogItem, type RareItem } from '../../src/data/api';
 import {
-  activeFilterCount, categoryKeyFor, categorySlug, subOptions, emptyFilters, hasAccountFilters, sorts, subTypes, type CatalogFilters,
+  activeFilterCount, subOptions, emptyFilters, hasAccountFilters, sorts, type CatalogFilters,
 } from '../../src/data/filters';
-import { type CategoryKey } from '../../src/data/mock';
+import { sectionFor, sectionKeyFor, slugOf, subImage, type SectionKey } from '../../src/data/sections';
+import { useSections } from '../../src/lib/useSections';
+import { Image } from 'expo-image';
 import { ar } from '../../src/i18n/ar';
 import { usePaged } from '../../src/lib/usePaged';
 import { useQuery } from '../../src/lib/useQuery';
@@ -36,18 +38,21 @@ function PopularityBattle() {
   );
 }
 
-function CategoryBrowse({ k }: { k: CategoryKey }) {
+function CategoryBrowse({ k }: { k: SectionKey }) {
   if (k === 'metro') return <MetroBrowse />;
   return <CategoryList k={k} />;
 }
 
-function CategoryList({ k }: { k: CategoryKey }) {
+function CategoryList({ k }: { k: SectionKey }) {
   useCurrency();
+  const { data: list } = useSections();
+  const section = list.find((s) => s.key === k) ?? sectionFor(k);
+  const subs = section?.subs.length ? section.subs : undefined;
   const accounts = hasAccountFilters(k);
   // `?sub=` opens straight on a sub-type (the Metro page links to «كونكر مترو» this way).
   const { sub } = useLocalSearchParams<{ sub?: string }>();
   const [filters, setFilters] = useState<CatalogFilters>(() =>
-    sub && subTypes[k]?.some((t) => t.key === sub) ? { ...emptyFilters, subcategory: sub } : emptyFilters);
+    sub && sectionFor(k)?.subs.some((t) => t.key === sub) ? { ...emptyFilters, subcategory: sub } : emptyFilters);
   const options = filters.subcategory ? subOptions[filters.subcategory] : undefined;
   const [sheet, setSheet] = useState(false);
   // Search waits for a short pause in typing instead of querying on every key.
@@ -65,7 +70,7 @@ function CategoryList({ k }: { k: CategoryKey }) {
 
   return (
     <Screen>
-      <ScreenHeader title={k === 'popularity' ? ar.popularity.title : ar.categories[k]} />
+      <ScreenHeader title={k === 'popularity' ? ar.popularity.title : section?.name ?? ''} />
 
       {closed && (
         <Card style={styles.banner}>
@@ -77,16 +82,19 @@ function CategoryList({ k }: { k: CategoryKey }) {
         </Card>
       )}
       {k === 'popularity' && <PopularityBattle />}
-      {subTypes[k] && (
+      {section?.hint && <Label size={13} color={colors.textSoft} style={{ marginBottom: space(2) }}>{section.hint}</Label>}
+      {subs && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -space(4) }}
           contentContainerStyle={[styles.types, { paddingHorizontal: space(4) }]} accessibilityRole="tablist">
-          {[{ key: undefined, label: 'الكل', icon: 'apps' }, ...subTypes[k]!].map((t) => {
+          {[{ key: undefined, label: 'الكل', icon: 'apps', imagePath: null }, ...subs].map((t) => {
             const on = filters.subcategory === t.key;
+            const pic = t.key ? subImage(t) : null;
             return (
               <Pressable key={t.label} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={t.label}
                 onPress={() => setFilters((f) => ({ ...f, subcategory: t.key, subOption: undefined }))}
                 style={[styles.type, on && styles.typeOn]}>
-                <Ionicons name={t.icon as never} size={20} color={on ? colors.gold : colors.textSoft} />
+                {pic ? <Image source={pic} style={{ width: 26, height: 26 }} contentFit="contain" />
+                  : <Ionicons name={t.icon as never} size={20} color={on ? colors.gold : colors.textSoft} />}
                 <Label size={12} weight="bold" color={on ? colors.text : colors.textSoft} align="center" numberOfLines={2}>{t.label}</Label>
                 {t.key === 'planes' && <Label size={10} weight="bold" color={colors.gold}>دعم فوري</Label>}
               </Pressable>
@@ -111,7 +119,7 @@ function CategoryList({ k }: { k: CategoryKey }) {
         </Card>
       )}
 
-      <SearchBox value={qInput} onChangeText={setQInput} category={categorySlug[k]}
+      <SearchBox value={qInput} onChangeText={setQInput} category={slugOf(k)}
         onSubmit={(t) => setFilters((f) => ({ ...f, q: t }))} onPick={(sg) => setFilters((f) => ({ ...f, q: sg.label }))}
         trailing={
           <Tap label={`الفلاتر${active ? `، ${active} مفعّلة` : ''}`} onPress={() => setSheet(true)} hitSlop={8} style={styles.filterBtn} scaleTo={0.85}>
@@ -174,7 +182,9 @@ function CategoryList({ k }: { k: CategoryKey }) {
 
 export default function CategoryScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
-  const k = categoryKeyFor(slug);
+  const { data: list, loading } = useSections();
+  const k = sectionKeyFor(slug) ?? (list.some((x) => x.slug === slug) ? slug : null);
+  if (!k && loading) return <Screen><ScreenHeader title="" /></Screen>;
   if (!k) {
     return <Screen><ScreenHeader title="" /><EmptyState text="القسم غير موجود" icon="help-circle-outline" /></Screen>;
   }

@@ -7,9 +7,10 @@ import { Card, IconButton, Label, Num, Pill, Rating, Screen, SectionTitle, Tap, 
 import { Avatar, storeLevel } from '../../src/components/Avatar';
 import { SearchBox } from '../../src/components/SearchBox';
 import { BannerStrip } from '../../src/components/BannerStrip';
-import { emptyWallet, fetchOffers, fetchSectionStatus, fetchTopStores, lastSeenText, fetchBalance, type ListingCardData } from '../../src/data/api';
+import { emptyWallet, fetchOffers, fetchTopStores, lastSeenText, fetchBalance, type ListingCardData } from '../../src/data/api';
 import { ListingCard } from '../../src/components/ListingCard';
-import { categoryIcons, categoryOrder, type CategoryKey } from '../../src/data/mock';
+import { sectionIcon, type Section } from '../../src/data/sections';
+import { useSections } from '../../src/lib/useSections';
 import { useAuth } from '../../src/lib/auth';
 import { isLive } from '../../src/lib/supabase';
 import { useQuery } from '../../src/lib/useQuery';
@@ -20,13 +21,13 @@ import { useCurrency } from '../../src/lib/currency';
 import { useNotifications } from '../../src/lib/notifications';
 import { useCart } from '../../src/lib/cart';
 
-function CategoryTile({ k }: { k: CategoryKey }) {
+function CategoryTile({ s }: { s: Section }) {
   return (
     <View style={styles.tileWrap}>
-      <Tap label={ar.categories[k]} onPress={() => router.push(`/category/${k}`)} scaleTo={0.93}>
+      <Tap label={s.name} onPress={() => router.push(`/category/${s.key}`)} scaleTo={0.93}>
         <Card style={styles.tile}>
-          <Image source={categoryIcons[k]} style={styles.tileIcon} contentFit="contain" accessibilityIgnoresInvertColors />
-          <Label size={14} weight="bold" align="center" numberOfLines={1}>{ar.categories[k]}</Label>
+          <Image source={sectionIcon(s)} style={styles.tileIcon} contentFit="contain" accessibilityIgnoresInvertColors />
+          <Label size={14} weight="bold" align="center" numberOfLines={1}>{s.name}</Label>
         </Card>
       </Tap>
     </View>
@@ -46,8 +47,8 @@ export default function Home() {
   const { data: offers, reload: reloadOffers, loading: offersLoading } = useQuery(fetchOffers, [] as ListingCardData[], [], { key: 'home:offers', disk: true });
   useFocusEffect(useCallback(() => { if (session) reloadWallet(); }, [session, reloadWallet]));
   // Sections the admin closed or took off the home screen don't show (unknown = shown).
-  const { data: sections, reload: reloadSections } = useQuery(fetchSectionStatus, {}, [], { key: 'home:sections', disk: true });
-  const tiles = categoryOrder.filter((k) => sections[k]?.onHome !== false);
+  const { data: sectionList, reload: reloadSections } = useSections();
+  const tiles = sectionList.filter((s) => s.onHome);
   const [search, setSearch] = useState('');
   const showBalance = !isLive || !!session;
   return (
@@ -90,7 +91,7 @@ export default function Home() {
       <BannerStrip />
 
       <View style={styles.grid}>
-        {tiles.map((k) => <CategoryTile key={k} k={k} />)}
+        {tiles.map((s) => <CategoryTile key={s.key} s={s} />)}
       </View>
 
       {stores.length === 0 && storesLoading && <View style={{ marginTop: space(6) }}><SkeletonRows count={3} /></View>}
