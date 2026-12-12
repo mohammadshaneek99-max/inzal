@@ -1,6 +1,6 @@
 import { Inter_700Bold } from '@expo-google-fonts/inter';
 import { IBMPlexSansArabic_400Regular, IBMPlexSansArabic_600SemiBold, IBMPlexSansArabic_700Bold, useFonts } from '@expo-google-fonts/ibm-plex-sans-arabic';
-import { router, Stack, type ErrorBoundaryProps } from 'expo-router';
+import { router, Stack, usePathname, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
@@ -18,6 +18,22 @@ import { PlayerGate } from '../src/components/PlayerSetup';
 import { loadTexts } from '../src/lib/texts';
 import { fetchSiteConfig } from '../src/lib/siteConfig';
 import { readSavedTheme, saveTheme, type ThemeColors } from '../src/themeBoot';
+import * as Updates from 'expo-updates';
+import { supabase } from '../src/lib/supabase';
+
+/** Records a screen crash (error text and where in the code), so it can be fixed without guessing. */
+async function reportCrash(error: Error | undefined, screen: string | null) {
+  try {
+    if (!supabase || !error) return;
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) return;
+    await supabase.from('client_errors').insert({
+      screen: (screen ?? '').slice(0, 200), message: String(error.message ?? error).slice(0, 600),
+      stack: String(error.stack ?? '').slice(0, 3000), platform: Platform.OS === 'ios' || Platform.OS === 'android' ? Platform.OS : 'web',
+      app_version: String(Updates.updateId ?? 'embedded').slice(0, 60),
+    });
+  } catch { /* reporting must never break the error screen */ }
+}
 
 // Keep the native (black) splash up until the fonts are in, then the animated one takes over.
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -69,7 +85,8 @@ function AuthGate({ children }: { children: React.ReactNode }) {
  * provider above it is what failed. The error text itself is never shown (it may hold internal detail).
  */
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
-  useEffect(() => { console.error('screen_error', error?.message); }, [error]);
+  const screen = usePathname();
+  useEffect(() => { console.error('screen_error', error?.message); reportCrash(error, screen); }, [error, screen]);
   const btn = { paddingVertical: 14, paddingHorizontal: 28, borderRadius: 999, alignItems: 'center' as const, minWidth: 200 };
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 14 }}>
