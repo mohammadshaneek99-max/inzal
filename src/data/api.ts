@@ -29,6 +29,13 @@ const storeImage = (s: { avatar_url?: string | null; owner?: { avatar_url?: stri
 };
 const STORE_PIC = 'avatar_url, owner:profiles!stores_owner_id_fkey(avatar_url)';
 
+/**
+ * A channel name used once. The realtime client hands back an existing channel for a name it already
+ * has, and adding listeners to one that is already open throws; that happened when the same chat or
+ * order was open twice (chat → order → the same chat again) and took the screen down.
+ */
+const uniqueTopic = (name: string) => `${name}:${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+
 function db() {
   if (!supabase) throw new Error('offline');
   return supabase;
@@ -712,7 +719,7 @@ export const markDelivered = (id: string, note: string, proof: string[] = []) =>
 /** Calls back whenever this order row changes (the other side accepted, delivered, disputed...). */
 export function subscribeOrder(orderId: string, onChange: () => void) {
   if (!supabase) return () => {};
-  const ch = supabase.channel(`order:${orderId}`)
+  const ch = supabase.channel(uniqueTopic(`order:${orderId}`))
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'orders', filter: `id=eq.${orderId}` }, onChange)
     .subscribe();
   return () => { supabase?.removeChannel(ch); };
@@ -788,9 +795,17 @@ export type ChatRow = Conversation & { kind: ChatKind; pinned: boolean; muted: b
 export async function fetchConversations(userId: string | undefined): Promise<ChatRow[]> {
   if (!isLive) return mock.conversations.map((c) => ({ ...c, kind: c.order ? 'order' : 'private', pinned: false, muted: false }));
   if (!userId) return [];
+  // Only chats I am part of (as buyer, or for my store). Admins can read every chat, but those are
+  // opened from the admin panel, not listed here as if they were theirs.
+  const [{ data: owned }, { data: member }] = await Promise.all([
+    db().from('stores').select('id').eq('owner_id', userId).maybeSingle(),
+    db().from('store_members').select('store_id').eq('user_id', userId).maybeSingle(),
+  ]);
+  const myStore = (owned?.id ?? member?.store_id ?? null) as string | null;
   const [{ data, error }, { data: prefs }] = await Promise.all([
     db().from('conversations')
       .select(`id, buyer_id, last_message_at, created_at, store:stores(name, owner_id, ${STORE_PIC}), buyer:profiles!conversations_buyer_id_fkey(display_name, avatar_url)`)
+      .or(myStore ? `buyer_id.eq.${userId},store_id.eq.${myStore}` : `buyer_id.eq.${userId}`)
       .order('last_message_at', { ascending: false, nullsFirst: false }).limit(60),
     db().from('conversation_prefs').select('conversation_id, pinned, muted, hidden_at'),
   ]);
@@ -976,7 +991,7 @@ export async function sendTeamMessage(storeId: string, body: string) {
 export const markTeamRead = () => (isLive ? rpc('mark_team_read', {}) : Promise.resolve());
 export function subscribeTeam(storeId: string, onNew: () => void) {
   if (!supabase) return () => {};
-  const ch = supabase.channel(`team:${storeId}`)
+  const ch = supabase.channel(uniqueTopic(`team:${storeId}`))
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'team_messages', filter: `store_id=eq.${storeId}` }, onNew)
     .subscribe();
   return () => { supabase?.removeChannel(ch); };
@@ -1046,9 +1061,15 @@ export async function fetchPeerRead(conversationId: string): Promise<string | nu
  */
 export function typingChannel(conversationId: string, me: string, onPeerTyping: () => void) {
   if (!supabase) return { ping: () => {}, close: () => {} };
-  const ch = supabase.channel(`typing:${conversationId}`, { config: { broadcast: { self: false } } })
-    .on('broadcast', { event: 'typing' }, (msg) => { if ((msg.payload as { u?: string })?.u !== me) onPeerTyping(); })
-    .subscribe();
+  // Both sides must share this name, so it cannot be made unique: if this chat is already open
+  // underneath (same name in use), typing is simply not shown in this second copy.
+  if (supabase.getChannels().some((c) => c.topic === `realtime:typing:${conversationId}`)) return { ping: () => {}, close: () => {} };
+  let ch: ReturnType<NonNullable<typeof supabase>['channel']>;
+  try {
+    ch = supabase.channel(`typing:${conversationId}`, { config: { broadcast: { self: false } } })
+      .on('broadcast', { event: 'typing' }, (msg) => { if ((msg.payload as { u?: string })?.u !== me) onPeerTyping(); })
+      .subscribe();
+  } catch { return { ping: () => {}, close: () => {} }; }
   let last = 0;
   return {
     ping: () => {
@@ -1063,7 +1084,7 @@ export function typingChannel(conversationId: string, me: string, onPeerTyping: 
 
 export function subscribeMessages(conversationId: string, onNew: () => void) {
   if (!supabase) return () => {};
-  const ch = supabase.channel(`messages:${conversationId}`)
+  const ch = supabase.channel(uniqueTopic(`messages:${conversationId}`))
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `conversation_id=eq.${conversationId}` }, onNew)
     .subscribe();
   return () => { supabase?.removeChannel(ch); };
@@ -1415,7 +1436,7 @@ export async function markNotificationsRead() {
 }
 export function subscribeNotifications(userId: string, onNew: () => void) {
   if (!supabase) return () => {};
-  const ch = supabase.channel(`notifications:${userId}`)
+  const ch = supabase.channel(uniqueTopic(`notifications:${userId}`))
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` }, onNew)
     .subscribe();
   return () => { supabase?.removeChannel(ch); };
@@ -1460,7 +1481,7 @@ export async function openLiveSupport(body: string): Promise<string | null> {
 /** Calls back on every new message in a support ticket (support replies arrive live). */
 export function subscribeTicket(ticketId: string, onNew: () => void) {
   if (!supabase) return () => {};
-  const ch = supabase.channel(`ticket:${ticketId}`)
+  const ch = supabase.channel(uniqueTopic(`ticket:${ticketId}`))
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'support_messages', filter: `ticket_id=eq.${ticketId}` }, onNew)
     .subscribe();
   return () => { supabase!.removeChannel(ch); };

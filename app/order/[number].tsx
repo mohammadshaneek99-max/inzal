@@ -311,8 +311,8 @@ function OrderScreen() {
 
       {/* The two things people look for first: the order's chat while it is open, the review once it is done. */}
       {o.conversationId && ['paid', 'accepted', 'delivered'].includes(o.status) && (
-        <Button label={o.isBuyer ? 'محادثة الطلب مع البائع' : 'محادثة الطلب مع المشتري'} icon="chatbubble-ellipses"
-          style={{ marginTop: space(3) }} onPress={() => router.push(`/chat/${o.conversationId}`)} />
+        <Button label={readOnly ? 'محادثة الطلب (عرض إداري)' : o.isBuyer ? 'محادثة الطلب مع البائع' : 'محادثة الطلب مع المشتري'} icon="chatbubble-ellipses"
+          style={{ marginTop: space(3) }} onPress={() => router.push(readOnly ? `/chat/${o.conversationId}?admin=1` : `/chat/${o.conversationId}`)} />
       )}
       {o.isBuyer && o.status === 'completed' && !o.reviewed && !justReviewed && (
         <ReviewCard orderId={o.id} onDone={() => { setJustReviewed(true); reload(); }} />
@@ -340,7 +340,7 @@ function OrderScreen() {
           )}
           {o.isSeller && o.sellerResponse && <Label size={12} color={colors.success}>وصل ردّك. سيتواصل معك «دعم إنزال» في المحادثة إن احتاج إلى شيء.</Label>}
           {o.conversationId && (
-            <Button label="فتح محادثة النزاع" icon="chatbubbles" variant="outline" onPress={() => router.push(`/chat/${o.conversationId}`)} />
+            <Button label="فتح محادثة النزاع" icon="chatbubbles" variant="outline" onPress={() => router.push(readOnly ? `/chat/${o.conversationId}?admin=1` : `/chat/${o.conversationId}`)} />
           )}
           {(o.isBuyer || o.isSeller) && (o.fraudReported
             ? <Label size={12} color={colors.warn}>يوجد بلاغ احتيال على هذا الطلب، والدعم يراجعه.</Label>
@@ -449,7 +449,7 @@ function OrderScreen() {
 
         {o.conversationId && !['paid', 'accepted', 'delivered'].includes(o.status) && (
           <Button label={o.status === 'disputed' ? 'محادثة الطلب مع «دعم إنزال»' : o.isBuyer ? ar.order.contact : 'تواصل مع المشتري'}
-            icon="chatbubble-ellipses" variant="outline" onPress={() => router.push(`/chat/${o.conversationId}`)} />
+            icon="chatbubble-ellipses" variant="outline" onPress={() => router.push(readOnly ? `/chat/${o.conversationId}?admin=1` : `/chat/${o.conversationId}`)} />
         )}
 
         {(o.isBuyer && o.status === 'paid') || lateForBuyer ? (
