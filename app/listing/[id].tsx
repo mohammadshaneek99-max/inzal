@@ -12,7 +12,7 @@ import { Button, Card, Label, Num, Pill, Screen, ScreenHeader, usd, VerifiedBadg
 import { ReportButton } from '../../src/components/ReportButton';
 import { askPushOnce } from '../../src/lib/push';
 import {
-  emptyWallet, fetchAdminListingHistory, firstLinkNames, isFavorite, lastSeenText, startConversation, toggleFavorite, type FirstLink, fetchListing, fetchListingHistory, fetchMyPlayerIdentity, fetchRareItems, recordListingView, type PlayerIdentity, fetchWallet, placeOrder, fetchSectionStatus,
+  emptyWallet, fetchAdminListingHistory, firstLinkNames, isFavorite, lastSeenText, startConversation, toggleFavorite, type FirstLink, fetchListing, fetchListingHistory, fetchMyPlayerIdentity, fetchRareItems, recordListingView, type PlayerIdentity, fetchBalance, placeOrder, fetchSectionStatus,
   type AdminListingHistory, type ListingDetail, type RareItem, fetchMyWorkStoreId,
 } from '../../src/data/api';
 import { categoryKeyFor, gunLabel, linkLabels, type LinkKind } from '../../src/data/filters';
@@ -198,7 +198,7 @@ function ListingScreen() {
   const { session, profile } = useAuth();
   const uid = session?.user.id;
   const { data: l, loading, reload: reloadListing } = useQuery<ListingDetail | null>(() => fetchListing(id), null, [id], { key: `listing:${id}` });
-  const { data: wallet, reload: reloadWallet } = useQuery(() => fetchWallet(uid), emptyWallet, [uid], { key: uid ? `wallet:${uid}` : null });
+  const { data: wallet, reload: reloadWallet } = useQuery(() => fetchBalance(uid), emptyWallet, [uid], { key: uid ? `balance:${uid}` : null });
   const [playerUid, setPlayerUid] = useState('');
   // The buyer's own locked PUBG ID fills in by itself; they can still type another (a gift).
   // A store assistant sees their store's products like the owner does (no buying).
@@ -275,7 +275,7 @@ function ListingScreen() {
       if (hint === 'insufficient_balance') {
         // Fresh balance, not the one captured when this screen rendered.
         reloadWallet();
-        const fresh = await fetchWallet(uid).catch(() => wallet);
+        const fresh = await fetchBalance(uid).catch(() => wallet);
         setShortBy(Math.max(0.01, Math.round((l.price * qty - fresh.available) * 100) / 100));
       } else {
         setError(errorText(e));

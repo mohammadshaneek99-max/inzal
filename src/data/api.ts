@@ -414,7 +414,22 @@ const ledgerTitles: Record<string, string> = {
   topup: 'شحن رصيد', agent_transfer: 'شحن رصيد', order_hold: 'شراء', order_refund: 'استرجاع مبلغ',
   order_release: 'إيراد بيع', adjustment: 'تسوية', pending_release: 'أرباح صُرفت', withdrawal_hold: 'طلب سحب',
   withdrawal_return: 'سحب مرفوض (أُعيد الرصيد)', withdrawal_fee: 'رسوم سحب', bond_claim: 'تعويض نزاع', fund_payout: 'تعويض من صندوق الحماية',
+  commission: 'عمولة المنصة', protection_fund: 'صندوق الحماية', bond_deposit: 'تأمين المتجر',
 };
+const ledgerItem = (r: { id: number | string; amount: number | string; kind: string; created_at: string }): LedgerItem => ({
+  id: String(r.id), title: ledgerTitles[r.kind] ?? 'حركة', when: ago(r.created_at), amount: Number(r.amount),
+  kind: Number(r.amount) > 0 ? 'topup' : 'purchase',
+});
+
+/** Every movement of the spendable balance, newest first, one page at a time. */
+export async function fetchLedger(userId: string | undefined, offset: number, limit: number): Promise<LedgerItem[]> {
+  if (!userId) return [];
+  if (!isLive) return offset === 0 ? mock.wallet.ledger : [];
+  const { data, error } = await db().from('wallet_ledger').select('id, amount, kind, created_at').eq('user_id', userId)
+    .eq('bucket', 'available').order('created_at', { ascending: false }).order('id', { ascending: false }).range(offset, offset + limit - 1);
+  if (error) throw error;
+  return (data ?? []).map(ledgerItem);
+}
 
 export type WalletView = { available: number; escrow: number; pending: number; withdrawing: number; ledger: LedgerItem[] };
 export const emptyWallet: WalletView = { available: 0, escrow: 0, pending: 0, withdrawing: 0, ledger: [] };
@@ -427,13 +442,10 @@ export async function fetchWallet(userId: string | undefined): Promise<WalletVie
   const [{ data: w, error }, { data: rows }] = await Promise.all([
     db().from('wallets').select('available, escrow, pending, withdrawing').eq('user_id', userId).maybeSingle(),
     db().from('wallet_ledger').select('id, amount, kind, bucket, created_at').eq('user_id', userId)
-      .eq('bucket', 'available').order('created_at', { ascending: false }).limit(20),
+      .eq('bucket', 'available').order('created_at', { ascending: false }).limit(5),
   ]);
   if (error) throw error;
-  const ledger: LedgerItem[] = (rows ?? []).map((r) => ({
-    id: String(r.id), title: ledgerTitles[r.kind] ?? 'حركة', when: ago(r.created_at), amount: Number(r.amount),
-    kind: Number(r.amount) > 0 ? 'topup' : 'purchase',
-  }));
+  const ledger: LedgerItem[] = (rows ?? []).map(ledgerItem);
   return {
     available: Number(w?.available ?? 0), escrow: Number(w?.escrow ?? 0), pending: Number(w?.pending ?? 0),
     withdrawing: Number(w?.withdrawing ?? 0), ledger,

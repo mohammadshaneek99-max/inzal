@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { EmptyState, LoadMore, requireAuth, Segmented } from '../src/components/kit';
 import { Card, Label, Num, Screen, ScreenHeader, money } from '../src/components/ui';
-import { fetchPaymentMethods, fetchTransactions, fetchWallet, emptyWallet, type PaymentMethod, type Transaction, type TxStatus } from '../src/data/api';
+import { fetchLedger, fetchPaymentMethods, fetchTransactions, type PaymentMethod, type Transaction, type TxStatus } from '../src/data/api';
 import { useAuth } from '../src/lib/auth';
 import { usePaged } from '../src/lib/usePaged';
 import { useQuery } from '../src/lib/useQuery';
@@ -54,7 +54,7 @@ function TransactionsScreen() {
   const [tab, setTab] = useState<Tab>('requests');
   const { items: txs, loading, hasMore, loadMore } = usePaged((offset, limit) => fetchTransactions(uid, offset, limit), [uid], (t) => `${t.kind}:${t.id}`, 20, true);
   const { data: methods } = useQuery(fetchPaymentMethods, [] as PaymentMethod[]);
-  const { data: wallet } = useQuery(() => fetchWallet(uid), emptyWallet, [uid]);
+  const ledger = usePaged((offset, limit) => fetchLedger(uid, offset, limit), [uid], (l) => l.id, 20);
   const pending = txs.filter((t) => t.status === 'pending').length;
 
   return (
@@ -67,15 +67,16 @@ function TransactionsScreen() {
           ? <EmptyState text="لا توجد طلبات شحن أو سحب بعد" icon="swap-vertical-outline" />
           : txs.map((t) => <TxRow key={t.id} t={t} methods={methods} />))}
         {tab === 'requests' && <LoadMore hasMore={hasMore} loading={loading && txs.length > 0} onPress={loadMore} />}
-        {tab === 'ledger' && (wallet.ledger.length === 0
-          ? <EmptyState text="لا توجد حركات بعد" />
-          : wallet.ledger.map((l) => (
+        {tab === 'ledger' && (ledger.items.length === 0 && !ledger.loading
+          ? <EmptyState text="لا توجد حركات بعد" icon="wallet-outline" />
+          : ledger.items.map((l) => (
             <Card key={l.id} style={styles.row}>
               <Label size={14} weight="bold" style={{ flex: 1 }}>{l.title}</Label>
               <Label size={12} color={colors.muted}>{l.when}</Label>
               <Num size={15} color={l.amount > 0 ? colors.success : colors.danger}>{money(l.amount, true)}</Num>
             </Card>
           )))}
+        {tab === 'ledger' && <LoadMore hasMore={ledger.hasMore} loading={ledger.loading && ledger.items.length > 0} onPress={ledger.loadMore} />}
       </View>
     </Screen>
   );

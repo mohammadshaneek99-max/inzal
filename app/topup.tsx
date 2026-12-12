@@ -156,7 +156,7 @@ function CliqForm({ deposit }: { deposit: CliqDeposit }) {
     return (
       <Card style={[styles.addressCard, { alignItems: 'center' }]}>
         <Ionicons name="time-outline" size={36} color={colors.gold} />
-        <Label size={15} weight="heavy" align="center">الشحن عبر كليك يُفعَّل قريباً</Label>
+        <Label size={15} weight="heavy" align="center">الشحن عبر كليك غير متاح حالياً</Label>
         <Label size={13} color={colors.muted} align="center">إلى ذلك الحين يمكنك الشحن بـ USDT</Label>
       </Card>
     );
@@ -508,7 +508,7 @@ function Topup() {
         <Card style={styles.returnCard}>
           <Ionicons name="cart-outline" size={22} color={colors.gold} />
           <View style={{ flex: 1, gap: 2 }}>
-            <Label size={14} weight="bold">{need ? `ناقصك \u2066$${need}\u2069 لإكمال طلبك` : 'اشحن وأكمل طلبك'}</Label>
+            <Label size={14} weight="bold">{Number(need) > 0 ? `ينقصك \u2066$${Number(need).toFixed(2)}\u2069 لإكمال طلبك` : 'اشحن وأكمل طلبك'}</Label>
             <Label size={12} color={colors.textSoft}>المنتج غير محجوز. عند وصول الرصيد عُد واضغط «شراء».</Label>
           </View>
           <Button size="sm" label="العودة إلى المنتج" onPress={goBack} />
@@ -576,7 +576,7 @@ function Topup() {
 
       <Card style={{ gap: space(3), marginTop: space(5) }}>
         <Label size={15} weight="heavy">طرق الشحن والعمولات</Label>
-        {methods.filter((m) => m.active).map((m) => (
+        {methods.filter((m) => m.active && m.topup).map((m) => (
           <View key={m.key} style={[styles.feeRow, !m.active && { opacity: 0.5 }]}>
             <View style={{ flex: 1, gap: 2 }}>
               <Label size={14} weight="bold">{m.name}</Label>

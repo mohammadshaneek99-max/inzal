@@ -6,7 +6,7 @@ import { ConfirmDialog, Field, requireAuth } from '../src/components/kit';
 import { Button, Card, Label, Num, Screen, ScreenHeader, usd } from '../src/components/ui';
 import {
   fetchMyVerification, type MyVerification,
-  emptyWallet, fetchPaymentMethods, fetchPayoutDestination, fetchWallet, quoteWithdrawal, requestWithdrawal,
+  emptyWallet, fetchPaymentMethods, fetchPayoutDestination, fetchBalance, quoteWithdrawal, requestWithdrawal,
   setPayoutDestination, type PaymentMethod, type WithdrawalQuote,
 } from '../src/data/api';
 import { ar } from '../src/i18n/ar';
@@ -33,7 +33,7 @@ function WithdrawScreen() {
   const { rates } = useCurrency();
   const jodRate = rates.JOD ?? null;
   const uid = session?.user.id;
-  const { data: wallet, reload: reloadWallet } = useQuery(() => fetchWallet(uid), emptyWallet, [uid]);
+  const { data: wallet, reload: reloadWallet } = useQuery(() => fetchBalance(uid), emptyWallet, [uid]);
   const { data: dest, reload: reloadDest } = useQuery(() => fetchPayoutDestination(uid), null as Awaited<ReturnType<typeof fetchPayoutDestination>>, [uid]);
   const { data: methods } = useQuery(fetchPaymentMethods, [] as PaymentMethod[]);
   const { data: verif } = useQuery(() => (uid ? fetchMyVerification() : Promise.resolve(null)), null as MyVerification, [uid]);
@@ -50,7 +50,7 @@ function WithdrawScreen() {
   const [asking, setAsking] = useState(false);
   const [done, setDone] = useState<{ amount: number; net: number; reference: string } | null>(null);
 
-  const value = Number(amount) || 0;
+  const value = Number(amount.replace(/[٫,]/g, '.')) || 0;
   const current = withdrawMethods.find((m) => m.key === (editing || !dest ? provider : dest.provider));
 
   // Ask the server for the exact fees whenever the amount settles.
@@ -85,6 +85,9 @@ function WithdrawScreen() {
         <View style={{ gap: space(4), marginTop: space(5) }}>
           <Label size={15} weight="heavy">أين تريد أن تستلم؟</Label>
           <View style={{ gap: space(2) }}>
+            {methods.length > 0 && withdrawMethods.length === 0 && (
+              <Label size={13} color={colors.muted} align="center">السحب غير متاح حالياً. رصيدك محفوظ.</Label>
+            )}
             {withdrawMethods.map((m) => (
               <Pressable key={m.key} accessibilityRole="radio" accessibilityState={{ selected: provider === m.key }} onPress={() => setProvider(m.key)}>
                 <Card active={provider === m.key} style={styles.method}>
@@ -114,7 +117,7 @@ function WithdrawScreen() {
               <Ionicons name="time-outline" size={16} color={colors.warn} />
               <Label size={12} color={colors.textSoft} style={{ flex: 1 }}>{ar.withdraw.addressHint}</Label>
             </View>
-            <Button label={busy ? '...' : 'حفظ وجهة السحب'} icon="save" onPress={busy ? undefined : () =>
+            <Button label={busy ? '...' : 'حفظ وجهة السحب'} icon="save" onPress={busy || address.trim().length < 2 ? undefined : () =>
               run(async () => { await setPayoutDestination(provider, address.trim()); await reloadDest(); setEditing(false); },
                 () => 'حُفظت وجهة السحب')} />
           </>}
@@ -148,7 +151,9 @@ function WithdrawScreen() {
           ) : (
           <>
           <View style={{ gap: space(2), marginTop: space(4) }}>
-            <Field label="كم تريد أن تسحب؟ (دولار)" icon="cash-outline" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder={`الحد الأدنى ${min}`} />
+            <Field label="كم تريد أن تسحب؟ (دولار)" icon="cash-outline" value={amount}
+              onChangeText={(t) => setAmount(t.replace(/[٫,]/g, '.').replace(/[^0-9.]/g, '').replace(/^(\d*\.\d{0,2}).*$/, '$1').slice(0, 9))}
+              keyboardType="decimal-pad" placeholder={`الحد الأدنى ${min}`} />
             <View style={styles.line}>
               <Label size={13} color={tooLow || tooHigh ? colors.danger : colors.muted}>{tooHigh ? 'المبلغ أكبر من رصيدك المتاح' : `الحد الأدنى للسحب \u2066$${min}\u2069`}</Label>
               {wallet.available >= min && (
@@ -208,7 +213,7 @@ function WithdrawScreen() {
           'السحب يتطلب توثيق الهوية',
           'من ليس لديه متجر: يلزمه طلب شراء مكتمل، ويسحب بالطريقة التي شحن بها',
           'لا سحب مع نزاع مفتوح على متجرك',
-          'للسحب حد يومي. والتاجر الذي يسحب بطريقة غير التي دفع بها أغلب زبائنه تُضاف عليه رسوم تظهر قبل التأكيد',
+          'التاجر الذي يسحب بطريقة غير التي دفع بها أغلب زبائنه تُضاف عليه رسوم تظهر قبل التأكيد',
           'الرصيد المحجوز والأرباح المعلّقة لا تُسحب إلى أن تُحرَّر (3 أيام على الأقل بعد اكتمال الطلب)',
         ].map((t) => (
           <View key={t} style={{ flexDirection: 'row', gap: space(2) }}>

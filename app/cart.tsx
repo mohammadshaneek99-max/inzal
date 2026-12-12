@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { EmptyState, Field } from '../src/components/kit';
 import { Button, Card, Label, Num, Screen, ScreenHeader, money, usd } from '../src/components/ui';
 import { askPushOnce } from '../src/lib/push';
-import { checkoutCart, emptyWallet, fetchCartListings, fetchSectionStatus, fetchWallet, mediaUrl, type CartListingState } from '../src/data/api';
+import { checkoutCart, emptyWallet, fetchCartListings, fetchSectionStatus, fetchBalance, mediaUrl, type CartListingState } from '../src/data/api';
 import { useAuth } from '../src/lib/auth';
 import { needsPlayerId, useCart, type CartLine } from '../src/lib/cart';
 import { useCurrency } from '../src/lib/currency';
@@ -36,7 +36,7 @@ export default function CartScreen() {
   const ids = cart.lines.map((l) => l.listingId);
   const { data: state, reload: reloadState, loading: stateLoading, error: stateError } = useQuery<Record<string, CartListingState>>(
     () => fetchCartListings(ids, uid), {}, [ids.join(','), uid]);
-  const { data: wallet, reload: reloadWallet } = useQuery(() => fetchWallet(uid), emptyWallet, [uid]);
+  const { data: wallet, reload: reloadWallet } = useQuery(() => fetchBalance(uid), emptyWallet, [uid]);
   const { data: sections, reload: reloadSections } = useQuery(fetchSectionStatus, {}, [], { key: 'home:sections', disk: true });
   const [needKyc, setNeedKyc] = useState(false);
   const [playerUid, setPlayerUid] = useState('');

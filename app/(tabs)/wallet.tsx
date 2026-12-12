@@ -12,6 +12,7 @@ import { useQuery } from '../../src/lib/useQuery';
 import { ar } from '../../src/i18n/ar';
 import { colors, radius, space } from '../../src/theme';
 import { useCurrency } from '../../src/lib/currency';
+import { daysAr } from '../../src/lib/arabic';
 
 function LedgerRow({ item }: { item: LedgerItem }) {
   const income = item.amount > 0;
@@ -19,7 +20,7 @@ function LedgerRow({ item }: { item: LedgerItem }) {
   return (
     <Card style={styles.row}>
       <View style={[styles.rowIcon, { backgroundColor: income ? colors.successSoft : colors.dangerSoft }]}>
-        <Ionicons name={income ? 'arrow-up' : 'cart'} size={18} color={tone} />
+        <Ionicons name={income ? 'arrow-down' : 'arrow-up'} size={18} color={tone} />
       </View>
       <View style={{ flex: 1 }}>
         <Label size={15} weight="bold">{item.title}</Label>
@@ -51,7 +52,7 @@ function Bucket({ icon, tone, title, amount, hint }: { icon: IconName; tone: str
 const shortDate = (iso: string) => {
   const d = new Date(iso);
   const days = Math.max(0, Math.ceil((d.getTime() - Date.now()) / 864e5));
-  return days <= 0 ? 'اليوم' : days === 1 ? 'بكرا' : `بعد ${days} أيام`;
+  return days <= 0 ? 'اليوم' : days === 1 ? 'غداً' : `بعد ${daysAr(days)}`;
 };
 
 export default function WalletScreen() {

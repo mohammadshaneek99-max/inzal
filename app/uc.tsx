@@ -5,7 +5,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { Chip, EmptyState, requireAuth } from '../src/components/kit';
 import { Card, CountingMoney, Label, Num, Screen, ScreenHeader, Tap, money } from '../src/components/ui';
 import { SkeletonRows } from '../src/components/Skeleton';
-import { emptyWallet, fetchMyPlayerIdentity, fetchUcOffers, fetchWallet, type PlayerIdentity, type UcOffer } from '../src/data/api';
+import { emptyWallet, fetchMyPlayerIdentity, fetchUcOffers, fetchBalance, type PlayerIdentity, type UcOffer } from '../src/data/api';
 import { useAuth } from '../src/lib/auth';
 import { useCurrency } from '../src/lib/currency';
 import { useQuery } from '../src/lib/useQuery';
@@ -22,7 +22,7 @@ function UcScreen() {
   const { session } = useAuth();
   const uid = session?.user.id;
   const [min, setMin] = useState(0);
-  const { data: wallet } = useQuery(() => fetchWallet(uid), emptyWallet, [uid]);
+  const { data: wallet } = useQuery(() => fetchBalance(uid), emptyWallet, [uid]);
   const { data: me } = useQuery(fetchMyPlayerIdentity, null as PlayerIdentity | null);
   const { data: offers, loading } = useQuery(() => fetchUcOffers(min), [] as UcOffer[], [min], { key: `uc:${min}` });
 
