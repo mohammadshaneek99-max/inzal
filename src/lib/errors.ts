@@ -96,6 +96,8 @@ const messages: Record<string, string> = {
   section_slug_taken: 'هذا الرابط مستخدم لقسم آخر. اختر غيره.',
   section_not_found: 'القسم غير موجود.',
   subsection_key_invalid: 'تعذّر حفظ القسم الفرعي. أعد المحاولة.',
+  banner_link_invalid: 'الرابط غير صحيح. للمنتج أو المتجر الصق رابطه من التطبيق، وللموقع يجب أن يبدأ بـ https://.',
+  banner_dates_invalid: 'تاريخ النهاية يجب أن يكون بعد البداية.',
   already_in_store: 'حسابك مرتبط بمتجر بالفعل.',
   draft_closed: 'هذه المسودة استُخدمت أو حُذفت.',
   draft_limit: 'لديك 30 مسودة. انشر بعضها أو احذفه قبل الإضافة.',

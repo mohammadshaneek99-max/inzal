@@ -1,7 +1,8 @@
 import { Image } from 'expo-image';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { adminListBanners, adminReviewBanner, adminStopBanner, type Banner } from '../../data/api';
+import { adminEditStoreBanner, adminListBanners, adminReviewBanner, adminStopBanner, type Banner } from '../../data/api';
+import { SiteBannersAdmin } from './SiteBannersAdmin';
 import { useQuery } from '../../lib/useQuery';
 import { colors, radius, space } from '../../theme';
 import { Chip, EmptyState, Field } from '../kit';
@@ -10,16 +11,20 @@ import { Act, type AdminAct } from './parts';
 
 /** Banner requests from stores: approve (runs from now for the asked days), refuse with a reason, or stop a running one. */
 export function BannersAdmin({ act }: { act: AdminAct }) {
-  const [status, setStatus] = useState<'pending' | 'approved'>('pending');
-  const { data: rows, reload } = useQuery(() => adminListBanners(status), [] as Banner[], [status]);
+  const [view, setView] = useState<'site' | 'pending' | 'approved'>('site');
+  const status = view === 'approved' ? 'approved' : 'pending';
+  const { data: rows, reload } = useQuery(() => (view === 'site' ? Promise.resolve([]) : adminListBanners(status)), [] as Banner[], [view]);
   return (
     <View style={{ gap: space(3) }}>
-      <View style={{ flexDirection: 'row', gap: space(2) }}>
-        <Chip label="بانتظار الموافقة" active={status === 'pending'} onPress={() => setStatus('pending')} />
-        <Chip label="معروضة الآن" active={status === 'approved'} onPress={() => setStatus('approved')} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
+        <Chip label="بنرات المنصة" active={view === 'site'} onPress={() => setView('site')} />
+        <Chip label="طلبات المتاجر" active={view === 'pending'} onPress={() => setView('pending')} />
+        <Chip label="إعلانات المتاجر المعروضة" active={view === 'approved'} onPress={() => setView('approved')} />
       </View>
+      {view === 'site' ? <SiteBannersAdmin act={act} /> : <>
       {rows.length === 0 && <EmptyState text={status === 'pending' ? 'لا توجد طلبات إعلانات' : 'لا توجد إعلانات معروضة'} icon="megaphone-outline" />}
       {rows.map((b) => <BannerRow key={b.id} b={b} act={act} onDone={reload} />)}
+      </>}
     </View>
   );
 }
@@ -27,11 +32,26 @@ export function BannersAdmin({ act }: { act: AdminAct }) {
 function BannerRow({ b, act, onDone }: { b: Banner; act: AdminAct; onDone: () => void }) {
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState('');
+  const [editing, setEditing] = useState(false);
+  const [title, setTitle] = useState(b.title);
+  const [subtitle, setSubtitle] = useState(b.subtitle ?? '');
   return (
     <Card style={{ gap: space(2) }}>
       <Image source={b.image} style={styles.img} contentFit="cover" />
-      <Label size={15} weight="heavy">{b.title}</Label>
-      {b.subtitle && <Label size={13} color={colors.textSoft}>{b.subtitle}</Label>}
+      {editing ? (
+        <View style={{ gap: space(2) }}>
+          <Field label="العنوان" value={title} onChangeText={setTitle} maxLength={60} />
+          <Field label="السطر الثاني (اختياري)" value={subtitle} onChangeText={setSubtitle} maxLength={100} />
+          <View style={styles.acts}>
+            <Act label="حفظ النص" tone="ok" onPress={title.trim().length >= 3
+              ? () => act(async () => { await adminEditStoreBanner(b.id, title.trim(), subtitle.trim() || null); setEditing(false); onDone(); }) : undefined} />
+            <Act label="تراجع" tone="plain" onPress={() => setEditing(false)} />
+          </View>
+        </View>
+      ) : <>
+        <Label size={15} weight="heavy">{b.title}</Label>
+        {b.subtitle && <Label size={13} color={colors.textSoft}>{b.subtitle}</Label>}
+      </>}
       <Label size={12} color={colors.muted}>
         {b.status === 'pending' ? `${b.storeName} • ${b.days} يوم • ${b.when}` : `${b.storeName} • حتى ${b.endsAt ? new Date(b.endsAt).toLocaleDateString('en-GB') : ''}`}
       </Label>
@@ -51,6 +71,7 @@ function BannerRow({ b, act, onDone }: { b: Banner; act: AdminAct; onDone: () =>
       )) : (
         <Act label="إيقاف الإعلان" tone="no" onPress={() => act(async () => { await adminStopBanner(b.id); onDone(); })} />
       )}
+      {!editing && <Act label="تعديل النص" tone="plain" onPress={() => setEditing(true)} />}
     </Card>
   );
 }

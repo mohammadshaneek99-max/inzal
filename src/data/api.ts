@@ -2423,6 +2423,34 @@ export async function adminListBanners(status: 'pending' | 'approved'): Promise<
 }
 export const adminReviewBanner = (id: string, approve: boolean, reason?: string) => rpc('admin_review_banner', { p_banner: id, p_approve: approve, p_reason: reason ?? null });
 export const adminStopBanner = (id: string) => rpc('admin_stop_banner', { p_banner: id });
+export const adminEditStoreBanner = (id: string, title: string, subtitle: string | null) =>
+  rpc('admin_edit_store_banner', { p_id: id, p_title: title, p_subtitle: subtitle });
+
+/** The platform's own home banners, made by the admin. */
+export type SiteBannerLink = 'none' | 'listing' | 'store' | 'section' | 'search' | 'url';
+export type SiteBanner = {
+  id: string; title: string | null; subtitle: string | null; imagePath: string; showText: boolean;
+  linkKind: SiteBannerLink; linkValue: string | null; active: boolean; startsAt: string | null; endsAt: string | null;
+};
+const toSiteBanner = (b: Record<string, any>): SiteBanner => ({
+  id: b.id, title: b.title ?? null, subtitle: b.subtitle ?? null, imagePath: b.image_path, showText: b.show_text !== false,
+  linkKind: b.link_kind, linkValue: b.link_value ?? null, active: !!b.is_active, startsAt: b.starts_at ?? null, endsAt: b.ends_at ?? null,
+});
+const SITE_BANNER_COLS = 'id, title, subtitle, image_path, show_text, link_kind, link_value, is_active, starts_at, ends_at';
+/** Running platform banners (people) or all of them (the admin's list), in the admin's order. */
+export async function fetchSiteBanners(): Promise<SiteBanner[]> {
+  if (!isLive) return [];
+  const { data, error } = await db().from('site_banners').select(SITE_BANNER_COLS).order('sort_order').limit(30);
+  if (error) throw error;
+  return (data ?? []).map(toSiteBanner);
+}
+export const siteBannerImage = (b: Pick<SiteBanner, 'imagePath'>) => mediaUrl(b.imagePath, 'banners');
+export const adminSaveSiteBanner = (b: Omit<SiteBanner, 'id'> & { id: string | null }) => rpc('admin_save_site_banner', {
+  p_id: b.id, p_title: b.title, p_subtitle: b.subtitle, p_image_path: b.imagePath, p_show_text: b.showText,
+  p_link_kind: b.linkKind, p_link_value: b.linkValue, p_active: b.active, p_starts_at: b.startsAt, p_ends_at: b.endsAt,
+});
+export const adminDeleteSiteBanner = (id: string) => rpc('admin_delete_site_banner', { p_id: id });
+export const adminReorderSiteBanners = (ids: string[]) => rpc('admin_reorder_site_banners', { p_ids: ids });
 
 // ---- Closing a store: the owner asks, the admin decides; the admin can also close or reopen any store.
 export type StoreCloseRequest = { status: 'pending' | 'approved' | 'rejected'; reason: string; note: string | null; createdAt: string };

@@ -1,8 +1,24 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
-import { fetchActiveBanners, type Banner } from '../data/api';
+import { Linking, ScrollView, StyleSheet, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
+import { fetchActiveBanners, fetchSiteBanners, siteBannerImage, type Banner, type SiteBanner } from '../data/api';
+import { sectionKeyFor } from '../data/sections';
+
+type Slide = { id: string; image: Banner['image']; title: string | null; subtitle: string | null; tag: string | null; open: (() => void) | null };
+
+/** Where a platform banner leads when tapped. */
+function openSite(b: SiteBanner): (() => void) | null {
+  const v = b.linkValue ?? '';
+  switch (b.linkKind) {
+    case 'listing': return () => router.push(`/listing/${v}`);
+    case 'store': return () => router.push(`/store/${v}`);
+    case 'section': return () => router.push(`/category/${sectionKeyFor(v) ?? v}`);
+    case 'search': return () => router.push({ pathname: '/search', params: { q: v } });
+    case 'url': return () => { Linking.openURL(v).catch(() => undefined); };
+    default: return null;
+  }
+}
 import { useQuery } from '../lib/useQuery';
 import { colors, radius, space } from '../theme';
 import { Label, Tap } from './ui';
@@ -12,7 +28,15 @@ import { Label, Tap } from './ui';
  * opens the product or the store. Hidden when nothing is running.
  */
 export function BannerStrip() {
-  const { data: banners } = useQuery(fetchActiveBanners, [] as Banner[], [], { key: 'home:banners', disk: true });
+  const { data: stores } = useQuery(fetchActiveBanners, [] as Banner[], [], { key: 'home:banners', disk: true });
+  const { data: site } = useQuery(fetchSiteBanners, [] as SiteBanner[], [], { key: 'home:site-banners', disk: true });
+  // The platform's own banners come first, in the admin's order, then running store ads.
+  const banners: Slide[] = [
+    ...site.map((b) => ({ id: `s-${b.id}`, image: siteBannerImage(b), title: b.showText ? b.title : null,
+      subtitle: b.showText ? b.subtitle : null, tag: null, open: openSite(b) })),
+    ...stores.map((b) => ({ id: b.id, image: b.image, title: b.title, subtitle: b.subtitle, tag: `${b.storeName} • إعلان`,
+      open: () => router.push(b.listingId ? `/listing/${b.listingId}` : `/store/${b.storeId}`) })),
+  ];
   const { width } = useWindowDimensions();
   const w = Math.min(width, 520) - space(8);
   const scroller = useRef<ScrollViewInstance>(null);
@@ -42,16 +66,17 @@ export function BannerStrip() {
         onScrollBeginDrag={() => { touching.current = true; }}
         onMomentumScrollEnd={(e) => { touching.current = false; setIndex(Math.round(Math.abs(e.nativeEvent.contentOffset.x) / step)); }}>
         {banners.map((b) => (
-          <Tap key={b.id} label={b.title} scaleTo={0.98}
-            onPress={() => router.push(b.listingId ? `/listing/${b.listingId}` : `/store/${b.storeId}`)}>
+          <Tap key={b.id} label={b.title ?? 'إعلان'} scaleTo={0.98} disabled={!b.open} onPress={b.open ?? (() => undefined)}>
             <View style={[styles.card, { width: w }]}>
               <Image source={b.image} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
-              <View style={styles.shade} />
-              <View style={styles.text}>
-                <Label size={17} weight="heavy" numberOfLines={1}>{b.title}</Label>
-                {b.subtitle && <Label size={12} color={colors.textSoft} numberOfLines={1}>{b.subtitle}</Label>}
-                <Label size={11} color={colors.gold}>{`${b.storeName} • إعلان`}</Label>
-              </View>
+              {(b.title || b.tag) && <View style={styles.shade} />}
+              {(b.title || b.tag) && (
+                <View style={styles.text}>
+                  {b.title && <Label size={17} weight="heavy" numberOfLines={1}>{b.title}</Label>}
+                  {b.subtitle && <Label size={12} color={colors.textSoft} numberOfLines={1}>{b.subtitle}</Label>}
+                  {b.tag && <Label size={11} color={colors.gold}>{b.tag}</Label>}
+                </View>
+              )}
             </View>
           </Tap>
         ))}
