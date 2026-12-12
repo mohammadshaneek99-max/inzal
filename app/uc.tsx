@@ -45,10 +45,16 @@ function UcScreen() {
       <Label size={12} color={colors.textSoft} style={{ marginTop: space(2) }}>
         تُشحن الشدات على معرّفك (ID). مبلغك محجوز لدى إنزال إلى أن تصلك الشدات وتؤكد.
       </Label>
+      {offers.length > 0 && wallet.available < Math.min(...offers.map((o) => o.price)) && (
+        <Tap label="اشحن رصيدك" onPress={() => router.push({ pathname: '/topup', params: { returnTo: '/uc' } })} style={styles.topup}>
+          <Ionicons name="add-circle-outline" size={18} color={colors.onPrimary} />
+          <Label size={13} weight="heavy" color={colors.onPrimary}>رصيدك لا يكفي لأي عرض. اشحن رصيدك</Label>
+        </Tap>
+      )}
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -space(4), marginTop: space(4) }}
         contentContainerStyle={{ paddingHorizontal: space(4), gap: space(2) }}>
-        {packs.map((p) => <Chip key={p} label={p === 0 ? 'كل الكميات' : `${p.toLocaleString('en-US')}+`} active={min === p} onPress={() => setMin(p)} />)}
+        {packs.map((p) => <Chip key={p} label={p === 0 ? 'كل الكميات' : `\u2066${p.toLocaleString('en-US')}+\u2069 شدة`} active={min === p} onPress={() => setMin(p)} />)}
       </ScrollView>
 
       <View style={{ gap: space(2), marginTop: space(4) }}>
@@ -77,7 +83,8 @@ function UcScreen() {
         ))}
       </View>
       {loading && offers.length === 0 && <SkeletonRows />}
-      {!loading && offers.length === 0 && <EmptyState text="لا توجد عروض شدات بهذه الكمية حالياً." icon="logo-usd" />}
+      {!loading && offers.length === 0 && <EmptyState text={min ? 'لا توجد عروض شدات بهذه الكمية حالياً.' : 'لا توجد عروض شدات حالياً. تُضاف العروض من المتاجر باستمرار.'} icon="logo-usd"
+        action={min ? 'كل الكميات' : undefined} onAction={min ? () => setMin(0) : undefined} />}
     </Screen>
   );
 }
@@ -87,6 +94,7 @@ const styles = StyleSheet.create({
   offer: { flexDirection: 'row', alignItems: 'center', gap: space(3), paddingVertical: space(3), borderRadius: radius.xl },
   uc: { width: 62, height: 62, borderRadius: 31, backgroundColor: colors.goldSoft, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  topup: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space(2), marginTop: space(3), height: 44, borderRadius: radius.pill, backgroundColor: colors.gold },
 });
 
 export default requireAuth(UcScreen, 'حوّل رصيدك إلى شدات');
