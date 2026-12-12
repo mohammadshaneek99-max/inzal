@@ -1,5 +1,5 @@
 import { useLocalSearchParams } from 'expo-router';
-import { View } from 'react-native';
+import { Linking, Pressable, View } from 'react-native';
 import { Card, Label, Screen, ScreenHeader } from '../../src/components/ui';
 import legal from '../../src/data/legal.json';
 import { colors, space } from '../../src/theme';
@@ -8,6 +8,7 @@ import { colors, space } from '../../src/theme';
 export default function LegalScreen() {
   const { doc } = useLocalSearchParams<{ doc: string }>();
   const d = doc === 'privacy' ? legal.privacy : legal.terms;
+  const url = `https://inzal.unimate.my/${doc === 'privacy' ? 'privacy' : 'terms'}`;
   return (
     <Screen>
       <ScreenHeader title={d.title} />
@@ -21,6 +22,9 @@ export default function LegalScreen() {
           </Card>
         ))}
       </View>
+      <Pressable accessibilityRole="link" onPress={() => Linking.openURL(url)} style={{ marginTop: space(4), alignSelf: 'center' }}>
+        <Label size={12} color={colors.muted}>{`النسخة المنشورة: ${url.replace('https://', '')}`}</Label>
+      </Pressable>
     </Screen>
   );
 }

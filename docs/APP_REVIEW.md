@@ -43,7 +43,10 @@ Sign in with Apple is offered next to Google sign-in.
   Contact info (name, email, phone if added) · Identifiers (user ID, device ID) · Financial info (payment and payout details, transaction history) ·
   User content (messages, photos, videos, identity documents) · Purchases · Usage data (IP for fraud prevention).
   Tracking: No.
-- Privacy policy URL and support URL: required — need a public web page (see owner decision).
+- Privacy policy URL: https://inzal.unimate.my/privacy
+- Support URL: https://inzal.unimate.my/support
+- Marketing URL (optional): https://inzal.unimate.my
+- Terms: https://inzal.unimate.my/terms · Account deletion page: https://inzal.unimate.my/delete-account
 - Export compliance: ITSAppUsesNonExemptEncryption = false is already set.
 
 ## 4. Open items that only the owner can decide
@@ -51,4 +54,3 @@ Sign in with Apple is offered next to Google sign-in.
 - Payment model risk (Guidelines 3.1.1 / 3.1.3): game accounts and UC are digital goods; Apple may ask for In-App Purchase.
 - Game publisher trademarks (Guideline 5.2): names and images of the game in listings and the app.
 - Sign in with Apple token revocation on account deletion needs the Sign in with Apple key.
-- Public privacy policy page.
