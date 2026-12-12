@@ -15,7 +15,7 @@ const topics = [
   { key: 'seller', label: 'متجري' }, { key: 'other', label: 'غير ذلك' },
 ];
 const statusPill: Record<Ticket['status'], { text: string; tone: 'gold' | 'success' | 'primary' }> = {
-  open: { text: 'بانتظار الدعم', tone: 'gold' }, answered: { text: 'وصل رد', tone: 'success' }, closed: { text: 'مسكّرة', tone: 'primary' },
+  open: { text: 'بانتظار الدعم', tone: 'gold' }, answered: { text: 'وصل رد', tone: 'success' }, closed: { text: 'مغلقة', tone: 'primary' },
 };
 
 function SupportScreen() {
@@ -44,9 +44,9 @@ function SupportScreen() {
         <Card style={{ gap: space(4) }}>
           <Label size={15} weight="heavy">تذكرة جديدة</Label>
           <View style={styles.wrap}>{topics.map((t) => <Chip key={t.key} label={t.label} active={topic === t.key} onPress={() => setTopic(t.key)} />)}</View>
-          <Field label="العنوان" value={subject} onChangeText={setSubject} maxLength={120} placeholder="ما المشكلة باختصار" />
+          <Field label="العنوان" value={subject} onChangeText={setSubject} maxLength={120} placeholder="ما المشكلة باختصار (4 أحرف على الأقل)" />
           {topic === 'order' && <Field label="رقم الطلب (إن وُجد)" value={order} onChangeText={setOrder} autoCapitalize="characters" placeholder="INZ-123456" />}
-          <Field label="التفاصيل" multiline value={body} onChangeText={setBody} placeholder="اشرح بالتفصيل" />
+          <Field label="التفاصيل" multiline value={body} onChangeText={setBody} placeholder="اشرح بالتفصيل (10 أحرف على الأقل)" maxLength={2000} />
           {error && <Label size={13} color={colors.danger}>{error}</Label>}
           <View style={{ flexDirection: 'row', gap: space(3) }}>
             <Button label={busy ? '...' : 'أرسل'} icon="send" style={{ flex: 2 }} onPress={busy || subject.trim().length < 4 || body.trim().length < 10 ? undefined : submit} />
@@ -93,7 +93,7 @@ function LiveSupport() {
         <View style={styles.live}><Ionicons name="headset" size={20} color={colors.primary} /></View>
         <View style={{ flex: 1 }}>
           <Label size={16} weight="heavy">تحدّث مع الدعم الآن</Label>
-          <Label size={12} color={colors.textSoft}>محادثة مباشرة، ويصلك الرد فوراً.</Label>
+          <Label size={12} color={colors.textSoft}>محادثة مباشرة مع فريق الدعم، ويصلك الرد هنا وفي الإشعارات.</Label>
         </View>
       </View>
       <Field multiline value={msg} onChangeText={setMsg} placeholder="ما الذي تحتاج إليه؟ (10 أحرف على الأقل)" />

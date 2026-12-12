@@ -31,13 +31,17 @@ function ApplyScreen() {
   useEffect(() => { if (app?.status === 'approved' && !profile?.store_id) refreshProfile(); }, [app?.status, profile?.store_id, refreshProfile]);
   const toggle = (k: string) => setPicked((p) => (p.includes(k) ? p.filter((x) => x !== k) : [...p, k]));
 
+  const cleanSlug = slug.trim().toLowerCase();
   const submit = async () => {
+    if (name.trim().length < 2) { setError('اكتب اسم المتجر (حرفان على الأقل).'); return; }
+    if (!/^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$/.test(cleanSlug)) { setError('رابط المتجر من 3 إلى 30 حرفاً: أحرف إنجليزية صغيرة وأرقام وشرطة (-) فقط.'); return; }
+    if (picked.length === 0) { setError('اختر ما تبيعه (نوع واحد على الأقل).'); return; }
     if (!isLive || !supabase) { setDone(true); return; }
     setBusy(true); setError(null);
     try {
       const contact = links.split(/\s+/).filter(Boolean).slice(0, 6);
       const { error: e } = await supabase.rpc('submit_store_application', {
-        p_store_name: name.trim(), p_slug: slug.trim().toLowerCase(), p_contact_links: contact,
+        p_store_name: name.trim(), p_slug: cleanSlug, p_contact_links: contact,
         p_sales_proof_paths: [], p_categories: picked, p_note: note.trim() || null, p_country: country,
       });
       if (e) throw e;
@@ -87,7 +91,7 @@ function ApplyScreen() {
   return (
     <Screen>
       <ScreenHeader title="افتح متجرك" />
-      <Label size={14} color={colors.textSoft}>فتح المتجر مجاني. تدفع عمولة على كل عملية بيع فقط.</Label>
+      <Label size={14} color={colors.textSoft}>فتح المتجر مجاني. تُخصم عمولة 10% من كل عملية بيع مكتملة فقط.</Label>
       {app?.status === 'rejected' && (
         <Card style={{ gap: space(1), marginTop: space(3), borderColor: colors.danger }}>
           <Label size={14} weight="heavy" color={colors.danger}>رُفض طلبك السابق</Label>
@@ -96,8 +100,9 @@ function ApplyScreen() {
         </Card>
       )}
       <View style={{ gap: space(4), marginTop: space(4) }}>
-        <Field label="اسم المتجر" icon="storefront-outline" value={name} onChangeText={setName} />
-        <Field label="رابط المتجر (أحرف إنجليزية)" icon="link-outline" autoCapitalize="none" value={slug} onChangeText={setSlug} placeholder="nakhba" />
+        <Field label="اسم المتجر" icon="storefront-outline" value={name} onChangeText={setName} maxLength={40} />
+        <Field label="رابط المتجر (أحرف إنجليزية)" icon="link-outline" autoCapitalize="none" value={slug}
+          onChangeText={(t) => setSlug(t.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '').slice(0, 30))} placeholder="nakhba" autoCorrect={false} />
         <Field label="روابط صفحاتك أو قناتك (اختياري)" icon="globe-outline" autoCapitalize="none" value={links} onChangeText={setLinks} />
         <Label size={14} weight="bold" color={colors.textSoft}>بلد المتجر</Label>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
@@ -115,7 +120,7 @@ function ApplyScreen() {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
           {storeKinds.map((k) => <Chip key={k.key} label={k.label} active={picked.includes(k.key)} onPress={() => toggle(k.key)} />)}
         </View>
-        <Field label="ملاحظات (اختياري)" multiline value={note} onChangeText={setNote} />
+        <Field label="ملاحظات (اختياري)" multiline value={note} onChangeText={setNote} maxLength={600} />
       </View>
       {error && <Label size={14} color={colors.danger} align="center" style={{ marginTop: space(3) }}>{error}</Label>}
       <Button label={busy ? '...' : 'إرسال الطلب'} icon="send" variant="gold" style={{ marginTop: space(5) }} onPress={busy ? undefined : submit} />
