@@ -91,7 +91,7 @@ function WithdrawScreen() {
                   <Ionicons name={m.channel === 'usdt' ? 'logo-usd' : 'phone-portrait-outline'} size={22} color={colors.icon} />
                   <View style={{ flex: 1, gap: 2 }}>
                     <Label size={15} weight="bold">{m.name}</Label>
-                    <Label size={12} color={colors.muted}>{`${feeText(m)} • الحد الأدنى للسحب $${m.withdrawMin}${m.eta ? ` • ${m.eta}` : ''}`}</Label>
+                    <Label size={12} color={colors.muted}>{`${feeText(m)} • الحد الأدنى للسحب \u2066$${m.withdrawMin}\u2069${m.eta ? ` • ${m.eta}` : ''}`}</Label>
                   </View>
                   <Ionicons name={provider === m.key ? 'radio-button-on' : 'radio-button-off'} size={20} color={provider === m.key ? colors.primaryBright : colors.muted} />
                 </Card>
@@ -157,7 +157,7 @@ function WithdrawScreen() {
           <View style={{ gap: space(2), marginTop: space(4) }}>
             <Field label="كم تريد أن تسحب؟ (دولار)" icon="cash-outline" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder={`الحد الأدنى ${min}`} />
             <View style={styles.line}>
-              <Label size={13} color={tooLow || tooHigh ? colors.danger : colors.muted}>{tooHigh ? 'المبلغ أكبر من رصيدك المتاح' : `الحد الأدنى للسحب $${min}`}</Label>
+              <Label size={13} color={tooLow || tooHigh ? colors.danger : colors.muted}>{tooHigh ? 'المبلغ أكبر من رصيدك المتاح' : `الحد الأدنى للسحب \u2066$${min}\u2069`}</Label>
               {wallet.available >= min && (
                 <Pressable accessibilityRole="button" onPress={() => setAmount(String(Math.floor(wallet.available * 100) / 100))} hitSlop={6}>
                   <Label size={13} weight="bold" color={colors.primaryBright}>سحب الكل</Label>
@@ -210,7 +210,7 @@ function WithdrawScreen() {
       <Card style={{ gap: space(2), marginTop: space(6) }}>
         <Label size={14} weight="heavy">شروط السحب</Label>
         {[
-          `الحد الأدنى $${min}، وطلب سحب واحد مفتوح في الوقت نفسه`,
+          `الحد الأدنى \u2066$${min}\u2069، وطلب سحب واحد مفتوح في الوقت نفسه`,
           'السحب يتطلب توثيق الهوية',
           'من ليس لديه متجر: يلزمه طلب شراء مكتمل، ويسحب بالطريقة التي شحن بها',
           'لا سحب مع نزاع مفتوح على متجرك',

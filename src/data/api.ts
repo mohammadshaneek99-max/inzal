@@ -1101,6 +1101,9 @@ function describeNotification(kind: string, p: Record<string, any>): { title: st
     return { title: p.status === 'opened' ? 'فُتح نزاع' : 'تحديث على النزاع', body: `الطلب ${p.number ?? ''}`, href: order };
     case 'new_message': return { title: 'رسالة جديدة', body: 'لديك رسالة جديدة في المحادثات.', href: p?.conversation_id ? `/chat/${p.conversation_id}` : null };
     case 'topup_update': return { title: p.status === 'confirmed' ? 'أُضيف الرصيد' : p.status === 'rejected' ? 'رُفض طلب الشحن' : 'طلب شحن', body: p.reference ?? '', href: '/transactions' };
+    case 'application_review': return { title: 'طلب فتح متجر جديد للمراجعة', body: '', href: '/admin' };
+    case 'verification_review': return { title: 'طلب توثيق هوية جديد للمراجعة', body: '', href: '/admin' };
+    case 'report_review': return { title: 'بلاغ جديد للمراجعة', body: '', href: '/admin' };
     case 'withdrawal_review': return {
       title: 'طلب سحب للمراجعة',
       body: `${p.reference ?? ''} • $${p.amount ?? ''}${p.new_destination ? ' • تنبيه: وجهة السحب جديدة، تأكد من صاحبها' : ''}`, href: '/admin' };
@@ -1378,6 +1381,8 @@ export async function fetchTopupStatus(reference: string): Promise<TopupState | 
   if (error) throw error;
   return data ? { status: String(data.status), hasProof: !!data.proof_path, reason: (data.reject_reason ?? null) as string | null } : null;
 }
+/** USDT: drop a reserved amount before any receipt was sent, to start again with another one. */
+export const cancelUsdtIntent = (reference: string) => rpc('cancel_usdt_intent', { p_reference: reference });
 /** USDT: attach the screenshot of the transfer and send the request to the admin. */
 export async function submitUsdtProof(reference: string, proof: Picked) {
   if (!isLive) return;

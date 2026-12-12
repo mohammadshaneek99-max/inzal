@@ -109,7 +109,7 @@ function AccountHistory({ listingId, isAdmin }: { listingId: string; isAdmin: bo
           {full.orders.map((o) => (
             <Pressable key={o.number} onPress={() => router.push(`/order/${o.number}`)}>
               <Label size={12} color={o.disputed ? colors.danger : colors.textSoft}>
-                {`${o.number} • ${o.store} • ${o.status} • $${o.total} • ${o.when}${o.disputed ? ` • نزاع: ${o.disputeReason ?? ''}${o.resolution ? ` ← ${o.resolution}` : ''}` : ''}`}
+                {`${o.number} • ${o.store} • ${o.status} • \u2066$${o.total}\u2069 • ${o.when}${o.disputed ? ` • نزاع: ${o.disputeReason ?? ''}${o.resolution ? ` ← ${o.resolution}` : ''}` : ''}`}
               </Label>
             </Pressable>
           ))}

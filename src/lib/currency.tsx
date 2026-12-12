@@ -17,17 +17,18 @@ let current: CurrencyCode = 'USD';
 let rates: Record<string, number> = { USD: 1, JOD: 0.709, SAR: 3.75 };
 
 /** Formats a USD amount in the chosen display currency. */
+// U+2066 / U+2069 keep «$12.50» left-to-right as one piece inside an Arabic sentence (otherwise the sign jumps sides).
 export function formatMoney(usd: number, signed = false): string {
   const sign = signed ? (usd >= 0 ? '+ ' : '- ') : '';
   const abs = Math.abs(usd);
-  if (current === 'USD') return `${sign}$${abs.toFixed(2)}`;
+  if (current === 'USD') return `\u2066${sign}$${abs.toFixed(2)}\u2069`;
   const v = abs * (rates[current] ?? 1);
   const symbol = currencies.find((c) => c.code === current)?.symbol ?? current;
   return `${sign}${v.toFixed(2)} ${symbol}`;
 }
 /** Always USD, for amounts the user types or that are charged as entered (top-up, withdrawal). */
 export const formatUsd = (usd: number, signed = false) =>
-  `${signed ? (usd >= 0 ? '+ ' : '- ') : ''}$${Math.abs(usd).toFixed(2)}`;
+  `\u2066${signed ? (usd >= 0 ? '+ ' : '- ') : ''}$${Math.abs(usd).toFixed(2)}\u2069`;
 
 const KEY = 'inzal.currency';
 type State = { code: CurrencyCode; setCode: (c: CurrencyCode) => void; rates: Record<string, number> };

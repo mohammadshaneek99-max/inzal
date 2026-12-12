@@ -1,0 +1,11 @@
+-- Owner, 12/12/2026 (applied in production under this name; summary of what it does):
+-- 1. One top-up may be up to 1,000,000 (was 20,000): topups_amount_check, create_usdt_intent, request_cliq_topup.
+-- 2. New settings the owner edits from the panel (private.app_settings / admin_set_setting):
+--    large_order_threshold (0 = off, or 100..1,000,000; private.create_order reads it),
+--    buyer_fee_under_100 / buyer_fee_under_500 / buyer_fee_500_up (0..10 %, read by private.withdrawal_quote).
+-- 3. Notification kinds application_review, verification_review, report_review for the owner (trigger
+--    z_notify_review on store_applications, private.user_verifications, reports), and order_new for a
+--    store's assistants (trigger z_notify_assistants on orders).
+-- 4. cancel_usdt_intent(reference): cancel one's own reserved USDT amount before sending a receipt.
+-- Rollback: restore the constraint and the four functions from their previous versions, drop the two
+--   trigger functions with their triggers, drop cancel_usdt_intent, delete the four settings rows.

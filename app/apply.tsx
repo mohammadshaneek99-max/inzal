@@ -107,7 +107,7 @@ function ApplyScreen() {
           <Card style={{ flexDirection: 'row', gap: space(3), alignItems: 'flex-start', borderColor: colors.warn }}>
             <Ionicons name="earth" size={22} color={colors.warn} />
             <Label size={13} color={colors.textSoft} style={{ flex: 1 }}>
-              {`سيكون متجرك «تاجراً دولياً». إلى أن توثّقه بهوية أردنية: الحد الأعلى لسعر المنتج الواحد $${INTERNATIONAL_PRICE_CAP}، وتبقى أرباحك محجوزة ضعف مدة الضمان قبل أن تتمكن من سحبها.`}
+              {`سيكون متجرك «تاجراً دولياً». إلى أن توثّقه بهوية أردنية: الحد الأعلى لسعر المنتج الواحد \u2066$${INTERNATIONAL_PRICE_CAP}\u2069، وتبقى أرباحك محجوزة ضعف مدة الضمان قبل أن تتمكن من سحبها.`}
             </Label>
           </Card>
         )}

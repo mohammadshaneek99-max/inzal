@@ -163,7 +163,7 @@ function NewListing() {
       setTitle([`حساب مجموعات ${r.collection}`, r.mythic ? `${r.mythic} ميثيك` : null, r.rares.length ? 'نوادر' : null].filter(Boolean).join(' • '));
     }
     const price = r.priceOriginal && r.priceOriginal.currency !== 'USD'
-      ? ` السعر ${r.priceOriginal.amount} ${r.priceOriginal.currency === 'JOD' ? 'دينار' : 'ريال'} = $${r.priceUsd}.` : '';
+      ? ` السعر ${r.priceOriginal.amount} ${r.priceOriginal.currency === 'JOD' ? 'دينار' : 'ريال'} = \u2066$${r.priceUsd}\u2069.` : '';
     setPasteResult(`عبّينا ${filled} حقل.${price}${r.removedContacts ? ` وشلنا ${r.removedContacts} وسيلة تواصل.` : ''} راجع الحقول قبل النشر.`);
   };
   useEffect(() => {

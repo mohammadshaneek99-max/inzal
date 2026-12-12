@@ -9,7 +9,7 @@ import { Button, Card, Label, Num, Screen, ScreenHeader } from '../src/component
 import {
   fetchAgents, fetchCliqDeposit, fetchPaymentMethods, fetchUsdtDeposit, requestAgentTopup, requestCliqTopup, createUsdtIntent, fetchMyUsdtIntents, startCardTopup, type UsdtIntent,
   type Agent, type CliqDeposit, type PaymentMethod,
-  fetchTopupStatus, submitUsdtProof, type TopupState,
+  cancelUsdtIntent, fetchTopupStatus, submitUsdtProof, type TopupState,
 } from '../src/data/api';
 import { pickMedia, type Picked } from '../src/lib/upload';
 import { ar } from '../src/i18n/ar';
@@ -30,14 +30,14 @@ const plain = (v: number) => (Math.abs(v - Math.round(v)) < 0.005 ? String(Math.
 const ltr = (t: string) => `\u2066${t}\u2069`;
 const dollars = (v: number) => ltr(`$${plain(v)}`);
 /** Whole dollars only: the amount people type is the amount that lands in the wallet. */
-const wholeOnly = (t: string) => t.replace(/[^0-9]/g, '').slice(0, 5);
+const wholeOnly = (t: string) => t.replace(/[^0-9]/g, '').slice(0, 6);
 
 /** What lands in the wallet for the amount actually sent, and the top-up fee inside it. */
 function CreditLine({ gross }: { gross: number }) {
   if (!(gross > 0)) return null;
   return (
     <Label size={13} color={colors.gold}>
-      {`سيصل إلى محفظتك $${creditForGross(gross).toFixed(2)} • عمولة الشحن $${feeForGross(gross).toFixed(2)}`}
+      {`سيصل إلى محفظتك \u2066$${creditForGross(gross).toFixed(2)}\u2069 • عمولة الشحن \u2066$${feeForGross(gross).toFixed(2)}\u2069`}
     </Label>
   );
 }
@@ -50,7 +50,7 @@ function FeeCalculator() {
     <Card style={{ gap: space(2), borderColor: colors.gold, marginBottom: space(3) }}>
       <Label size={15} weight="heavy">كم تريد أن يصل إلى محفظتك؟</Label>
       <Field icon="wallet-outline" keyboardType="decimal-pad" placeholder="مثلاً 50" value={want} onChangeText={setWant} />
-      {n > 0 && <Label size={14} weight="bold">{`حوّل $${grossForNet(n).toFixed(2)} (منها $${(grossForNet(n) - n).toFixed(2)} عمولة شحن)`}</Label>}
+      {n > 0 && <Label size={14} weight="bold">{`حوّل \u2066$${grossForNet(n).toFixed(2)}\u2069 (منها \u2066$${(grossForNet(n) - n).toFixed(2)}\u2069 عمولة شحن)`}</Label>}
       <Label size={12} color={colors.muted}>عمولة الشحن: نصف دولار لما دون 10$، ودولار عن كل 100$. تبقى أسعار المنتجات كما هي تماماً.</Label>
     </Card>
   );
@@ -429,6 +429,14 @@ function UsdtSend({ intent, onNew }: { intent: UsdtIntent; onNew: () => void }) 
           </>
         )}
         <Label size={12} color={colors.muted}>{`رقم الطلب: ${intent.reference}`}</Label>
+        {left > 0 && (
+          <Pressable accessibilityRole="button" hitSlop={8} onPress={busy ? undefined : async () => {
+            setBusy(true); setError(null);
+            try { await cancelUsdtIntent(intent.reference); onNew(); } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
+          }}>
+            <Label size={13} weight="bold" color={colors.primaryBright} align="center">تغيير المبلغ (إن لم تحوّل بعد)</Label>
+          </Pressable>
+        )}
       </Card>
     </>
   );
@@ -465,9 +473,9 @@ function CardForm({ feePercent, min, result }: { feePercent: number; min: number
           <View style={styles.feeRow}><Label size={14} weight="heavy" style={{ flex: 1 }}>يُخصم من بطاقتك</Label><Num size={18} color={colors.gold}>{`$${charge.toFixed(2)}`}</Num></View>
         </View>
       )}
-      {!!want && !valid && <Label size={12} color={colors.danger}>{`المبلغ بين $${min} و$300 في اليوم.`}</Label>}
+      {!!want && !valid && <Label size={12} color={colors.danger}>{`المبلغ بين \u2066$${min}\u2069 و$300 في اليوم.`}</Label>}
       {error && <Label size={13} color={colors.danger}>{error}</Label>}
-      <Button label={busy ? '...' : valid ? `ادفع $${charge.toFixed(2)} بالبطاقة` : 'ادفع بالبطاقة'} icon="card" onPress={busy || !valid ? undefined : pay} />
+      <Button label={busy ? '...' : valid ? `ادفع \u2066$${charge.toFixed(2)}\u2069 بالبطاقة` : 'ادفع بالبطاقة'} icon="card" onPress={busy || !valid ? undefined : pay} />
       {opened && <Label size={12} color={colors.textSoft}>{`فُتحت صفحة الدفع. رقم طلبك ${opened}. يُضاف الرصيد تلقائياً فور نجاح الدفع.`}</Label>}
       <Label size={11} color={colors.muted}>تُدخل بيانات بطاقتك في صفحة بوابة الدفع نفسها، ولا تمر عبر إنزال ولا تُحفظ لدينا. رصيد البطاقة يُستخدم للشراء داخل التطبيق.</Label>
     </Card>
@@ -500,7 +508,7 @@ function Topup() {
         <Card style={styles.returnCard}>
           <Ionicons name="cart-outline" size={22} color={colors.gold} />
           <View style={{ flex: 1, gap: 2 }}>
-            <Label size={14} weight="bold">{need ? `ناقصك $${need} لإكمال طلبك` : 'اشحن وأكمل طلبك'}</Label>
+            <Label size={14} weight="bold">{need ? `ناقصك \u2066$${need}\u2069 لإكمال طلبك` : 'اشحن وأكمل طلبك'}</Label>
             <Label size={12} color={colors.textSoft}>المنتج غير محجوز. عند وصول الرصيد عُد واضغط «شراء».</Label>
           </View>
           <Button size="sm" label="العودة إلى المنتج" onPress={goBack} />
@@ -574,7 +582,7 @@ function Topup() {
               <Label size={14} weight="bold">{m.name}</Label>
               <Label size={12} color={colors.muted}>
                 {m.active && m.topup
-                  ? `${m.topupFeePercent > 0 ? `عمولة ${m.topupFeePercent}%` : 'عمولة نصف دولار لما دون $10، ودولار عن كل $100'} • الحد الأدنى للشحن $${m.topupMin}${m.eta ? ` • ${m.eta}` : ''}`
+                  ? `${m.topupFeePercent > 0 ? `عمولة ${m.topupFeePercent}%` : 'عمولة نصف دولار لما دون $10، ودولار عن كل $100'} • الحد الأدنى للشحن \u2066$${m.topupMin}\u2069${m.eta ? ` • ${m.eta}` : ''}`
                   : m.note ?? 'قريباً'}
               </Label>
             </View>

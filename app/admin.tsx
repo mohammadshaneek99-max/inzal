@@ -164,7 +164,7 @@ function StoresAdmin({ act }: { act: (fn: () => Promise<void>) => Promise<void> 
                   {countries.map((c) => <Chip key={c.code} label={`${c.flag} ${c.name}`} active={picked === c.code} onPress={() => setPicked(c.code)} />)}
                 </View>
                 {picked !== 'JO' && !s.idVerified && (
-                  <Label size={12} color={colors.warn}>{`بصفته دولياً غير موثّق: الحد $${INTERNATIONAL_PRICE_CAP} للمنتج، والأرباح محجوزة ضعف مدة الضمان. تبقى المنتجات المنشورة فوق الحد، لكن أي تعديل عليها يجب أن يلتزم بالحد.`}</Label>
+                  <Label size={12} color={colors.warn}>{`بصفته دولياً غير موثّق: الحد \u2066$${INTERNATIONAL_PRICE_CAP}\u2069 للمنتج، والأرباح محجوزة ضعف مدة الضمان. تبقى المنتجات المنشورة فوق الحد، لكن أي تعديل عليها يجب أن يلتزم بالحد.`}</Label>
                 )}
                 <View style={styles.acts}>
                   <Act label={picked === s.country ? 'البلد نفسه' : `احفظ: ${countryName(picked)}`} tone="ok" onPress={picked === s.country ? undefined : () => save(s)} />

@@ -52,6 +52,10 @@ export function Switches({ act }: { act: (fn: () => Promise<void>) => Promise<vo
 
 const settingRows: Record<string, { name: string; unit: string; hint: string }> = {
   withdraw_daily_limit: { name: 'الحد اليومي للسحب لكل مستخدم', unit: '$', hint: 'صفر = بلا حد. أو من 20 إلى 1,000,000 دولار خلال 24 ساعة.' },
+  large_order_threshold: { name: 'حد «الطلب الكبير» الذي يُراجَع', unit: '$', hint: 'صفر = لا مراجعة. أو من 100 إلى 1,000,000 دولار.' },
+  buyer_fee_under_100: { name: 'رسم سحب المشتري: أقل من 100$', unit: '%', hint: 'من 0 إلى 10. لمن ليس لديه متجر.' },
+  buyer_fee_under_500: { name: 'رسم سحب المشتري: من 100$ إلى أقل من 500$', unit: '%', hint: 'من 0 إلى 10.' },
+  buyer_fee_500_up: { name: 'رسم سحب المشتري: 500$ فأكثر', unit: '%', hint: 'من 0 إلى 10.' },
   cross_method_fee_percent: { name: 'رسم السحب بطريقة مختلفة (للتاجر)', unit: '%', hint: 'من 0 إلى 10. يُطبَّق على التاجر الذي يسحب بطريقة غير التي دفع بها أغلب زبائنه. صفر يلغيه.' },
 };
 
