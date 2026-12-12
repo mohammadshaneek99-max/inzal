@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { FilterSheet } from '../../src/components/FilterSheet';
@@ -72,7 +72,7 @@ function CategoryList({ k }: { k: CategoryKey }) {
           <Ionicons name="pause-circle" size={26} color={colors.warn} />
           <View style={{ flex: 1, gap: 2 }}>
             <Label size={14} weight="bold">هذا القسم متوقف حالياً</Label>
-            <Label size={12} color={colors.textSoft}>يمكنك التصفح، لكن الشراء متوقف حتى يُعاد فتح القسم.</Label>
+            <Label size={12} color={colors.textSoft}>لا تُعرض منتجاته ولا يمكن الشراء منه إلى أن يُعاد فتحه. رصيدك وطلباتك السابقة لا تتأثر.</Label>
           </View>
         </Card>
       )}
@@ -138,10 +138,10 @@ function CategoryList({ k }: { k: CategoryKey }) {
       </ScrollView>
 
       <View style={styles.bar}>
-        <View style={styles.count}>
-          <Num size={15}>{hasMore ? `${rows.length}+` : rows.length}</Num>
-          <Label size={14} color={colors.muted}>نتيجة</Label>
-        </View>
+        {rows.length > 0 && <View style={styles.count}>
+          <Label size={14} color={colors.muted}>عدد النتائج:</Label>
+          <Num size={15}>{hasMore ? `\u2066${rows.length}+\u2069` : rows.length}</Num>
+        </View>}
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -space(4), marginBottom: space(3) }}
         contentContainerStyle={{ gap: space(2), paddingHorizontal: space(4) }}>
@@ -159,7 +159,11 @@ function CategoryList({ k }: { k: CategoryKey }) {
       {loading && rows.length === 0 && <SkeletonGrid />}
       <LoadMore hasMore={hasMore} loading={loading && rows.length > 0} onPress={loadMore} />
       {!loading && rows.length === 0 && (
-        <EmptyState text={active || filters.q ? 'لا توجد نتائج بهذه المرشّحات. وسّع البحث.' : 'لا توجد منتجات معروضة في هذا القسم بعد'} icon="search-outline" />
+        active || filters.q
+          ? <EmptyState text="لا توجد نتائج بهذه المرشّحات. وسّع البحث." icon="search-outline"
+              action="مسح الفلاتر والبحث" onAction={() => { setQInput(''); setFilters((f) => ({ ...emptyFilters, sort: f.sort })); }} />
+          : <EmptyState text="لا توجد منتجات معروضة في هذا القسم بعد." icon="cube-outline"
+              action="تصفّح الأقسام الأخرى" onAction={() => router.replace('/')} />
       )}
 
       <FilterSheet visible={sheet} value={filters} accounts={accounts} onClose={() => setSheet(false)}

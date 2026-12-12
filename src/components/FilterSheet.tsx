@@ -36,7 +36,8 @@ function Steps({ value, steps, suffix, onChange }: {
   return (
     <View style={styles.wrap}>
       <Chip label="الكل" active={value == null} onPress={() => onChange(undefined)} />
-      {steps.map((n) => <Chip key={n} label={`${n}+${suffix ? ` ${suffix}` : ''}`} active={value === n} onPress={() => onChange(value === n ? undefined : n)} />)}
+      {steps.map((n) => <Chip key={n} label={suffix === 'يوم' ? `${n} ${n <= 10 ? 'أيام' : 'يوماً'} فأكثر` : `\u2066${n}+\u2069`}
+        active={value === n} onPress={() => onChange(value === n ? undefined : n)} />)}
     </View>
   );
 }
