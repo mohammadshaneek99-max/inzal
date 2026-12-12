@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
+import { useDeviceTrusted } from '../lib/deviceGate';
 import { Modal, Platform, Pressable, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 import { type AccountListing, type OrderRow, type OrderStatus, rankNames } from '../data/mock';
 import { ar } from '../i18n/ar';
@@ -199,7 +200,9 @@ export function SignInPrompt({ text }: { text: string }) {
 
 /** On the website only: selling and Metro Royale trades need the phone app (the server enforces it). */
 export function AppOnlyNotice({ text }: { text: string }) {
-  if (Platform.OS !== 'web') return null;
+  // Hidden once the server accepts this browser (the owner's temporary web selling, or a later trusted device).
+  const trusted = useDeviceTrusted();
+  if (Platform.OS !== 'web' || trusted) return null;
   return (
     <Card style={{ flexDirection: 'row', alignItems: 'center', gap: space(3), borderColor: colors.gold, marginBottom: space(3) }}>
       <Ionicons name="phone-portrait-outline" size={22} color={colors.gold} />

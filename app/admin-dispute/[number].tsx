@@ -101,11 +101,11 @@ function AdminDisputeScreen() {
           <Section title="الحساب">
             <Button label="فتح الإعلان" icon="pricetag-outline" variant="outline" onPress={() => router.push(`/listing/${d.listingId}`)} />
             {!history ? (
-              <Button label="عرض سجل الحساب (Player ID والمبيعات السابقة)" icon="time-outline" variant="outline"
+              <Button label="عرض سجل الحساب (المعرّف والمبيعات السابقة)" icon="time-outline" variant="outline"
                 onPress={() => fetchAdminListingHistory(d.listingId!).then(setHistory).catch((e) => setError(errorText(e)))} />
             ) : (
               <View style={{ gap: 4 }}>
-                <Label size={13} color={colors.textSoft}>{`Player ID: ${history.playerId ?? 'غير مسجّل'}`}</Label>
+                <Label size={13} color={colors.textSoft}>{`معرّف اللاعب: ${history.playerId ?? 'غير مسجّل'}`}</Label>
                 {history.orders.map((o) => (
                   <Label key={o.number} size={12} color={o.disputed ? colors.danger : colors.muted}>
                     {`${o.number} • ${o.store} • ${((ar.status as Record<string, string>)[o.status] ?? o.status)} • ${o.when}${o.disputed ? ` • نزاع: ${o.disputeReason ?? ''}` : ''}`}

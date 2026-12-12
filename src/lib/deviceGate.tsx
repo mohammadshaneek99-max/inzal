@@ -50,6 +50,16 @@ async function deviceHash(): Promise<string> {
  * Also lets the server check Apple DeviceCheck, which remembers a banned device even after the
  * phone is erased. Network failures never lock anyone out.
  */
+// Whether the server counts this device for selling and Metro (a verified phone, or the web while the owner allows it).
+let trustedNow = false;
+const trustListeners = new Set<(v: boolean) => void>();
+function setTrusted(v: boolean) { trustedNow = v; trustListeners.forEach((f) => f(v)); }
+export function useDeviceTrusted(): boolean {
+  const [v, setV] = useState(trustedNow);
+  useEffect(() => { trustListeners.add(setV); setV(trustedNow); return () => { trustListeners.delete(setV); }; }, []);
+  return v;
+}
+
 async function checkDevice(): Promise<boolean> {
   if (!supabase) return false;
   const hash = await deviceHash();
@@ -60,6 +70,7 @@ async function checkDevice(): Promise<boolean> {
       : null)),
   ]);
   const gate = data as { banned?: boolean; trusted?: boolean } | null;
+  setTrusted(!!gate?.trusted);
   if (gate && !gate.banned && !gate.trusted) await attestAndroid(hash);
   return Boolean(gate?.banned || (apple as { banned?: boolean } | null)?.banned);
 }

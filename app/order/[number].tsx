@@ -87,7 +87,7 @@ function DeliveryInfo({ o, accountId }: { o: OrderDetail; accountId: string | nu
   if (accountId) {
     return (
       <Card style={[styles.info, { borderColor: colors.gold + '88' }]}>
-        <Label size={14} weight="heavy">معرّف اللاعب (Player ID) للحساب الذي اشتريته</Label>
+        <Label size={14} weight="heavy">معرّف اللاعب (ID) للحساب الذي اشتريته</Label>
         <Num size={20} color={colors.gold}>{accountId}</Num>
         <Label size={12} color={colors.textSoft}>افتح الحساب وتأكد أنه الرقم نفسه تماماً. إن اختلف فلا تؤكد الاستلام وافتح نزاعاً.</Label>
       </Card>
@@ -107,7 +107,7 @@ function DeliveryInfo({ o, accountId }: { o: OrderDetail; accountId: string | nu
       {o.quantity > 1 && <Label size={14} weight="bold">{`الكمية: ${o.quantity}`}</Label>}
       {o.playerUid && (
         <View style={styles.rowCenter}>
-          <Label size={14} weight="bold">Player ID:</Label>
+          <Label size={14} weight="bold">معرّف اللاعب (ID):</Label>
           <Num size={18} color={colors.gold} style={{ flex: 1 }}>{o.playerUid}</Num>
           <Pressable accessibilityRole="button" accessibilityLabel="نسخ معرّف اللاعب" style={styles.copyBtn}
             onPress={async () => { await Clipboard.setStringAsync(o.playerUid ?? ''); setCopied(true); setTimeout(() => setCopied(false), 1800); }}>

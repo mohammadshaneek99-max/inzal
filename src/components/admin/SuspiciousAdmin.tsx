@@ -8,6 +8,7 @@ import { colors, space } from '../../theme';
 import { Chip, EmptyState, ErrorRetry } from '../kit';
 import { Label, Pill } from '../ui';
 import { Act, Row } from './parts';
+import { daysAr } from '../../lib/arabic';
 
 const ranges = [7, 30, 90] as const;
 
@@ -22,7 +23,7 @@ export function SuspiciousAdmin() {
   return (
     <View style={{ gap: space(3) }}>
       <View style={{ flexDirection: 'row', gap: space(2) }}>
-        {ranges.map((r) => <Chip key={r} label={`آخر ${r} يوم`} active={days === r} onPress={() => setDays(r)} />)}
+        {ranges.map((r) => <Chip key={r} label={`آخر ${daysAr(r)}`} active={days === r} onPress={() => setDays(r)} />)}
       </View>
       <Label size={12} color={colors.muted}>هذه مؤشرات للمراجعة، لا دليل احتيال.</Label>
       {!!error && <ErrorRetry error={error} onRetry={reload} />}

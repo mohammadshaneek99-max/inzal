@@ -31,6 +31,7 @@ import { popularityTypeLabel, subOptionLabel } from '../../src/data/filters';
 import { SkeletonDetail } from '../../src/components/Skeleton';
 import { TraitChips, TraitStars, VariantTag } from '../../src/components/metro/MetroBits';
 import { rarityInfo, stashFields, type MetroStash } from '../../src/data/metro';
+import { daysAr, shortDuration } from '../../src/lib/arabic';
 
 /** Metro gear: skin, rarity and the game's special traits; a full stash: what it holds. */
 function MetroSpecs({ m }: { m: NonNullable<ListingDetail['metro']> }) {
@@ -94,7 +95,7 @@ function AccountHistory({ listingId, isAdmin }: { listingId: string; isAdmin: bo
             <Label size={13} weight="bold" color={h.hadDispute ? colors.danger : colors.success}>{h.hadDispute ? 'نعم' : 'لا'}</Label>
           </View>
         </>
-      ) : <Label size={13} color={colors.muted}>لم يسجّل البائع معرّف اللاعب (Player ID) لهذا الحساب، فلا يوجد سجل لعرضه.</Label>}
+      ) : <Label size={13} color={colors.muted}>لم يسجّل البائع معرّف اللاعب (ID) لهذا الحساب، فلا يوجد سجل لعرضه.</Label>}
       {isAdmin && !full && (
         <Pressable accessibilityRole="button" onPress={openFull}>
           <Label size={13} weight="bold" color={colors.primaryBright}>السجل الكامل (للإدارة)</Label>
@@ -288,7 +289,7 @@ function ListingScreen() {
   if (!l) {
     return (
       <Screen><ScreenHeader title="" />
-        {loading ? <SkeletonDetail /> : <EmptyState text="المنتج غير متوفر" icon="cube-outline" />}
+        {loading ? <SkeletonDetail /> : <EmptyState text="هذا المنتج غير متوفر: ربما بِيع أو حذفه البائع." icon="cube-outline" action="تصفّح الأقسام" onAction={() => router.replace('/')} />}
       </Screen>
     );
   }
@@ -383,7 +384,7 @@ function ListingScreen() {
           {l.subcategory && <Pill icon="pricetag">{popularityTypeLabel(l.subcategory) ?? ''}</Pill>}
           {subOptionLabel(l.subcategory, l.subOption) && <Pill tone="gold" icon="trophy">{subOptionLabel(l.subcategory, l.subOption)!}</Pill>}
           <DeliveryTag instant={l.instant} />
-          {l.warrantyDays > 0 && <Pill tone="success" icon="shield-checkmark">{`ضمان ${l.warrantyDays} يوم`}</Pill>}
+          {l.warrantyDays > 0 && <Pill tone="success" icon="shield-checkmark">{`ضمان ${daysAr(l.warrantyDays)}`}</Pill>}
           <Pill icon="cube-outline">{deliveryText[l.deliveryMethod] ?? l.deliveryMethod}</Pill>
           {l.etaMinutes != null && <Pill icon="time-outline">{`خلال ${l.etaMinutes} دقيقة`}</Pill>}
         </View>
@@ -516,8 +517,8 @@ function ListingScreen() {
           </View>
           <View style={styles.stats}>
             <View style={styles.stat}><Num size={17}>{l.storeDeals}</Num><Label size={11} color={colors.muted} align="center">صفقة ناجحة</Label></View>
-            <View style={styles.stat}><Num size={17}>{successRate != null ? `${successRate}%` : '-'}</Num><Label size={11} color={colors.muted} align="center">بدون نزاع</Label></View>
-            <View style={styles.stat}><Num size={17}>{l.storeResponseMinutes != null ? `${l.storeResponseMinutes}m` : '-'}</Num><Label size={11} color={colors.muted} align="center">سرعة الرد</Label></View>
+            <View style={styles.stat}><Num size={17}>{successRate != null ? `${successRate}%` : '—'}</Num><Label size={11} color={colors.muted} align="center">بدون نزاع</Label></View>
+            <View style={styles.stat}><Num size={17}>{l.storeResponseMinutes != null ? shortDuration(l.storeResponseMinutes) : '—'}</Num><Label size={11} color={colors.muted} align="center">سرعة الرد</Label></View>
           </View>
         </Card>
       </Pressable>

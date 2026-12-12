@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import type { MySellerStats } from '../data/api';
 import { colors, radius, space } from '../theme';
 import { Card, Label, Num, money } from './ui';
+import { daysAr } from '../lib/arabic';
 
 const tierNames: Record<MySellerStats['tier'], string> = { new: 'جديد', verified: 'موثوق', elite: 'نخبة' };
 const pct = (v: number | null) => (v == null ? '—' : `${Math.round(v * 100)}٪`);
@@ -10,7 +11,7 @@ const minutes = (v: number | null) => {
   if (v == null) return '—';
   if (v < 60) return `${Math.max(1, Math.round(v))} د`;
   const h = v / 60;
-  return h < 24 ? `${Math.round(h)} س` : `${Math.round(h / 24)} يوم`;
+  return h < 24 ? `${Math.round(h)} س` : daysAr(Math.round(h / 24));
 };
 
 function Stat({ label, value, color }: { label: string; value: string; color?: string }) {

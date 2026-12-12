@@ -200,7 +200,7 @@ function NewListing() {
     if (cat === 'accounts' && collectionLevelBad(collection)) { setError(`${COLLECTION_LEVEL_ERROR}. أعلى مستوى في اللعبة ${MAX_COLLECTION_LEVEL}.`); return; }
     const pid = gamePlayerId.replace(/\s/g, '');
     if (cat === 'accounts' && !firstLink) { setError('اختر طريقة التأسيس (أول ربط أُنشئ به الحساب). هذا يحمي المشتري من الاسترجاع.'); return; }
-    if (cat === 'accounts' && !/^\d{5,15}$/.test(pid)) { setError('أدخل معرّف اللاعب (Player ID) للحساب (أرقام فقط، من 5 إلى 15 رقماً). لا يظهر للمشترين.'); return; }
+    if (cat === 'accounts' && !/^\d{5,15}$/.test(pid)) { setError('أدخل معرّف اللاعب (ID) للحساب (أرقام فقط، من 5 إلى 15 رقماً). لا يظهر للمشترين.'); return; }
     const subs = subTypes[cat];
     if (subs && (!subcategory || !subs.some((t) => t.key === subcategory))) { setError(`اختر النوع داخل القسم: ${subs.map((t) => t.label).join('، ')}.`); return; }
     const ucPack = cat === 'uc' && (subcategory === 'uc_topup' || subcategory === 'uc_code');
@@ -376,7 +376,7 @@ function NewListing() {
         {cat === 'accounts' && (
           <Card style={{ gap: space(4) }}>
             <Label size={15} weight="heavy">{ar.newListing.specs}</Label>
-            <Field label="معرّف اللاعب (Player ID) للحساب (خاص، لا يظهر للمشترين)" icon="lock-closed-outline" keyboardType="number-pad"
+            <Field label="معرّف اللاعب (ID) للحساب (خاص، لا يظهر للمشترين)" icon="lock-closed-outline" keyboardType="number-pad"
               placeholder="5123456789" value={gamePlayerId} onChangeText={setGamePlayerId} />
             <Label size={12} color={colors.muted}>نستخدمه لنعرض للمشتري إن كان الحساب قد بيع سابقاً على إنزال أو كان عليه نزاع، دون كشف الرقم.</Label>
             <Label size={14} weight="bold" color={colors.textSoft}>طريقة التأسيس (أول ربط أُنشئ به الحساب)</Label>

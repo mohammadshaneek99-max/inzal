@@ -11,6 +11,7 @@ import { isLive } from '../../src/lib/supabase';
 import { pickMedia, type Picked } from '../../src/lib/upload';
 import { useQuery } from '../../src/lib/useQuery';
 import { colors, radius, space } from '../../src/theme';
+import { daysAr } from '../../src/lib/arabic';
 
 const dayOptions = [3, 7, 14, 30];
 
@@ -92,7 +93,7 @@ function BannerScreen() {
           )}
           <View style={{ gap: space(2) }}>
             <Label size={14} weight="bold" color={colors.textSoft}>المدة</Label>
-            <View style={styles.wrap}>{dayOptions.map((d) => <Chip key={d} label={`${d} يوم`} active={days === d} onPress={() => setDays(d)} />)}</View>
+            <View style={styles.wrap}>{dayOptions.map((d) => <Chip key={d} label={daysAr(d)} active={days === d} onPress={() => setDays(d)} />)}</View>
           </View>
           {msg && <Label size={14} color={msg.ok ? colors.success : colors.danger} align="center">{msg.text}</Label>}
           <Button label={busy ? 'جارٍ الرفع...' : 'إرسال طلب الإعلان'} icon="megaphone" onPress={busy ? undefined : submit} />

@@ -9,6 +9,7 @@ import { useQuery } from '../lib/useQuery';
 import { colors, radius, space } from '../theme';
 import { Field } from './kit';
 import { Button, Card, Label, Num, Tap } from './ui';
+import { daysAr } from '../lib/arabic';
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'numeric', year: 'numeric' });
 
@@ -126,7 +127,7 @@ export function MyPlayerCard() {
         </View>
       ) : (
         <View style={styles.row}>
-          <Button label={canRename ? 'تغيير الاسم' : `بعد ${daysLeft} يوم`} variant="outline" icon="create-outline"
+          <Button label={canRename ? 'تغيير الاسم' : `بعد ${daysAr(daysLeft)}`} variant="outline" icon="create-outline"
             onPress={canRename ? () => open('name') : undefined} style={{ flex: 1 }} />
           <Button label="تحديث المستوى" variant="outline" icon="trending-up" onPress={() => open('level')} style={{ flex: 1 }} />
         </View>

@@ -39,6 +39,7 @@ import { usePaged } from '../src/lib/usePaged';
 import { useQuery } from '../src/lib/useQuery';
 import { colors, radius, space } from '../src/theme';
 import { countries, countryName, INTERNATIONAL_PRICE_CAP } from '../src/data/countries';
+import { daysAr } from '../src/lib/arabic';
 
 const emptyQueues: typeof demoQueues = { topups: [], withdrawals: [], disputes: [], largeOrders: [] };
 
@@ -374,7 +375,7 @@ function CategoryEditor({ c, onSave, onToggle }: { c: AdminCategory; onSave: (c:
         message={c.active ? 'تختفي منتجاته من التطبيق، ولا يُنشر فيه ولا يُشترى منه. الطلبات الجارية تكمل كالمعتاد.' : 'تعود منتجاته إلى الظهور ويُفتح النشر والشراء فيه.'}
         onCancel={() => setAskToggle(false)} onConfirm={() => { setAskToggle(false); onToggle(!c.active); }} />
       <ConfirmDialog visible={asking} title={`تغيّر إعدادات ${c.name}؟`} confirmLabel="احفظ"
-        message={`العمولة ${v.commission}% • القبول ${v.accept} د • التسليم ${v.deliver} د • الفحص ${v.confirm} د • الضمان ${v.warranty} يوم • تعليق الأرباح ${v.hold} يوم`}
+        message={`العمولة ${v.commission}% • القبول ${v.accept} د • التسليم ${v.deliver} د • الفحص ${v.confirm} د • الضمان ${daysAr(Number(v.warranty))} • تعليق الأرباح ${v.hold} يوم`}
         onCancel={() => setAsking(false)} onConfirm={() => { setAsking(false); onSave(next, Math.round(Number(v.hold) || 0)); }} />
     </Card>
   );
@@ -801,7 +802,7 @@ function AdminScreen() {
         )))}
         {tab === 'ownership' && conflicts.map((c) => (
           <Card key={c.playerId} style={{ gap: space(2), borderColor: colors.danger }}>
-            <Label size={15} weight="heavy" color={colors.danger}>{`Player ID مكرر: ${c.playerId}`}</Label>
+            <Label size={15} weight="heavy" color={colors.danger}>{`معرّف لاعب مكرر: ${c.playerId}`}</Label>
             <Label size={12} color={colors.muted}>الحساب نفسه معروض لدى أكثر من بائع. قد يكون احتيالاً أو حساباً بيع ثم عُرض من جديد.</Label>
             {c.listings.map((l) => (
               <Pressable key={l.id} accessibilityRole="link" onPress={() => router.push(`/listing/${l.id}`)}>
@@ -811,7 +812,7 @@ function AdminScreen() {
           </Card>
         ))}
         {tab === 'ownership' && (owners.length === 0 ? (conflicts.length ? null : <EmptyState text="لا توجد إثباتات ملكية ولا تكرار" icon="shield-outline" />) : owners.map((o) => (
-          <Row key={o.listingId} title={o.title} sub={`${o.store} • الرمز المطلوب: ${o.code}${o.playerId ? ` • Player ID ${o.playerId}` : ''} • ${o.when}`}>
+          <Row key={o.listingId} title={o.title} sub={`${o.store} • الرمز المطلوب: ${o.code}${o.playerId ? ` • معرّف اللاعب ${o.playerId}` : ''} • ${o.when}`}>
             <ProofImage path={o.proofPath} />
             <Act label="فتح الإعلان" tone="plain" onPress={() => router.push(`/listing/${o.listingId}`)} />
             <Act label="وثّق" tone="ok" onPress={() => act(() => reviewOwnership(o.listingId, true))} />
