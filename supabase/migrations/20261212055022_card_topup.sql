@@ -1,4 +1,4 @@
--- Card top-up through a payment gateway (PayPal, sandbox first). The edge function «card-pay» is the
+-- Card top-up through a payment gateway (no gateway connected yet). The edge function «card-pay» is the
 -- only caller: it creates the gateway order, and credits the wallet only after the gateway confirms
 -- a completed capture of the exact amount. Nothing here can be called from the app directly.
 -- Card money can be spent but not withdrawn by a non-merchant (the existing «same method» rule),

@@ -1066,6 +1066,7 @@ function describeNotification(kind: string, p: Record<string, any>): { title: st
         cancelled: ['أُلغي الطلب', `الطلب ${n} أُلغي وعاد مبلغك إلى محفظتك.`],
         declined: ['رفض البائع الطلب', `الطلب ${n} أُلغي وعاد مبلغك إلى محفظتك.`],
         accept_soon: ['طلب بانتظار قبولك', `بقي أقل من 10 دقائق لقبول الطلب ${n}، ثم يُلغى.`],
+        inspect_last: ['بقيت 15 دقيقة على نهاية الفحص', `الطلب ${n} سيُؤكَّد تلقائياً ويتحوّل المبلغ إلى البائع. إن لم تستلم فافتح نزاعاً الآن.`],
         inspect_soon: ['بقيت ساعة على نهاية الفحص', `افحص الطلب ${n}؛ إن لم تؤكد أو تفتح نزاعاً فسيُؤكَّد تلقائياً.`],
         auto_confirmed: ['أُكّد طلبك تلقائياً', `انتهت مدة الفحص للطلب ${n}. إن وُجدت مشكلة يمكنك فتح نزاع خلال فترة الضمان.`],
         late: ['تأخر البائع في التسليم', `انتهت مهلة التسليم للطلب ${n}. يمكنك إلغاؤه واسترداد مبلغك.`],
@@ -2382,7 +2383,7 @@ export const adminReopenStore = (storeId: string) => rpc('admin_reopen_store', {
 // ---------------------------------------------------------------------------
 export type CardCheckout = { url: string; reference: string; charge: number; credit: number };
 export async function startCardTopup(net: number): Promise<CardCheckout> {
-  if (!isLive) return { url: 'https://www.sandbox.paypal.com', reference: 'TOP-DEMO', charge: net, credit: net };
+  if (!isLive) return { url: 'https://example.com', reference: 'TOP-DEMO', charge: net, credit: net };
   const { data: s } = await db().auth.getSession();
   const res = await fetch(`${process.env.EXPO_PUBLIC_SUPABASE_URL}/functions/v1/card-pay/create`, {
     method: 'POST',
