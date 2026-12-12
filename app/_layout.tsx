@@ -32,6 +32,28 @@ if (Platform.OS !== 'web' && !I18nManager.isRTL) {
  * Holds the screens back until the saved sign-in is restored. Without it, a fresh start (above all
  * right after an update) showed a few seconds of an empty guest app: zero balance, "unavailable" methods.
  */
+/**
+ * The web version is for Android and computers until the Android app is on Google Play.
+ * On an iPhone or iPad the person is sent to the App Store app instead.
+ */
+function isAppleMobileWeb(): boolean {
+  if (Platform.OS !== 'web' || typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  return /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && (navigator.maxTouchPoints ?? 0) > 1);
+}
+
+function IosWebNotice() {
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', padding: 28, gap: 14 }}>
+      <Text style={{ color: colors.gold, fontSize: 30, fontWeight: '700' }}>إنزال</Text>
+      <Text style={{ color: colors.text, fontSize: 20, fontWeight: '700', textAlign: 'center' }}>على الآيفون، استخدم تطبيق إنزال</Text>
+      <Text style={{ color: colors.textSoft, fontSize: 15, textAlign: 'center', lineHeight: 24 }}>
+        نسخة الموقع مخصّصة لأجهزة أندرويد والحاسوب. على الآيفون والآيباد حمّل تطبيق «إنزال - وصلك مضمون» من App Store، فهو أسرع وأكثر أماناً لمحفظتك.
+      </Text>
+    </View>
+  );
+}
+
 function AuthGate({ children }: { children: React.ReactNode }) {
   const { ready } = useAuth();
   if (!ready) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
@@ -77,6 +99,7 @@ export default function RootLayout() {
   useEffect(() => { if (loaded) SplashScreen.hideAsync().catch(() => {}); }, [loaded]);
 
   if (!loaded) return <View style={{ flex: 1, backgroundColor: '#000' }} />;
+  if (isAppleMobileWeb()) return <IosWebNotice />;
 
   return (
     <AuthProvider>
