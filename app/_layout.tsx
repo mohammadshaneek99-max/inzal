@@ -13,6 +13,7 @@ import { AppLockProvider } from '../src/lib/appLock';
 import { DeviceGate } from '../src/lib/deviceGate';
 import { colors } from '../src/theme';
 import { OpeningSplash } from '../src/components/OpeningSplash';
+import { UpdateBar } from '../src/components/UpdateBar';
 import { PlayerGate } from '../src/components/PlayerSetup';
 
 // Keep the native (black) splash up until the fonts are in, then the animated one takes over.
@@ -54,6 +55,7 @@ export default function RootLayout() {
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'default' }} />
       </PlayerGate>
       </AppLockProvider>
+      <UpdateBar />
       <OpeningSplash />
       </NotificationsProvider>
       </CartProvider>

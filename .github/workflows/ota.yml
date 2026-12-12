@@ -1,0 +1,56 @@
+name: OTA update
+
+# Sends a JavaScript-only update straight to installed apps (no TestFlight build).
+# Runs for a commit on main whose message contains [ota], or by hand.
+# It refuses to publish when something native changed since the last TestFlight build:
+# those changes need a new build, and the phones would never load the update.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  id-token: write # proves to the update server that this run belongs to this repository
+
+concurrency:
+  group: ota
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ota]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Work out the runtime version (fingerprint of everything native)
+        id: runtime
+        run: |
+          HASH=$(node node_modules/@expo/fingerprint/bin/cli.js fingerprint:generate --platform ios | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s).hash))")
+          echo "version=$HASH" >> "$GITHUB_OUTPUT"
+          echo "Runtime version: $HASH"
+      - name: Check that installed apps can load this update
+        run: |
+          BUILT=$(curl -fsS https://dliyimzbwjzokspgaxcv.supabase.co/functions/v1/ota/native | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s).runtimeVersion ?? ''))")
+          echo "Last TestFlight build: $BUILT"
+          if [ "$BUILT" != "${{ steps.runtime.outputs.version }}" ]; then
+            echo "::error::Something native changed since the last TestFlight build (config, permissions or a library). This change needs a TestFlight build, not an OTA update."
+            exit 1
+          fi
+      - name: Export the update
+        env:
+          OTA_RUNTIME_VERSION: ${{ steps.runtime.outputs.version }}
+        run: |
+          npx expo export --platform ios --output-dir dist
+          npx expo config --json --type public > dist/expoConfig.json
+      - name: Publish
+        env:
+          OTA_RUNTIME_VERSION: ${{ steps.runtime.outputs.version }}
+          OTA_MESSAGE: ${{ github.event.head_commit.message }}
+        run: node scripts/ota-publish.mjs

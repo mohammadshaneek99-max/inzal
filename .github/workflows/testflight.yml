@@ -14,10 +14,38 @@ env:
   ASC_ISSUER_ID: 2c94b229-afb9-49c2-a355-6c31edc36807
   APPLE_TEAM_ID: TM4F2HT4N6
 
+permissions:
+  contents: read
+  id-token: write # lets the last step tell the update server which runtime this build has
+
 jobs:
+  # The runtime version is a fingerprint of everything native. It is worked out on Linux, exactly as
+  # the OTA workflow does, so an update is only ever offered to builds it was made for.
+  runtime:
+    if: "!contains(github.event.head_commit.message, '[ota]')"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.fp.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - id: fp
+        run: |
+          HASH=$(node node_modules/@expo/fingerprint/bin/cli.js fingerprint:generate --platform ios | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s).hash))")
+          echo "version=$HASH" >> "$GITHUB_OUTPUT"
+          echo "Runtime version: $HASH"
+
   upload:
+    needs: runtime
     runs-on: macos-15
     timeout-minutes: 60
+    env:
+      OTA_RUNTIME_VERSION: ${{ needs.runtime.outputs.version }}
     steps:
       - name: Check the App Store Connect key is set
         env:
@@ -80,6 +108,12 @@ jobs:
             -allowProvisioningUpdates \
             -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8" \
             -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+      - name: Tell the update server which runtime is now on TestFlight
+        run: |
+          TOKEN=$(curl -fsS -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=inzal-ota" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s).value))")
+          curl -fsS -X POST https://dliyimzbwjzokspgaxcv.supabase.co/functions/v1/ota/native \
+            -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+            -d "{\"runtimeVersion\":\"$OTA_RUNTIME_VERSION\"}"
       - name: Remove the key
         if: always()
         run: rm -rf "$RUNNER_TEMP/keys"
