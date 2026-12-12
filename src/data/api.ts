@@ -2413,3 +2413,33 @@ export async function fetchPlatformStatus(): Promise<PlatformStatus> {
 }
 export const adminSetSwitch = (key: SwitchKey, paused: boolean, note: string | null) =>
   rpc('admin_set_switch', { p_key: key, p_paused: paused, p_note: note });
+
+// ---------------------------------------------------------------------------
+// Admin: system health (timers running, books balanced, free-plan space).
+// ---------------------------------------------------------------------------
+export type AdminHealth = {
+  jobs: { name: string; everyMinute: boolean; lastStatus: string | null; minutesSinceOk: number | null }[];
+  wallets: number; difference: number; debts: number; timerErrors: number;
+  storageBytes: number; storageLimit: number; databaseBytes: number; databaseLimit: number;
+};
+export async function fetchAdminHealth(): Promise<AdminHealth | null> {
+  if (!isLive) return {
+    jobs: [{ name: 'inzal-order-timers', everyMinute: true, lastStatus: 'succeeded', minutesSinceOk: 0 }],
+    wallets: 100, difference: 0, debts: 0, timerErrors: 0,
+    storageBytes: 38 * 1048576, storageLimit: 1024 * 1048576, databaseBytes: 22 * 1048576, databaseLimit: 500 * 1048576,
+  };
+  const { data, error } = await db().rpc('admin_health');
+  if (error || !data) return null;
+  const d = data as Record<string, any>;
+  const now = new Date(d.now).getTime();
+  return {
+    jobs: (d.jobs ?? []).map((j: Record<string, any>) => ({
+      name: j.name, everyMinute: !!j.every_minute, lastStatus: j.last_status ?? null,
+      minutesSinceOk: j.last_ok ? Math.round((now - new Date(j.last_ok).getTime()) / 60000) : null,
+    })),
+    wallets: Number(d.books?.wallets ?? 0), difference: Number(d.books?.difference ?? 0), debts: Number(d.debts ?? 0),
+    timerErrors: Number(d.timer_errors_24h ?? 0),
+    storageBytes: Number(d.storage?.total_bytes ?? 0), storageLimit: Number(d.storage?.limit_bytes ?? 1),
+    databaseBytes: Number(d.database_bytes ?? 0), databaseLimit: Number(d.database_limit_bytes ?? 1),
+  };
+}

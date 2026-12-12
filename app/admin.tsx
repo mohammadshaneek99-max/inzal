@@ -19,6 +19,7 @@ import { isLive } from '../src/lib/supabase';
 import { AdminMfaGate } from '../src/components/AdminMfaGate';
 import { AgentsAdmin } from '../src/components/admin/AgentsAdmin';
 import { Switches } from '../src/components/admin/Switches';
+import { Health } from '../src/components/admin/Health';
 import { BansAdmin } from '../src/components/admin/BansAdmin';
 import { MetroAdmin } from '../src/components/admin/MetroAdmin';
 import { UsdtUnmatched } from '../src/components/admin/UsdtUnmatched';
@@ -767,6 +768,7 @@ function AdminScreen() {
         {tab === 'bans' && <BansAdmin act={act} />}
         {tab === 'agents' && <AgentsAdmin act={act} />}
         {tab === 'suspicious' && <SuspiciousAdmin />}
+        {tab === 'stats' && <Health />}
         {tab === 'stats' && <StatsAdmin onOpen={setTab} />}
         {tab === 'users' && <UsersAdmin act={act} />}
         {tab === 'support' && <SupportAdmin />}
