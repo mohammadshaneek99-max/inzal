@@ -5,7 +5,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { I18nManager, Platform, View } from 'react-native';
-import { AuthProvider } from '../src/lib/auth';
+import { AuthProvider, useAuth } from '../src/lib/auth';
 import { CartProvider } from '../src/lib/cart';
 import { CurrencyProvider } from '../src/lib/currency';
 import { NotificationsProvider } from '../src/lib/notifications';
@@ -28,6 +28,16 @@ if (Platform.OS !== 'web' && !I18nManager.isRTL) {
   I18nManager.forceRTL(true);
 }
 
+/**
+ * Holds the screens back until the saved sign-in is restored. Without it, a fresh start (above all
+ * right after an update) showed a few seconds of an empty guest app: zero balance, "unavailable" methods.
+ */
+function AuthGate({ children }: { children: React.ReactNode }) {
+  const { ready } = useAuth();
+  if (!ready) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
+  return <>{children}</>;
+}
+
 export default function RootLayout() {
   const [loaded] = useFonts({ IBMPlexSansArabic_400Regular, IBMPlexSansArabic_600SemiBold, IBMPlexSansArabic_700Bold, Inter_700Bold });
 
@@ -45,6 +55,7 @@ export default function RootLayout() {
 
   return (
     <AuthProvider>
+      <AuthGate>
       <DeviceGate>
       <CurrencyProvider>
       <CartProvider>
@@ -61,6 +72,7 @@ export default function RootLayout() {
       </CartProvider>
       </CurrencyProvider>
       </DeviceGate>
+      </AuthGate>
     </AuthProvider>
   );
 }

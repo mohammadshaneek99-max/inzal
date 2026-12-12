@@ -1367,11 +1367,18 @@ export async function createUsdtIntent(credit: number, key: string): Promise<Usd
   return toIntent(data as Record<string, any>);
 }
 /** Where one of my top-ups stands (pending, confirmed, rejected…), by its reference. */
-export async function fetchTopupStatus(reference: string): Promise<string | null> {
-  if (!isLive) return 'pending';
-  const { data, error } = await db().from('topups').select('status').eq('reference', reference).maybeSingle();
+export type TopupState = { status: string; hasProof: boolean; reason: string | null };
+export async function fetchTopupStatus(reference: string): Promise<TopupState | null> {
+  if (!isLive) return { status: 'pending', hasProof: false, reason: null };
+  const { data, error } = await db().from('topups').select('status, proof_path, reject_reason').eq('reference', reference).maybeSingle();
   if (error) throw error;
-  return (data?.status as string | undefined) ?? null;
+  return data ? { status: String(data.status), hasProof: !!data.proof_path, reason: (data.reject_reason ?? null) as string | null } : null;
+}
+/** USDT: attach the screenshot of the transfer and send the request to the admin. */
+export async function submitUsdtProof(reference: string, proof: Picked) {
+  if (!isLive) return;
+  const proofPath = await uploadFile('evidence', 'usdt', proof);
+  await rpc('submit_usdt_proof', { p_reference: reference, p_proof_path: proofPath });
 }
 
 export async function fetchMyUsdtIntents(): Promise<UsdtIntent[]> {
@@ -1387,16 +1394,18 @@ export async function fetchMyUsdtIntents(): Promise<UsdtIntent[]> {
 export async function fetchAdminQueues() {
   if (!isLive) return mock.adminQueues;
   const [t, w, d, l] = await Promise.all([
-    db().from('topups').select('id, reference, amount, method, local_method, local_amount, transfer_ref, chain_tx_hash, sender_name, proof_path, auto_note, created_at, owner:profiles!topups_user_id_fkey(display_name)').eq('status', 'pending').is('expires_at', null).order('created_at'),
+    db().from('topups').select('id, reference, amount, method, local_method, local_amount, transfer_ref, chain_tx_hash, sender_name, proof_path, auto_note, created_at, owner:profiles!topups_user_id_fkey(display_name)').eq('status', 'pending').or('expires_at.is.null,proof_path.not.is.null').order('created_at'),
     db().from('withdrawals').select('id, reference, amount, fee, method, provider, destination, holder_name, created_at, user:profiles(display_name)').eq('status', 'pending').order('created_at'),
     db().from('orders').select('id, number, dispute_reason, total, disputed_at, conversation_id').eq('status', 'disputed').order('disputed_at'),
     db().from('orders').select('id, number, total, listing_snapshot, created_at').gte('total', 1000).in('status', ['paid', 'accepted', 'delivered']).order('created_at', { ascending: false }),
   ]);
   return {
     topups: (t.data ?? []).map((x: Record<string, any>) => ({ id: x.id,
-      user: x.method === 'cliq' ? `${x.owner?.display_name ?? ''}${x.sender_name ? ` (المحوّل: ${x.sender_name})` : ''}` : x.sender_name ?? (x.method === 'usdt_trc20' ? 'USDT TRC20' : ''),
+      user: x.method === 'cliq' ? `${x.owner?.display_name ?? ''}${x.sender_name ? ` (المحوّل: ${x.sender_name})` : ''}` : x.method === 'usdt_trc20' ? x.owner?.display_name ?? 'USDT TRC20' : x.sender_name ?? '',
       method: x.method === 'usdt_trc20'
-        ? `TXID ${x.chain_tx_hash ?? ''}${String(x.auto_note ?? '').startsWith('review:') ? ` • تنبيه: ${usdtReviewNote(x.auto_note)}` : ' • الفحص التلقائي يعمل'}`
+        ? x.proof_path
+          ? `USDT TRC20 • حوّل ${Number(x.amount)} USDT • لم يظهر على الشبكة بعد`
+          : `TXID ${x.chain_tx_hash ?? ''}${String(x.auto_note ?? '').startsWith('review:') ? ` • تنبيه: ${usdtReviewNote(x.auto_note)}` : ' • الفحص التلقائي يعمل'}`
         : x.method === 'cliq' ? `كليك • ${Number(x.local_amount ?? 0).toFixed(2)} دينار` : x.local_method ?? '',
       amount: Number(x.amount), ref: x.transfer_ref ?? x.reference, when: ago(x.created_at), proofPath: (x.proof_path ?? null) as string | null })),
     withdrawals: (w.data ?? []).map((x: Record<string, any>) => ({ id: x.id, user: x.user?.display_name ?? '', amount: Number(x.amount), fee: Number(x.fee ?? 0), method: String(x.provider ?? x.method), address: x.holder_name ? `${x.destination} • باسم ${x.holder_name}` : String(x.destination), when: ago(x.created_at) })),

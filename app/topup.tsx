@@ -9,7 +9,7 @@ import { Button, Card, Label, Num, Screen, ScreenHeader } from '../src/component
 import {
   fetchAgents, fetchCliqDeposit, fetchPaymentMethods, fetchUsdtDeposit, requestAgentTopup, requestCliqTopup, createUsdtIntent, fetchMyUsdtIntents, startCardTopup, type UsdtIntent,
   type Agent, type CliqDeposit, type PaymentMethod,
-  fetchTopupStatus,
+  fetchTopupStatus, submitUsdtProof, type TopupState,
 } from '../src/data/api';
 import { pickMedia, type Picked } from '../src/lib/upload';
 import { ar } from '../src/i18n/ar';
@@ -242,7 +242,9 @@ function UsdtForm({ address, min }: { address: string; min: number }) {
   const [made, setMade] = useState<UsdtIntent | null>(null);
   const [key, renewKey] = useIdempotencyKey();
   const { data: open } = useQuery(fetchMyUsdtIntents, [] as UsdtIntent[]);
-  const intent = made ?? open[0] ?? null;
+  // After «طلب شحن آخر» the earlier request stays in the history and this form starts clean.
+  const [fresh, setFresh] = useState(false);
+  const intent = made ?? (fresh ? null : open[0] ?? null);
   const net = Number(want) || 0;
 
   const reserve = async () => {
@@ -251,7 +253,7 @@ function UsdtForm({ address, min }: { address: string; min: number }) {
     catch (e) { setError(errorText(e)); } finally { setBusy(false); }
   };
 
-  if (intent) return <UsdtSend intent={intent} onNew={() => { setMade(null); setWant(''); }} />;
+  if (intent) return <UsdtSend intent={intent} onNew={() => { setMade(null); setWant(''); setFresh(true); }} />;
   return (
     <>
       <Card style={[styles.addressCard, { gap: space(3), borderColor: colors.gold }]}>
@@ -276,25 +278,26 @@ function UsdtForm({ address, min }: { address: string; min: number }) {
   );
 }
 
-const POLL_MS = 8000;
-const SLOW_AFTER_MS = 10 * 60_000;
+const POLL_MS = 15000;
 
-/** The amount to send and the address; then «تم التحويل» and a live wait until the balance lands. */
+/** The amount to send and the address, then the receipt and «إرسال الطلب». The admin approves it. */
 function UsdtSend({ intent, onNew }: { intent: UsdtIntent; onNew: () => void }) {
   const [copied, setCopied] = useState<'amount' | 'address' | null>(null);
   const [now, setNow] = useState(Date.now());
-  const [sentAt, setSentAt] = useState<number | null>(null);
-  const [status, setStatus] = useState<string | null>('pending');
+  const [proof, setProof] = useState<Picked | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [state, setState] = useState<TopupState | null>(null);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
-  // After «تم التحويل», ask the server every few seconds whether the transfer has arrived.
+  // Where the request stands: also tells a request whose receipt was already sent from a new one.
   useEffect(() => {
-    if (!sentAt || status === 'confirmed') return;
-    const look = () => { fetchTopupStatus(intent.reference).then(setStatus).catch(() => {}); };
+    const look = () => { fetchTopupStatus(intent.reference).then(setState).catch(() => {}); };
     look();
     const t = setInterval(look, POLL_MS);
     return () => clearInterval(t);
-  }, [sentAt, status, intent.reference]);
+  }, [intent.reference]);
 
+  const sent = !!state?.hasProof;
   const left = Math.max(0, Date.parse(intent.expiresAt) - now);
   const mm = Math.floor(left / 60000), ss = Math.floor((left % 60000) / 1000);
   const fee = intent.amount - intent.credit;
@@ -304,41 +307,61 @@ function UsdtSend({ intent, onNew }: { intent: UsdtIntent; onNew: () => void }) 
     setCopied(what);
     setTimeout(() => setCopied(null), 1800);
   };
+  const pick = async () => {
+    const [p] = await pickMedia();
+    if (p) setProof(p);
+  };
+  const submit = async () => {
+    if (!proof) return;
+    setBusy(true); setError(null);
+    try {
+      await submitUsdtProof(intent.reference, proof);
+      setState({ status: 'pending', hasProof: true, reason: null });
+    } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
+  };
 
-  if (status === 'confirmed') {
+  const summary = (
+    <View style={styles.sumBox}>
+      <View style={styles.sumLine}><Label size={14} color={colors.textSoft}>حوّلتَ</Label><Num size={16}>{`${plain(intent.amount)} USDT`}</Num></View>
+      <View style={styles.sumLine}><Label size={14} color={colors.textSoft}>إلى العنوان</Label><Num size={13} color={colors.textSoft}>{`${intent.address.slice(0, 8)}…${intent.address.slice(-6)}`}</Num></View>
+      <View style={styles.sumLine}><Label size={14} color={colors.textSoft}>يصل إلى محفظتك</Label><Num size={16} color={colors.gold}>{`$${plain(intent.credit)}`}</Num></View>
+      <View style={styles.sumLine}><Label size={14} color={colors.textSoft}>رقم الطلب</Label><Num size={13} color={colors.textSoft}>{intent.reference}</Num></View>
+    </View>
+  );
+
+  if (!state) return <Card style={[styles.addressCard, { alignItems: 'center' }]}><Label size={13} color={colors.muted}>...</Label></Card>;
+  if (state?.status === 'confirmed') {
     return (
       <Card style={[styles.addressCard, { alignItems: 'center', gap: space(2) }]}>
         <Ionicons name="checkmark-circle" size={48} color={colors.success} />
-        <Label size={18} weight="heavy" align="center">{`وصل ${dollars(intent.credit)} إلى محفظتك`}</Label>
+        <Label size={18} weight="heavy" align="center">{`أُضيف ${dollars(intent.credit)} إلى محفظتك`}</Label>
         <Label size={13} color={colors.muted} align="center">{`رقم الطلب: ${intent.reference}`}</Label>
         <Button label="العودة إلى المحفظة" onPress={() => router.replace('/wallet')} style={{ alignSelf: 'stretch', marginTop: space(2) }} />
       </Card>
     );
   }
-
-  if (sentAt) {
-    const slow = now - sentAt > SLOW_AFTER_MS;
+  if (state?.status === 'rejected') {
+    return (
+      <Card style={[styles.addressCard, { alignItems: 'center', gap: space(2) }]}>
+        <Ionicons name="close-circle" size={48} color={colors.danger} />
+        <Label size={18} weight="heavy" align="center">رُفض طلب الشحن</Label>
+        {!!state.reason && <Label size={13} color={colors.textSoft} align="center">{state.reason}</Label>}
+        <Button label="طلب شحن جديد" icon="refresh" onPress={onNew} style={{ alignSelf: 'stretch', marginTop: space(2) }} />
+      </Card>
+    );
+  }
+  if (sent) {
     return (
       <Card style={[styles.addressCard, { gap: space(3) }]}>
         <View style={{ alignItems: 'center', gap: space(2) }}>
-          <Ionicons name="hourglass-outline" size={40} color={colors.gold} />
-          <Label size={16} weight="heavy" align="center">ننتظر وصول تحويلك</Label>
-          <Label size={13} color={colors.textSoft} align="center">يُضاف رصيدك تلقائياً خلال دقيقة أو دقيقتين. يمكنك إغلاق الصفحة، وسيصلك إشعار</Label>
+          <Ionicons name="checkmark-circle" size={44} color={colors.success} />
+          <Label size={18} weight="heavy" align="center">أُرسل طلب الشحن</Label>
+          <Label size={13} color={colors.textSoft} align="center">تراجعه الإدارة ويُضاف الرصيد بعد الموافقة، وسيصلك إشعار. تجد حالته في سجل المعاملات</Label>
         </View>
-        <View style={styles.sumBox}>
-          <View style={styles.sumLine}><Label size={14} color={colors.textSoft}>حوّلتَ</Label><Num size={16}>{`${plain(intent.amount)} USDT`}</Num></View>
-          <View style={styles.sumLine}><Label size={14} color={colors.textSoft}>إلى العنوان</Label><Num size={13} color={colors.textSoft}>{`${intent.address.slice(0, 8)}…${intent.address.slice(-6)}`}</Num></View>
-          <View style={styles.sumLine}><Label size={14} color={colors.textSoft}>يصل إلى محفظتك</Label><Num size={16} color={colors.gold}>{`$${plain(intent.credit)}`}</Num></View>
-          <View style={styles.sumLine}><Label size={14} color={colors.textSoft}>رقم الطلب</Label><Num size={13} color={colors.textSoft}>{intent.reference}</Num></View>
-        </View>
-        {slow && (
-          <>
-            <Label size={13} color={colors.warn}>تأخّر أكثر من المعتاد. إن كنت حوّلت المبلغ نفسه على شبكة TRC20 فراسل الدعم وأرفق صورة التحويل</Label>
-            <Button label="مراسلة الدعم" icon="help-buoy-outline" variant="outline" onPress={() => router.push('/support')} />
-          </>
-        )}
-        <Pressable accessibilityRole="button" onPress={() => setSentAt(null)} hitSlop={8}>
-          <Label size={13} weight="bold" color={colors.primaryBright} align="center">لم أحوّل بعد، أرني العنوان والمبلغ</Label>
+        {summary}
+        <Button label="سجل المعاملات" variant="outline" onPress={() => router.push('/transactions')} />
+        <Pressable accessibilityRole="button" onPress={onNew} hitSlop={8}>
+          <Label size={13} weight="bold" color={colors.primaryBright} align="center">طلب شحن آخر</Label>
         </Pressable>
       </Card>
     );
@@ -374,18 +397,25 @@ function UsdtSend({ intent, onNew }: { intent: UsdtIntent; onNew: () => void }) 
       </Card>
 
       <Card style={[styles.addressCard, { gap: space(3) }]}>
-        <Label size={15} weight="heavy">3. بعد أن تحوّل، اضغط «تم التحويل»</Label>
+        <Label size={15} weight="heavy">3. ارفع صورة التحويل وأرسل الطلب</Label>
         {left > 0 ? (
           <>
+            <Pressable accessibilityRole="button" onPress={pick} style={styles.proofBox}>
+              {proof ? <Image source={{ uri: proof.uri }} style={styles.proofImg} contentFit="contain" />
+                : <Ionicons name="image-outline" size={30} color={colors.textSoft} />}
+              <Label size={13} weight="bold" color={colors.textSoft}>{proof ? 'تغيير الصورة' : 'صورة شاشة التحويل من تطبيقك (إلزامية)'}</Label>
+            </Pressable>
+            {error && <Label size={13} color={colors.danger}>{error}</Label>}
+            <Button label={busy ? '...' : 'إرسال الطلب'} icon="send" onPress={busy || !proof ? undefined : submit} />
             <View style={styles.sumLine}>
-              <Label size={13} color={colors.muted}>الوقت المتبقي للتحويل</Label>
-              <Num size={16}>{`${mm}:${String(ss).padStart(2, '0')}`}</Num>
+              <Label size={13} color={colors.muted}>الوقت المتبقي لإرسال الطلب</Label>
+              <Num size={15}>{`${mm}:${String(ss).padStart(2, '0')}`}</Num>
             </View>
-            <Button label="تم التحويل" icon="checkmark-circle" onPress={() => setSentAt(Date.now())} />
+            <Label size={13} color={colors.textSoft}>يُضاف الرصيد بعد موافقة الإدارة. أي صورة مزوّرة توقف الحساب</Label>
           </>
         ) : (
           <>
-            <Label size={13} color={colors.danger}>انتهى وقت هذا المبلغ. لا تحوّله الآن</Label>
+            <Label size={13} color={colors.danger}>انتهى وقت هذا الطلب. لا تحوّل المبلغ الآن</Label>
             <Button label="ابدأ من جديد" icon="refresh" onPress={onNew} />
           </>
         )}
