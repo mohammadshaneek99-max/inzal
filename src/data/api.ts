@@ -2498,6 +2498,12 @@ export async function fetchMyStoreRole(): Promise<StoreRole> {
   if (error) throw error;
   return (data as StoreRole) ?? null;
 }
+/** The store this account works for as an assistant (null for owners and everyone else). */
+export async function fetchMyWorkStoreId(userId: string): Promise<string | null> {
+  if (!isLive) return null;
+  const { data } = await db().from('store_members').select('store_id').eq('user_id', userId).maybeSingle();
+  return (data?.store_id as string | undefined) ?? null;
+}
 export type StoreMember = { userId: string; name: string; avatar: string | null; joinedAt: string };
 export async function fetchStoreMembers(): Promise<StoreMember[]> {
   if (!isLive) return [{ userId: 'u7', name: 'خالد', avatar: null, joinedAt: new Date().toISOString() }];

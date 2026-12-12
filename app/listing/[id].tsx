@@ -13,7 +13,7 @@ import { ReportButton } from '../../src/components/ReportButton';
 import { askPushOnce } from '../../src/lib/push';
 import {
   emptyWallet, fetchAdminListingHistory, firstLinkNames, isFavorite, lastSeenText, startConversation, toggleFavorite, type FirstLink, fetchListing, fetchListingHistory, fetchMyPlayerIdentity, fetchRareItems, recordListingView, type PlayerIdentity, fetchWallet, placeOrder, fetchSectionStatus,
-  type AdminListingHistory, type ListingDetail, type RareItem,
+  type AdminListingHistory, type ListingDetail, type RareItem, fetchMyWorkStoreId,
 } from '../../src/data/api';
 import { categoryKeyFor, gunLabel, linkLabels, type LinkKind } from '../../src/data/filters';
 import { CollectionBadge, GunsBadge, RareTag } from '../../src/components/Badges';
@@ -201,6 +201,8 @@ function ListingScreen() {
   const { data: wallet, reload: reloadWallet } = useQuery(() => fetchWallet(uid), emptyWallet, [uid], { key: uid ? `wallet:${uid}` : null });
   const [playerUid, setPlayerUid] = useState('');
   // The buyer's own locked PUBG ID fills in by itself; they can still type another (a gift).
+  // A store assistant sees their store's products like the owner does (no buying).
+  const { data: workStore } = useQuery(() => (uid ? fetchMyWorkStoreId(uid) : Promise.resolve(null)), null as string | null, [uid]);
   const { data: myPlayer } = useQuery(() => (uid ? fetchMyPlayerIdentity() : Promise.resolve(null)), null as PlayerIdentity | null, [uid]);
   useEffect(() => { if (myPlayer && !playerUid) setPlayerUid(myPlayer.playerId); }, [myPlayer]); // eslint-disable-line react-hooks/exhaustive-deps
   const [qty, setQty] = useState(1);
@@ -296,7 +298,7 @@ function ListingScreen() {
   const sectionKey = categoryKeyFor(l.categorySlug);
   const sectionClosed = !!sectionKey && sections[sectionKey]?.open === false;
   const available = (l.status ?? 'active') === 'active' && l.storeActive !== false && !sectionClosed;
-  const isOwn = !!uid && l.storeOwnerId === uid;
+  const isOwn = !!uid && (l.storeOwnerId === uid || workStore === l.storeId);
   const isPackage = l.listingType === 'package';
   const maxQty = isPackage ? Math.max(1, Math.min(l.stock ?? 99, 99)) : 1;
   const s = l.specs;
