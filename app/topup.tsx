@@ -3,11 +3,11 @@ import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { Chip, Field, requireAuth } from '../src/components/kit';
 import { Button, Card, Label, Num, Screen, ScreenHeader } from '../src/components/ui';
 import {
-  fetchAgents, fetchCliqDeposit, fetchPaymentMethods, fetchUsdtDeposit, requestAgentTopup, requestCliqTopup, createUsdtIntent, fetchMyUsdtIntents, type UsdtIntent,
+  fetchAgents, fetchCliqDeposit, fetchPaymentMethods, fetchUsdtDeposit, requestAgentTopup, requestCliqTopup, createUsdtIntent, fetchMyUsdtIntents, startCardTopup, type UsdtIntent,
   type Agent, type CliqDeposit, type PaymentMethod,
 } from '../src/data/api';
 import { pickMedia, type Picked } from '../src/lib/upload';
@@ -20,7 +20,7 @@ import { colors, radius, space } from '../src/theme';
 import { textEnd } from '../src/lib/rtl';
 import { creditForGross, feeForGross, grossForNet } from '../src/lib/fees';
 
-type Method = 'cliq' | 'usdt' | 'agents';
+type Method = 'cliq' | 'usdt' | 'agents' | 'card';
 const AGENTS_ENABLED = false;
 
 /** What lands in the wallet for the amount actually sent, and the top-up fee inside it. */
@@ -290,6 +290,46 @@ function UsdtSend({ intent, onNew }: { intent: UsdtIntent; onNew: () => void }) 
   );
 }
 
+/** Card top-up: the amount, what the card will be charged, then the gateway's own payment page. */
+function CardForm({ feePercent, min, result }: { feePercent: number; min: number; result?: string }) {
+  const [want, setWant] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [opened, setOpened] = useState<string | null>(null);
+  const n = Number(want.replace(',', '.'));
+  const valid = Number.isFinite(n) && n >= min && n <= 300;
+  const charge = valid ? Math.round(grossForNet(n) * (1 + feePercent / 100) * 100) / 100 : 0;
+  const pay = async () => {
+    setBusy(true); setError(null);
+    try {
+      const c = await startCardTopup(n);
+      setOpened(c.reference);
+      await Linking.openURL(c.url);
+    } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
+  };
+  return (
+    <Card style={[styles.addressCard, { gap: space(3) }]}>
+      {result === 'ok' && <Label size={14} weight="heavy" color={colors.success}>تم الدفع وأُضيف الرصيد إلى محفظتك.</Label>}
+      {result === 'cancel' && <Label size={13} color={colors.warn}>أُلغي الدفع ولم يُخصم شيء.</Label>}
+      {result === 'fail' && <Label size={13} color={colors.danger}>لم يكتمل الدفع. إن خُصم المبلغ من بطاقتك فراسل الدعم برقم الطلب.</Label>}
+      <Label size={15} weight="heavy">الدفع بالبطاقة البنكية</Label>
+      <Field label="كم تريد أن يصل إلى محفظتك؟ (بالدولار)" icon="wallet-outline" keyboardType="decimal-pad" placeholder="مثلاً 20" value={want} onChangeText={setWant} />
+      {valid && (
+        <View style={{ gap: 4 }}>
+          <View style={styles.feeRow}><Label size={13} color={colors.textSoft} style={{ flex: 1 }}>يصل إلى محفظتك</Label><Num size={15}>{`$${n.toFixed(2)}`}</Num></View>
+          <View style={styles.feeRow}><Label size={13} color={colors.textSoft} style={{ flex: 1 }}>{`عمولة الشحن ورسوم البطاقة (${feePercent}%)`}</Label><Num size={15}>{`$${(charge - n).toFixed(2)}`}</Num></View>
+          <View style={styles.feeRow}><Label size={14} weight="heavy" style={{ flex: 1 }}>يُخصم من بطاقتك</Label><Num size={18} color={colors.gold}>{`$${charge.toFixed(2)}`}</Num></View>
+        </View>
+      )}
+      {!!want && !valid && <Label size={12} color={colors.danger}>{`المبلغ بين $${min} و$300 في اليوم.`}</Label>}
+      {error && <Label size={13} color={colors.danger}>{error}</Label>}
+      <Button label={busy ? '...' : valid ? `ادفع $${charge.toFixed(2)} بالبطاقة` : 'ادفع بالبطاقة'} icon="card" onPress={busy || !valid ? undefined : pay} />
+      {opened && <Label size={12} color={colors.textSoft}>{`فُتحت صفحة الدفع. رقم طلبك ${opened}. يُضاف الرصيد تلقائياً فور نجاح الدفع.`}</Label>}
+      <Label size={11} color={colors.muted}>تُدخل بيانات بطاقتك في صفحة بوابة الدفع نفسها، ولا تمر عبر إنزال ولا تُحفظ لدينا. رصيد البطاقة يُستخدم للشراء داخل التطبيق.</Label>
+    </Card>
+  );
+}
+
 function Topup() {
   // Top-up agents are hidden until the first agents are added; flip this to bring the option back.
   const agentsEnabled = AGENTS_ENABLED;
@@ -302,14 +342,16 @@ function Topup() {
   const { data: deposit } = useQuery(fetchUsdtDeposit, null as Awaited<ReturnType<typeof fetchUsdtDeposit>>);
   const { data: cliq, loading: cliqLoading } = useQuery(fetchCliqDeposit, null as CliqDeposit | null);
   // Sent here from a product the buyer could not afford yet: offer the way back to it.
-  const { returnTo, need } = useLocalSearchParams<{ returnTo?: string; need?: string }>();
+  const { returnTo, need, card: cardResult } = useLocalSearchParams<{ returnTo?: string; need?: string; card?: string }>();
+  const cardMethod = methods.find((m) => m.key === 'card' && m.active && m.topup);
+  useEffect(() => { if (cardResult && cardMethod) setMethod('card'); }, [cardResult, !!cardMethod]);
   const backTo = typeof returnTo === 'string' && (/^\/listing\/[\w-]+$/.test(returnTo) || returnTo === '/cart') ? returnTo : null;
   const goBack = () => (router.canGoBack() ? router.back() : backTo && router.replace(backTo as never));
 
   return (
     <Screen>
       <ScreenHeader title={ar.topup.title} />
-      {method !== 'usdt' && <FeeCalculator />}
+      {method !== 'usdt' && method !== 'card' && <FeeCalculator />}
       {backTo && (
         <Card style={styles.returnCard}>
           <Ionicons name="cart-outline" size={22} color={colors.gold} />
@@ -325,6 +367,8 @@ function Topup() {
           icon={<Ionicons name="phone-portrait-outline" size={38} color={colors.icon} />} />
         <MethodCard active={method === 'usdt'} onPress={() => setMethod('usdt')} title={ar.topup.usdt} sub={ar.topup.usdtSub}
           icon={<View style={styles.tether}><Label size={22} weight="heavy" align="center">₮</Label></View>} />
+        {cardMethod && <MethodCard active={method === 'card'} onPress={() => setMethod('card')} title="بطاقة بنكية" sub="(فيزا، ماستركارد)"
+          icon={<Ionicons name="card-outline" size={38} color={colors.icon} />} />}
         {agentsEnabled && <MethodCard active={method === 'agents'} onPress={() => setMethod('agents')} title={ar.topup.agents} sub={ar.topup.agentsSub}
           icon={<Ionicons name="people" size={38} color={colors.icon} />} />}
       </View>
@@ -336,6 +380,8 @@ function Topup() {
           <Label size={13} color={colors.muted} align="center">اشحن بـ USDT إلى أن يعود.</Label>
         </Card>
       ))}
+
+      {method === 'card' && cardMethod && <CardForm feePercent={cardMethod.topupFeePercent} min={cardMethod.topupMin} result={cardResult} />}
 
       {method === 'usdt' && (deposit ? <UsdtForm address={deposit.address} min={deposit.min} /> : (
         <Card style={[styles.addressCard, { alignItems: 'center' }]}>

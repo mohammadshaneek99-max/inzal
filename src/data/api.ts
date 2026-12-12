@@ -514,6 +514,7 @@ export type PaymentMethod = {
 const demoMethods: PaymentMethod[] = [
   { key: 'cliq', name: 'كليك (CliQ)', channel: 'local', topup: true, withdraw: true, topupFeePercent: 0, topupMin: 5, withdrawFeePercent: 0, withdrawFeeFixed: 0, withdrawMin: 20, eta: 'خلال ساعة', note: null, active: true },
   { key: 'usdt_trc20', name: 'USDT (TRC20)', channel: 'usdt', topup: true, withdraw: true, topupFeePercent: 0, topupMin: 10, withdrawFeePercent: 0, withdrawFeeFixed: 1, withdrawMin: 20, eta: 'خلال 24 ساعة', note: null, active: true },
+  { key: 'card', name: 'بطاقة بنكية', channel: 'card', topup: true, withdraw: false, topupFeePercent: 3, topupMin: 5, withdrawFeePercent: 0, withdrawFeeFixed: 0, withdrawMin: 20, eta: 'فوري', note: null, active: true },
 ];
 export async function fetchPaymentMethods(): Promise<PaymentMethod[]> {
   if (!isLive) return demoMethods;
@@ -2374,3 +2375,21 @@ export const adminDecideStoreClose = (requestId: string, approve: boolean, note:
 export const adminCloseStore = (storeId: string, reason: string) => rpc('admin_close_store', { p_store: storeId, p_reason: reason });
 export const adminReopenStore = (storeId: string) => rpc('admin_reopen_store', { p_store: storeId });
 
+
+// ---------------------------------------------------------------------------
+// Card top-up: the server creates the payment at the gateway and returns its page.
+// The wallet is credited by the server after the gateway confirms, never by the app.
+// ---------------------------------------------------------------------------
+export type CardCheckout = { url: string; reference: string; charge: number; credit: number };
+export async function startCardTopup(net: number): Promise<CardCheckout> {
+  if (!isLive) return { url: 'https://www.sandbox.paypal.com', reference: 'TOP-DEMO', charge: net, credit: net };
+  const { data: s } = await db().auth.getSession();
+  const res = await fetch(`${process.env.EXPO_PUBLIC_SUPABASE_URL}/functions/v1/card-pay/create`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.session?.access_token ?? ''}` },
+    body: JSON.stringify({ net }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok || !body?.url) throw Object.assign(new Error('card'), { hint: body?.hint ?? 'service_unavailable' });
+  return { url: body.url, reference: body.reference, charge: Number(body.charge), credit: Number(body.credit) };
+}
