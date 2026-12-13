@@ -25,8 +25,8 @@ export const featuredStores = [
 export type Offer = { id: string; title: string; price: number; was?: number; image: ImageSourcePropType; href: string };
 export const offers: Offer[] = [
   { id: 'xsuits', title: 'بدلات X أسطورية', price: 149.99, was: 189.99, image: require('../../assets/x/art_xsuits.png'), href: '/category/xsuits' },
-  { id: 'karambit', title: 'مخلب الميترو', price: 39.99, image: require('../../assets/p/karambit.webp'), href: '/category/metro' },
-  { id: 'coop', title: 'كرت سيارة تعاون', price: 24.99, was: 29.99, image: require('../../assets/p/coop.webp'), href: '/category/cars' },
+  { id: 'karambit', title: 'مخلب الميترو', price: 39.99, image: require('../../assets/x/art_metro.png'), href: '/category/metro' },
+  { id: 'coop', title: 'كرت سيارة تعاون', price: 24.99, was: 29.99, image: require('../../assets/x/art_cars.png'), href: '/category/cars' },
   { id: 'uc-deal', title: 'شدات بخصم خاص', price: 19.99, was: 29.99, image: require('../../assets/x/promo.png'), href: '/category/uc' },
 ];
 
@@ -87,18 +87,18 @@ export type AccountListing = {
 export const accountListings: AccountListing[] = [
   { id: 'acc-7741', title: 'حساب مميز', price: 89.99, level: 75, collection: 98, rank: 'conqueror', xSuits: 3, upgradedGuns: 18, popularity: 22_000_000, image: require('../../assets/x/chest-hero.png'), store: 'متجر النخبة', verified: true },
   { id: 'acc-7742', title: 'حساب بدلات X نادرة', price: 640, level: 82, collection: 96, rank: 'ace_dominator', xSuits: 7, upgradedGuns: 31, popularity: 5_400_000, image: require('../../assets/x/art_xsuits.png'), store: 'متجر الأسطورة', verified: true },
-  { id: 'acc-7743', title: 'حساب أسلحة مطورة', price: 215, level: 70, collection: 88, rank: 'ace_master', xSuits: 1, upgradedGuns: 24, popularity: 900_000, image: require('../../assets/p/karambit.webp'), store: 'متجر الصقر', verified: false },
-  { id: 'acc-7744', title: 'حساب سيارات تعاون', price: 1250, level: 88, collection: 101, rank: 'conqueror', xSuits: 9, upgradedGuns: 40, popularity: 31_000_000, image: require('../../assets/p/coop.webp'), store: 'متجر النخبة', verified: true },
+  { id: 'acc-7743', title: 'حساب أسلحة مطورة', price: 215, level: 70, collection: 88, rank: 'ace_master', xSuits: 1, upgradedGuns: 24, popularity: 900_000, image: require('../../assets/x/art_metro.png'), store: 'متجر الصقر', verified: false },
+  { id: 'acc-7744', title: 'حساب سيارات تعاون', price: 1250, level: 88, collection: 101, rank: 'conqueror', xSuits: 9, upgradedGuns: 40, popularity: 31_000_000, image: require('../../assets/x/art_cars.png'), store: 'متجر النخبة', verified: true },
 ];
 
 export type OrderStatus = 'paid' | 'accepted' | 'delivered' | 'completed' | 'disputed' | 'refunded' | 'cancelled';
 export type OrderRow = { number: string; title: string; total: number; status: OrderStatus; when: string; image: ImageSourcePropType; side: 'buy' | 'sell' };
 export const myOrders: OrderRow[] = [
   { number: 'INZ-482915', title: 'حساب مميز', total: 89.99, status: 'delivered', when: 'اليوم 11:05 م', image: require('../../assets/x/chest-sm.png'), side: 'buy' },
-  { number: 'INZ-482771', title: 'مروحية ذهبية 225,000', total: 86.99, status: 'completed', when: 'أمس', image: require('../../assets/p/heli.webp'), side: 'buy' },
+  { number: 'INZ-482771', title: 'مروحية ذهبية 225,000', total: 86.99, status: 'completed', when: 'أمس', image: require('../../assets/x/art_popularity.png'), side: 'buy' },
   { number: 'INZ-481940', title: 'شدات 660', total: 9.5, status: 'refunded', when: 'قبل 3 أيام', image: require('../../assets/x/promo.png'), side: 'buy' },
   { number: 'INZ-482990', title: 'رفع كونكر كلاسيكي', total: 79.99, status: 'paid', when: 'قبل 5 دقائق', image: require('../../assets/x/n_conqueror.png'), side: 'sell' },
-  { number: 'INZ-482904', title: 'مخلب الميترو', total: 39.99, status: 'accepted', when: 'اليوم 9:40 م', image: require('../../assets/p/karambit.webp'), side: 'sell' },
+  { number: 'INZ-482904', title: 'مخلب الميترو', total: 39.99, status: 'accepted', when: 'اليوم 9:40 م', image: require('../../assets/x/art_metro.png'), side: 'sell' },
 ];
 
 export type Conversation = { id: string; name: string; last: string; when: string; unread: number; online: boolean; order?: string; image: ImageSourcePropType };

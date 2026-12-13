@@ -50,6 +50,19 @@ export async function signInWithApple(): Promise<SocialResult> {
   if (fullName.length >= 2 && data.user) {
     await supabase.from('profiles').update({ display_name: fullName.slice(0, 40) }).eq('id', data.user.id);
   }
+
+  // Hand Apple's one-time code to the server so it can store a refresh token. On account
+  // deletion the server revokes it (Apple App Review Guideline 5.1.1(v)). Non-fatal: the
+  // sign-in has already succeeded, so a failure here must not block the user.
+  if (credential.authorizationCode) {
+    try {
+      await supabase.functions.invoke('apple-auth', {
+        body: { action: 'link', code: credential.authorizationCode },
+      });
+    } catch {
+      // ignore
+    }
+  }
   return 'ok';
 }
 

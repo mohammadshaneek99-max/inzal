@@ -2723,7 +2723,16 @@ export async function fetchMyStoreClose(storeId: string | null | undefined): Pro
   return r ? { status: r.status, reason: r.reason, note: r.note ?? null, createdAt: r.created_at } : null;
 }
 /** Deletes the signed-in account for good (refused while orders, a store, money or a review are still open). */
-export const deleteMyAccount = () => rpc('delete_my_account', {});
+export const deleteMyAccount = async () => {
+  // Revoke the Sign in with Apple token before deleting (Apple App Review 5.1.1(v)).
+  // Best-effort: a revocation failure must not stop the user deleting their account.
+  try {
+    await supabase?.functions.invoke('apple-auth', { body: { action: 'revoke' } });
+  } catch {
+    // ignore
+  }
+  return rpc('delete_my_account', {});
+};
 export const requestStoreClose = (reason: string) => rpc('request_store_close', { p_reason: reason });
 export const cancelStoreClose = () => rpc('cancel_store_close', {});
 
