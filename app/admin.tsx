@@ -47,7 +47,7 @@ import { colors, radius, space } from '../src/theme';
 import { countries, countryName, INTERNATIONAL_PRICE_CAP } from '../src/data/countries';
 import { daysAr } from '../src/lib/arabic';
 
-const emptyQueues: typeof demoQueues = { topups: [], withdrawals: [], disputes: [], largeOrders: [] };
+const emptyQueues: typeof demoQueues = { topups: [], withdrawals: [], disputes: [], largeOrders: [], openReports: 0, openTickets: 0 };
 
 type Tab = 'chats' | 'ratings' | 'theme' | 'texts' | 'home' | 'sections' | 'staff' | 'banners' | 'metro' | 'bans' | 'seasons' | 'agents' | 'suspicious' | 'cats' | 'audit' | 'stats' | 'users' | 'support' | 'reports' | 'ownership' | 'topups' | 'withdrawals' | 'disputes' | 'verify' | 'stores' | 'shops' | 'listings' | 'rares' | 'methods' | 'fx' | 'large';
 
@@ -749,9 +749,12 @@ function AdminScreen() {
     return <AdminMfaGate title={ar.admin.title}><MfaPassed onPass={() => setMfaOk(true)} /></AdminMfaGate>;
   }
 
+  // One place per kind of work: decisions waiting first, then each area of the market.
   const allGroups: DrawerGroup<Tab>[] = [
-    { title: 'مهام بانتظارك', items: [
+    { title: 'بانتظار قرارك', items: [
+      { key: 'reports', label: 'البلاغات', icon: 'flag-outline', badge: q.openReports },
       { key: 'disputes', label: 'النزاعات', icon: 'shield-half-outline', badge: q.disputes.length },
+      { key: 'support', label: 'الدعم الفني', icon: 'chatbubbles-outline', badge: q.openTickets },
       { key: 'topups', label: 'طلبات الشحن', icon: 'arrow-down-circle-outline', badge: q.topups.length },
       { key: 'withdrawals', label: 'طلبات السحب', icon: 'arrow-up-circle-outline', badge: q.withdrawals.length },
       { key: 'verify', label: 'توثيق الهوية', icon: 'id-card-outline', badge: verifs.length },
@@ -760,36 +763,38 @@ function AdminScreen() {
       { key: 'large', label: 'طلبات كبيرة', icon: 'cash-outline', badge: q.largeOrders.length },
       { key: 'suspicious', label: 'طلبات مشبوهة', icon: 'warning-outline' },
     ] },
-    { title: 'الناس', items: [
-      { key: 'users', label: 'المستخدمون', icon: 'people-outline' },
-      { key: 'bans', label: 'الحظر', icon: 'ban-outline' },
-      { key: 'support', label: 'الدعم الفني', icon: 'chatbubbles-outline' },
-      { key: 'reports', label: 'البلاغات', icon: 'flag-outline' },
-      { key: 'shops', label: 'المتاجر', icon: 'business-outline' },
+    { title: 'المتاجر', items: [
+      { key: 'shops', label: 'كل المتاجر', icon: 'business-outline' },
+      { key: 'ratings', label: 'التقييمات والشارات', icon: 'star-half-outline' },
     ] },
     { title: 'المنتجات والأقسام', items: [
-      { key: 'listings', label: 'المنتجات', icon: 'pricetags-outline' },
+      { key: 'listings', label: 'كل المنتجات', icon: 'pricetags-outline' },
       { key: 'rares', label: 'النوادر', icon: 'star-outline' },
       { key: 'metro', label: 'أغراض المترو', icon: 'cube-outline' },
-      { key: 'home', label: 'ترتيب الصفحة الرئيسية', icon: 'home-outline' },
-      { key: 'texts', label: 'نصوص التطبيق', icon: 'text-outline' },
-      { key: 'theme', label: 'ألوان التطبيق', icon: 'color-palette-outline' },
-      { key: 'ratings', label: 'التقييمات والشارات', icon: 'star-half-outline' },
-      { key: 'chats', label: 'إعدادات المحادثات', icon: 'chatbubbles-outline' },
       { key: 'sections', label: 'الأقسام والأقسام الفرعية', icon: 'grid-outline' },
-      { key: 'cats', label: 'إعدادات الأقسام (العمولة والمدد)', icon: 'options-outline' },
+      { key: 'cats', label: 'العمولة والمدد لكل قسم', icon: 'options-outline' },
       { key: 'seasons', label: 'المواسم', icon: 'calendar-outline' },
-      { key: 'banners', label: 'الإعلانات (البنرات)', icon: 'megaphone-outline' },
+    ] },
+    { title: 'المستخدمون والأمان', items: [
+      { key: 'users', label: 'المستخدمون', icon: 'people-outline' },
+      { key: 'bans', label: 'الحظر', icon: 'ban-outline' },
+      { key: 'staff', label: 'الموظفون والصلاحيات', icon: 'key-outline' },
+      { key: 'audit', label: 'سجل الإدارة', icon: 'document-text-outline' },
     ] },
     { title: 'المالية', items: [
       { key: 'methods', label: 'طرق الدفع والطوارئ', icon: 'card-outline' },
       { key: 'fx', label: 'أسعار الصرف', icon: 'swap-horizontal-outline' },
       { key: 'agents', label: 'وكلاء الشحن', icon: 'person-circle-outline' },
     ] },
-    { title: 'عام', items: [
-      { key: 'stats', label: 'الأرقام', icon: 'stats-chart-outline' },
-      { key: 'audit', label: 'سجل الإدارة', icon: 'document-text-outline' },
-      { key: 'staff', label: 'الموظفون والصلاحيات', icon: 'key-outline' },
+    { title: 'شكل التطبيق', items: [
+      { key: 'home', label: 'ترتيب الصفحة الرئيسية', icon: 'home-outline' },
+      { key: 'banners', label: 'الإعلانات (البنرات)', icon: 'megaphone-outline' },
+      { key: 'texts', label: 'نصوص التطبيق', icon: 'text-outline' },
+      { key: 'theme', label: 'ألوان التطبيق', icon: 'color-palette-outline' },
+      { key: 'chats', label: 'إعدادات المحادثات', icon: 'chatbubbles-outline' },
+    ] },
+    { title: 'الأرقام', items: [
+      { key: 'stats', label: 'الأرقام وصحة النظام', icon: 'stats-chart-outline' },
     ] },
   ];
   const groups = allGroups.map((g) => ({ ...g, items: g.items.filter((i) => allowed(i.key)) })).filter((g) => g.items.length > 0);

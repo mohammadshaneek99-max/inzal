@@ -134,4 +134,6 @@ export const adminQueues = {
   withdrawals: [{ id: 'w1', userId: 'u2' as string | null, reference: 'WDR-DEMO01', destination: 'TQ8f7hK2m9vYp4zR3nW6cB1xT5uJ8aZ4hN', holder: null as string | null, user: 'متجر النخبة', amount: 420, fee: 0, method: 'usdt_trc20', address: 'TQ8f7hK2m9vYp4zR3nW6cB1xT5uJ8aZ4hN', when: 'قبل ساعة' }],
   disputes: [{ id: 'd1', order: 'INZ-481207', reason: 'الحساب انرجع بعد يومين', amount: 210, when: 'أمس', conversationId: 'c1' as string | null }],
   largeOrders: [{ id: 'l1', order: 'INZ-482950', amount: 1250, title: 'حساب سيارات تعاون', when: 'قبل 20 دقيقة' }],
+  openReports: 1,
+  openTickets: 2,
 };

@@ -1632,11 +1632,13 @@ export async function fetchMyUsdtIntents(): Promise<UsdtIntent[]> {
 // ---------------------------------------------------------------------------
 export async function fetchAdminQueues() {
   if (!isLive) return mock.adminQueues;
-  const [t, w, d, l] = await Promise.all([
+  const [t, w, d, l, rp, tk] = await Promise.all([
     db().from('topups').select('id, reference, amount, method, local_method, local_amount, transfer_ref, chain_tx_hash, sender_name, proof_path, auto_note, created_at, owner:profiles!topups_user_id_fkey(display_name)').eq('status', 'pending').or('expires_at.is.null,proof_path.not.is.null').order('created_at'),
     db().from('withdrawals').select('id, user_id, reference, amount, fee, method, provider, destination, holder_name, created_at, user:profiles(display_name)').eq('status', 'pending').order('created_at'),
     db().from('orders').select('id, number, dispute_reason, total, disputed_at, conversation_id').eq('status', 'disputed').order('disputed_at'),
     db().from('orders').select('id, number, total, listing_snapshot, created_at').gte('total', 1000).in('status', ['paid', 'accepted', 'delivered']).order('created_at', { ascending: false }),
+    db().from('reports').select('id', { count: 'exact', head: true }).in('status', ['open', 'under_review']),
+    db().from('support_tickets').select('id', { count: 'exact', head: true }).neq('status', 'closed'),
   ]);
   return {
     topups: (t.data ?? []).map((x: Record<string, any>) => ({ id: x.id, userId: (x.user_id ?? null) as string | null,
@@ -1650,6 +1652,8 @@ export async function fetchAdminQueues() {
     withdrawals: (w.data ?? []).map((x: Record<string, any>) => ({ id: x.id, userId: (x.user_id ?? null) as string | null, reference: String(x.reference ?? ''), destination: String(x.destination ?? ''), holder: (x.holder_name ?? null) as string | null, user: x.user?.display_name ?? '', amount: Number(x.amount), fee: Number(x.fee ?? 0), method: String(x.provider ?? x.method), address: x.holder_name ? `${x.destination} • باسم ${x.holder_name}` : String(x.destination), when: ago(x.created_at) })),
     disputes: (d.data ?? []).map((x: Record<string, any>) => ({ id: x.id, order: x.number, reason: x.dispute_reason ?? '', amount: Number(x.total), when: ago(x.disputed_at), conversationId: (x.conversation_id ?? null) as string | null })),
     largeOrders: (l.data ?? []).map((x: Record<string, any>) => ({ id: x.id, order: x.number, amount: Number(x.total), title: x.listing_snapshot?.title ?? '', when: ago(x.created_at) })),
+    openReports: rp.count ?? 0,
+    openTickets: tk.count ?? 0,
   };
 }
 
