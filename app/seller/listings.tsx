@@ -3,9 +3,9 @@ import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { ConfirmDialog, EmptyState, requireAuth } from '../../src/components/kit';
+import { ConfirmDialog, EmptyState, Field, requireAuth } from '../../src/components/kit';
 import { Button, Card, Label, Num, Pill, Screen, ScreenHeader, money } from '../../src/components/ui';
-import { fetchMyListings, fetchMyStoreRole, setListingStatus, type MyListing, type StoreRole } from '../../src/data/api';
+import { fetchMyListings, setListingStock, fetchMyStoreRole, setListingStatus, type MyListing, type StoreRole } from '../../src/data/api';
 import { useAuth } from '../../src/lib/auth';
 import { errorText } from '../../src/lib/errors';
 import { useQuery } from '../../src/lib/useQuery';
@@ -26,6 +26,7 @@ function MyListingsScreen() {
   const isOwner = role !== 'assistant';
   const [error, setError] = useState<string | null>(null);
   const [removing, setRemoving] = useState<MyListing | null>(null);
+  const [restock, setRestock] = useState<{ id: string; value: string } | null>(null);
   useFocusEffect(useCallback(() => { reload(); }, [reload]));
 
   const act = async (fn: () => Promise<void>) => {
@@ -53,7 +54,7 @@ function MyListingsScreen() {
                   <Label size={15} weight="heavy" numberOfLines={2}>{l.title}</Label>
                   <View style={styles.row}>
                     <Pill tone={st.tone}>{st.text}</Pill>
-                    {l.stock != null && <Label size={12} color={colors.muted}>{`المخزون ${l.stock}`}</Label>}
+                    {l.stock != null && <Label size={12} color={l.stock === 0 ? colors.warn : colors.muted}>{l.stock === 0 ? 'نفدت الكمية' : `المتوفر ${l.stock}`}</Label>}
                   </View>
                   <View style={styles.row}>
                     <Num size={16} color={colors.gold}>{money(l.price)}</Num>
@@ -62,6 +63,24 @@ function MyListingsScreen() {
                   </View>
                 </View>
               </Pressable>
+              {l.status === 'sold' && l.stock === 0 && isOwner && (
+                restock?.id === l.id ? (
+                  <View style={{ gap: space(2) }}>
+                    <Field label="كم قطعة أضفت؟" keyboardType="number-pad" placeholder="مثلاً 3" value={restock.value}
+                      onChangeText={(v) => setRestock({ id: l.id, value: v.replace(/[^0-9]/g, '').slice(0, 5) })} />
+                    <View style={styles.row}>
+                      <Button size="sm" variant="success" icon="refresh" label="أعده إلى السوق"
+                        onPress={Number(restock.value) >= 1 ? () => act(async () => { await setListingStock(l.id, Number(restock.value)); setRestock(null); }) : undefined} />
+                      <Button size="sm" variant="secondary" label="تراجع" onPress={() => setRestock(null)} />
+                    </View>
+                  </View>
+                ) : (
+                  <View style={styles.row}>
+                    <Label size={12} color={colors.warn} style={{ flex: 1 }}>نفدت الكمية واختفى من السوق.</Label>
+                    <Button size="sm" variant="success" icon="add-circle-outline" label="إعادة تعبئة الكمية" onPress={() => setRestock({ id: l.id, value: '' })} />
+                  </View>
+                )
+              )}
               {l.status !== 'sold' && (
                 <View style={styles.row}>
                   <Button size="sm" variant="secondary" icon="create-outline" label="تعديل" onPress={() => router.push({ pathname: '/seller/new', params: { id: l.id } })} />

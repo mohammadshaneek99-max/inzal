@@ -54,6 +54,19 @@ export function PickTag() {
   );
 }
 
+/** How many units are left on a counted listing («آخر قطعة» when one). */
+export function StockTag({ left }: { left: number | null | undefined }) {
+  if (left == null || left <= 0) return null;
+  const last = left === 1;
+  const c = last ? colors.warn : colors.textSoft;
+  return (
+    <View style={[styles.tag, { backgroundColor: last ? colors.warn + '22' : colors.surfaceHigh }]} accessibilityLabel={last ? 'آخر قطعة' : `متوفر ${left}`}>
+      <Ionicons name={last ? 'alert-circle' : 'cube-outline'} size={11} color={c} />
+      <Label size={11} weight="bold" color={c}>{last ? 'آخر قطعة' : left <= 5 ? `متبقٍّ ${left}` : `متوفر ${left}`}</Label>
+    </View>
+  );
+}
+
 /** The badge the admin gave a store («متجر مميز»، «متجر رسمي»…). */
 export function StoreBadgeTag({ badge }: { badge: StoreBadge | null | undefined }) {
   if (!badge) return null;
@@ -125,7 +138,10 @@ export function ListingCard({ item, width = 172, subtitle, extra }: { item: List
                 </View>
               ) : <Label size={11} color={colors.muted}>لا تقييمات بعد</Label>}
             </View>
-            <DeliveryTag instant={item.instant} />
+            <View style={styles.tags}>
+              <DeliveryTag instant={item.instant} />
+              <StockTag left={item.stockLeft} />
+            </View>
             <Num size={16} color={colors.gold}>{money(item.price)}</Num>
           </View>
         </Card>
@@ -142,6 +158,7 @@ const styles = StyleSheet.create({
   // Two lines of 14pt text (line height 20) so every card keeps the same height.
   title: { minHeight: 40 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4 },
   tag: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill },
   timer: {
     flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 4,

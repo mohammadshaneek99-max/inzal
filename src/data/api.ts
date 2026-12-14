@@ -120,15 +120,17 @@ export async function searchCatalog(key: string, f: CatalogFilters, offset = 0, 
   const ids = (data ?? []).map((r: Record<string, any>) => r.listing_id as string);
   const verified = new Set<string>();
   const picks = new Set<string>();
+  const stock = new Map<string, number>();
   if (ids.length) {
-    const { data: v } = await db().from('listings').select('id, ownership_verified, admin_pick').in('id', ids).or('ownership_verified.eq.true,admin_pick.eq.true');
+    const { data: v } = await db().from('listings').select('id, ownership_verified, admin_pick, listing_type, stock').in('id', ids);
     for (const x of v ?? []) {
       if (withAccount && x.ownership_verified) verified.add(x.id as string);
       if (x.admin_pick) picks.add(x.id as string);
+      if (x.listing_type === 'package' && x.stock != null) stock.set(x.id as string, Number(x.stock));
     }
   }
   return (data ?? []).map((r: Record<string, any>) => ({
-    ownershipVerified: verified.has(r.listing_id), pick: picks.has(r.listing_id),
+    ownershipVerified: verified.has(r.listing_id), pick: picks.has(r.listing_id), stockLeft: stock.get(r.listing_id) ?? null,
     id: r.listing_id, title: r.title, price: Number(r.price_usdt), image: mediaUrl(r.cover_path, slug),
     href: `/listing/${r.listing_id}`, storeName: r.store_name, storeVerified: !!r.store_verified,
     rating: Number(r.store_rating ?? 0), reviews: r.store_reviews ?? 0, instant: !!r.instant, endsAt: null,
@@ -192,6 +194,8 @@ export type ListingCardData = {
   storeIdVerified?: boolean;
   /** Account listings: an admin verified the seller owns the game account («ملكية موثّقة»). */
   ownershipVerified?: boolean;
+  /** Units left on a counted listing; null when it is one of a kind or the quantity is open. */
+  stockLeft?: number | null;
   /** Marked «موصى به» by the admin. */
   pick?: boolean;
   /** Account listings: the strength buyers compare at a glance (badges on the card). */
@@ -239,6 +243,7 @@ export async function fetchOffers(): Promise<ListingCardData[]> {
       rating: Number(l.store?.rating_weighted ?? 0), reviews: l.store?.reviews_count ?? 0,
       instant: isInstantDelivery(l.delivery_method, l.delivery_eta_minutes), endsAt: p.ends_at,
       storeIdVerified: !!l.store?.id_verified, ownershipVerified: !!l.ownership_verified, pick: !!l.admin_pick,
+    stockLeft: l.listing_type === 'package' && l.stock != null ? Number(l.stock) : null,
       account: accountSummary(Array.isArray(l.specs) ? l.specs[0] : l.specs),
     });
   }
@@ -1238,6 +1243,12 @@ export async function fetchMyListings(storeId: string | null | undefined): Promi
     image: mediaUrl(l.cover_path, l.category?.slug), isAccount: l.category?.slug === 'accounts', ownershipVerified: !!l.ownership_verified,
   }));
 }
+/** Puts units back on a counted listing; a sold-out one returns to the market by itself. */
+export async function setListingStock(id: string, stock: number) {
+  const { error } = await db().from('listings').update({ stock: Math.floor(stock) }).eq('id', id);
+  if (error) throw error;
+}
+
 export async function setListingStatus(id: string, status: 'active' | 'paused' | 'removed') {
   const { error } = await db().from('listings').update({ status }).eq('id', id);
   if (error) throw error;
@@ -1304,6 +1315,7 @@ function describeNotification(kind: string, p: Record<string, any>): { title: st
       if (p.closed) return { title: 'أُغلق متجرك', body: p.reason ?? 'رصيدك باقٍ لك ويمكنك سحبه.', href: '/seller' };
       if (p.close_rejected) return { title: 'رُفض طلب إغلاق المتجر', body: p.reason ?? '', href: '/seller' };
       if (p.reopened) return { title: 'عاد متجرك إلى العمل', body: 'منتجاتك موقوفة. فعّلها من «منتجاتي».', href: '/seller' };
+      if (p.sold_out) return { title: 'نفدت كمية منتجك', body: `${p.title ?? ''}: اختفى من السوق. زِد الكمية من «منتجاتي» ليعود.`, href: '/seller/listings' };
       if (p.status === 'member_joined') return { title: 'انضم مساعد إلى متجرك', body: p.name ?? '', href: '/seller/team' };
       if (p.tier) return { title: 'تغيّر مستوى متجرك', body: ({ new: 'جديد', verified: 'موثوق', elite: 'نخبة' } as Record<string, string>)[p.tier] ?? '', href: '/seller' };
       if (p.badge) return { title: 'حصل متجرك على شارة من إنزال', body: storeBadgeNames[p.badge as StoreBadge] ?? '', href: '/seller' };
@@ -2181,7 +2193,7 @@ export const promoteListing = (listingId: string, placement: 'list_top' | 'home_
 // ---------------------------------------------------------------------------
 // Listing cards from plain listing rows (search, favorites, store page)
 // ---------------------------------------------------------------------------
-const CARD_COLS = 'id, title, price_usdt, cover_path, status, ownership_verified, admin_pick, delivery_method, delivery_eta_minutes, category:categories(slug), store:stores!inner(name, tier, status, rating_weighted, reviews_count, id_verified), specs:account_specs(account_level, collection_level, highest_rank, x_suits, mythic_items, upgradable_guns, maxed_guns, upgraded_vehicles, upgraded_gun_list, rare_items)';
+const CARD_COLS = 'id, title, price_usdt, cover_path, status, ownership_verified, admin_pick, listing_type, stock, delivery_method, delivery_eta_minutes, category:categories(slug), store:stores!inner(name, tier, status, rating_weighted, reviews_count, id_verified), specs:account_specs(account_level, collection_level, highest_rank, x_suits, mythic_items, upgradable_guns, maxed_guns, upgraded_vehicles, upgraded_gun_list, rare_items)';
 function toCard(l: Record<string, any>): ListingCardData {
   return {
     id: l.id, title: l.title, price: Number(l.price_usdt), image: mediaUrl(l.cover_path, l.category?.slug),

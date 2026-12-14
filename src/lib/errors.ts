@@ -1,6 +1,8 @@
 // The database raises errors with stable hint codes; this maps them to Arabic for the user.
 const messages: Record<string, string> = {
   auth_required: 'سجّل الدخول أولاً.',
+  listing_single_only: 'هذا النوع يُباع قطعة واحدة فقط (مثل الحساب): كل قطعة لها إعلان مستقل.',
+  listing_stock_required: 'أدخل كم قطعة لديك من هذا الغرض (1 أو أكثر).',
   own_store_report: 'لا يمكنك الإبلاغ عن متجرك.',
   report_already_open: 'لديك بلاغ مفتوح على هذا المتجر، و«دعم إنزال» يراجعه. ستصلك النتيجة في الإشعارات.',
   account_restricted: 'حسابك مقيّد حالياً. تواصل مع الدعم.',
