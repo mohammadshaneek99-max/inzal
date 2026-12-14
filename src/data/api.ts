@@ -1311,6 +1311,8 @@ function describeNotification(kind: string, p: Record<string, any>): { title: st
       if (p.close_rejected) return { title: 'رُفض طلب إغلاق المتجر', body: p.reason ?? '', href: '/seller' };
       if (p.reopened) return { title: 'عاد متجرك إلى العمل', body: 'منتجاتك موقوفة. فعّلها من «منتجاتي».', href: '/seller' };
       if (p.status === 'member_joined') return { title: 'انضم مساعد إلى متجرك', body: p.name ?? '', href: '/seller/team' };
+      if (p.tier) return { title: 'تغيّر مستوى متجرك', body: ({ new: 'جديد', verified: 'موثوق', elite: 'نخبة' } as Record<string, string>)[p.tier] ?? '', href: '/seller' };
+      if (p.badge) return { title: 'حصل متجرك على شارة من إنزال', body: storeBadgeNames[p.badge as StoreBadge] ?? '', href: '/seller' };
       return { title: p.banned ? 'حُظر متجرك' : 'تحديث على متجرك', body: p.banned ? 'يمكنك الاعتراض خلال 3 أيام.' : '', href: '/seller' };
     case 'new_review': return { title: 'تقييم جديد على متجرك', body: p.rating ? `${p.rating} من 5` : '', href: '/seller' };
     case 'report_update': return { title: 'تحديث على بلاغك', body: p.reference_code ?? '', href: null };
@@ -1340,7 +1342,12 @@ function describeNotification(kind: string, p: Record<string, any>): { title: st
       ? { title: 'طلب شحن كليك للمراجعة', body: `${p.reference ?? ''} • ${p.local_amount ?? ''} دينار ($${p.amount ?? ''})`, href: '/admin' }
       : { title: 'طلب شحن USDT للمراجعة', body: `${p.reference ?? ''} • $${p.amount ?? ''}${p.note ? ` • ${usdtReviewNote(p.note)}` : ''}`, href: '/admin' };
     case 'ownership_review': return { title: 'إثبات ملكية للمراجعة', body: p.title ?? '', href: '/admin' };
-    case 'verification_update': return p.approved
+    case 'verification_update':
+      if (p.reopened) return { title: 'مطلوب توثيق هويتك من جديد', body: p.reason ? `السبب: ${p.reason}. ارفع الهوية والفيديو مرة أخرى.` : 'ارفع الهوية والفيديو مرة أخرى.', href: '/verify' };
+      if (p.level != null) return { title: 'حدّث الدعم بيانات حسابك في اللعبة', body: `المستوى: ${p.level}${p.game_name ? ` • الاسم: ${p.game_name}` : ''}`, href: '/verify' };
+      if (p.player_id_changed) return { title: 'حدّث الدعم معرّف اللاعب (ID)', body: p.reason ? `السبب: ${p.reason}` : 'راجع بيانات حسابك في اللعبة.', href: '/verify' };
+      if (p.unbanned) return { title: 'أُعيد تفعيل حسابك', body: 'يمكنك استخدام إنزال كالمعتاد.', href: '/' };
+      return p.approved
       ? { title: 'وُثّقت هويتك', body: 'أصبح بإمكانك شراء الحسابات والسحب والبيع دون حدود.', href: '/verify' }
       : { title: 'رُفض طلب التوثيق', body: p.reason ? `السبب: ${p.reason}` : 'يمكنك إرسال طلب جديد.', href: '/verify' };
     case 'player_id_conflict': return { title: 'معرّف لاعب مكرر بين متجرين', body: 'الحساب نفسه معروض لدى بائعين. راجعه في تبويب «الملكية».', href: '/admin' };

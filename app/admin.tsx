@@ -674,22 +674,28 @@ function FxRates({ onSave, onUnpin }: { onSave: (code: 'JOD' | 'SAR', perUsd: nu
       <Label size={13} color={colors.muted}>كم يساوي الدولار الواحد. يؤثر في العرض فقط؛ الرصيد والدفع بالدولار. يُحدَّث السعر تلقائياً كل يوم، وإذا أدخلت سعراً يدوياً يبقى ثابتاً إلى أن تعيده إلى التحديث التلقائي.</Label>
       {(['JOD', 'SAR'] as const).map((c) => (
         <View key={c} style={{ gap: space(2) }}>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space(3) }}>
-          <View style={{ flex: 1 }}>
-            <Field label={c === 'JOD' ? `دينار أردني (حالياً ${rates[c] ?? '-'})` : `ريال سعودي (حالياً ${rates[c] ?? '-'})`} keyboardType="decimal-pad"
-              value={draft[c] ?? ''} onChangeText={(v) => setDraft((d) => ({ ...d, [c]: v }))} />
+          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: space(2) }}>
+            <Label size={14} weight="heavy" style={{ flex: 1 }}>{c === 'JOD' ? 'دينار أردني' : 'ريال سعودي'}</Label>
+            <Label size={12} color={colors.muted}>الحالي:</Label>
+            <Num size={14} color={colors.gold}>{rates[c] != null ? String(rates[c]) : '-'}</Num>
           </View>
-          <Act label="احفظ" tone="ok" onPress={() => {
-            const n = Number(draft[c]);
-            if (n > 0) { onSave(c, n); setTimeout(reload, 600); setDraft((d) => ({ ...d, [c]: '' })); }
-          }} />
-        </View>
-        {pinned[c] ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(3) }}>
-            <Label size={12} weight="bold" color={colors.gold} style={{ flex: 1 }}>مثبّت يدوياً، ولا يغيّره التحديث اليومي.</Label>
-            <Act label="إعادته إلى التلقائي" tone="plain" onPress={() => { onUnpin(c); setTimeout(reload, 600); }} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2) }}>
+            <View style={{ flex: 1 }}>
+              <Field placeholder="سعر جديد" keyboardType="decimal-pad"
+                value={draft[c] ?? ''} onChangeText={(v) => setDraft((d) => ({ ...d, [c]: v }))} />
+            </View>
+            <View style={{ width: 96 }}>
+              <Act label="احفظ" tone="ok" onPress={Number(draft[c]) > 0 ? () => {
+                onSave(c, Number(draft[c])); setTimeout(reload, 600); setDraft((d) => ({ ...d, [c]: '' }));
+              } : undefined} />
+            </View>
           </View>
-        ) : <Label size={12} color={colors.muted}>تلقائي: يُحدَّث كل يوم.</Label>}
+          {pinned[c] ? (
+            <View style={{ gap: space(2) }}>
+              <Label size={12} weight="bold" color={colors.gold}>مثبّت يدوياً، ولا يغيّره التحديث اليومي.</Label>
+              <Act label="إعادته إلى التحديث التلقائي" tone="plain" onPress={() => { onUnpin(c); setTimeout(reload, 600); }} />
+            </View>
+          ) : <Label size={12} color={colors.muted}>تلقائي: يُحدَّث كل يوم.</Label>}
         </View>
       ))}
     </Card>
