@@ -2057,8 +2057,8 @@ export async function fetchAdminReports(view: 'open' | 'done' = 'open'): Promise
     view === 'open'
       ? base.in('status', ['open', 'under_review']).order('created_at').limit(50)
       : base.in('status', ['resolved_banned', 'resolved_no_action', 'rejected_false']).order('decided_at', { ascending: false }).limit(50),
-    db().from('store_bans').select('store_id, public_reason, appeal_note, appealed_at, is_final, store:stores(name)')
-      .not('appealed_at', 'is', null).eq('is_final', false).order('appealed_at'),
+    // The appeal text is private, so staff read pending appeals through a gated function.
+    db().rpc('admin_ban_appeals'),
   ]);
   if (r.error) throw r.error;
   if (a.error) throw a.error;

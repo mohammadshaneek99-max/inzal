@@ -717,12 +717,15 @@ function AdminScreen() {
   const firstAllowed = (['disputes', 'topups', 'withdrawals', 'verify', 'stores', 'support', 'reports', 'users'] as Tab[]).find(allowed) ?? 'users';
   const tab: Tab = allowed(tabState) ? tabState : firstAllowed;
   const [viewUser, setViewUser] = useState<string | null>(null);
-  const { data: q, reload: reloadQueues } = useQuery(fetchAdminQueues, isLive ? emptyQueues : demoQueues);
-  const { data: apps, reload: reloadApps } = useQuery(fetchApplications, [] as Application[]);
-  const { data: verifs, reload: reloadVerifs } = useQuery(fetchVerifications, [] as Verification[]);
+  // Staff queues need two-step verification; asking before it passes only earns refusals and slow retries.
+  const ready = !isLive || mfaOk;
+  const once = <T,>(load: () => Promise<T>, empty: T) => () => (ready ? load() : Promise.resolve(empty));
+  const { data: q, reload: reloadQueues } = useQuery(once(fetchAdminQueues, emptyQueues), isLive ? emptyQueues : demoQueues, [ready]);
+  const { data: apps, reload: reloadApps } = useQuery(once(fetchApplications, [] as Application[]), [] as Application[], [ready]);
+  const { data: verifs, reload: reloadVerifs } = useQuery(once(fetchVerifications, [] as Verification[]), [] as Verification[], [ready]);
   const { data: methods, reload: reloadMethods } = useQuery(fetchPaymentMethods, [] as PaymentMethod[]);
-  const { data: owners, reload: reloadOwnersQueue } = useQuery(fetchOwnershipQueue, [] as OwnershipReview[]);
-  const { data: conflicts, reload: reloadConflicts } = useQuery(fetchPlayerIdConflicts, [] as PlayerIdConflict[]);
+  const { data: owners, reload: reloadOwnersQueue } = useQuery(once(fetchOwnershipQueue, [] as OwnershipReview[]), [] as OwnershipReview[], [ready]);
+  const { data: conflicts, reload: reloadConflicts } = useQuery(once(fetchPlayerIdConflicts, [] as PlayerIdConflict[]), [] as PlayerIdConflict[], [ready]);
   const reloadOwners = useCallback(async () => { await Promise.all([reloadOwnersQueue(), reloadConflicts()]); }, [reloadOwnersQueue, reloadConflicts]);
   const methodName = (k: string) => methods.find((m) => m.key === k)?.name ?? (k === 'usdt_trc20' ? 'USDT (TRC20)' : k);
   const reload = useCallback(async () => { await Promise.all([reloadQueues(), reloadApps(), reloadVerifs(), reloadMethods(), reloadOwners()]); }, [reloadQueues, reloadApps, reloadVerifs, reloadMethods, reloadOwners]);
@@ -743,7 +746,7 @@ function AdminScreen() {
     return <Screen><ScreenHeader title={ar.admin.title} />{staff.loading ? <Label color={colors.muted} align="center">...</Label> : <EmptyState text="هذه الصفحة للإدارة فقط" icon="lock-closed-outline" />}</Screen>;
   }
   if (isLive && !mfaOk) {
-    return <AdminMfaGate title={ar.admin.title}><MfaPassed onPass={() => { setMfaOk(true); reload(); }} /></AdminMfaGate>;
+    return <AdminMfaGate title={ar.admin.title}><MfaPassed onPass={() => setMfaOk(true)} /></AdminMfaGate>;
   }
 
   const allGroups: DrawerGroup<Tab>[] = [
