@@ -8,6 +8,7 @@ import {
   adminResolveFlag, adminSetPlayerId, adminSetStoreBadge, adminUserConversations, adminUserExtra, adminUserOrders, adminUserProfile, ago,
   docTypeNames, ledgerTitle, storeBadgeNames, type AdminConv, type AdminUserExtra, type AdminUserOrder, type AdminUserProfile, type StoreBadge,
 } from '../../data/api';
+import { errorText } from '../../lib/errors';
 import { signedUrls } from '../../lib/upload';
 import { useQuery } from '../../lib/useQuery';
 import { colors, radius, space } from '../../theme';
@@ -52,7 +53,7 @@ function Line({ k, v, mono }: { k: string; v: string | number | null | undefined
  * orders, conversations (opening one is logged) and open flags. Changing a Player ID needs a reason.
  */
 export function UserProfile({ userId, act, onClose }: { userId: string; act: AdminAct; onClose: () => void }) {
-  const { data: u, reload } = useQuery(() => adminUserProfile(userId), null as AdminUserProfile | null, [userId]);
+  const { data: u, reload, loading: uLoading, error: uError } = useQuery(() => adminUserProfile(userId), null as AdminUserProfile | null, [userId]);
   const { data: orders } = useQuery(() => adminUserOrders(userId), [] as AdminUserOrder[], [userId]);
   const { data: convs } = useQuery(() => adminUserConversations(userId), [] as AdminConv[], [userId]);
   const { data: x, reload: reloadExtra } = useQuery(() => adminUserExtra(userId), null as AdminUserExtra | null, [userId]);
@@ -61,7 +62,16 @@ export function UserProfile({ userId, act, onClose }: { userId: string; act: Adm
   const [newId, setNewId] = useState('');
   const [why, setWhy] = useState('');
 
-  if (!u) return <Label color={colors.muted} align="center">...</Label>;
+  if (!u) {
+    if (uLoading) return <Label color={colors.muted} align="center">...</Label>;
+    return (
+      <View style={{ gap: space(2), alignItems: 'center' }}>
+        <Label size={13} color={colors.danger} align="center">{uError ? errorText(uError) : 'لم نعثر على هذا المستخدم.'}</Label>
+        <Act label="أعد المحاولة" tone="plain" onPress={reload} />
+        <Act label="العودة إلى القائمة" tone="plain" onPress={onClose} />
+      </View>
+    );
+  }
   const shotUrl = u.player?.screenshot ? urls[0] : undefined;
   const docUrl = u.verification?.docPath ? urls[u.player?.screenshot ? 1 : 0] : undefined;
 

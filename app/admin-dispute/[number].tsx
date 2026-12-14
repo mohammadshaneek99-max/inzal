@@ -12,6 +12,7 @@ import { ar } from '../../src/i18n/ar';
 import { useStaff } from '../../src/lib/staff';
 import { errorText } from '../../src/lib/errors';
 import { AdminMfaGate } from '../../src/components/AdminMfaGate';
+import { SkeletonDetail } from '../../src/components/Skeleton';
 import { signedUrls } from '../../src/lib/upload';
 import { useQuery } from '../../src/lib/useQuery';
 import { colors, radius, space } from '../../src/theme';
@@ -28,7 +29,7 @@ function AdminDisputeScreen() {
   const { profile } = useAuth();
   const staffAccess = useStaff();
   const mayDecide = profile?.role === 'admin' || staffAccess.can('disputes');
-  const { data: d, reload } = useQuery(() => fetchDisputeDetail(number), null as DisputeDetail | null, [number]);
+  const { data: d, reload, loading: dLoading, error: dError } = useQuery(() => fetchDisputeDetail(number), null as DisputeDetail | null, [number]);
   const proofKey = d ? [...d.proofPaths].join('|') : '';
   const { data: proofs } = useQuery(() => signedUrls('chat-media', d?.proofPaths ?? []), [] as string[], [proofKey]);
   const { data: evidence } = useQuery(() => signedUrls('evidence', d?.evidencePaths ?? []), [] as string[], [d?.evidencePaths.join('|') ?? '']);
@@ -47,7 +48,16 @@ function AdminDisputeScreen() {
   const [msgError, setMsgError] = useState<string | null>(null);
 
   if (!mayDecide) return <Screen><ScreenHeader title="ملف النزاع" /><EmptyState text="للإدارة فقط" icon="lock-closed-outline" /></Screen>;
-  if (!d) return <Screen><ScreenHeader title="ملف النزاع" /><Label color={colors.muted} align="center">...</Label></Screen>;
+  if (!d) {
+    return (
+      <Screen>
+        <ScreenHeader title="ملف النزاع" />
+        {dLoading ? <SkeletonDetail />
+          : dError ? <EmptyState text={errorText(dError)} icon="cloud-offline-outline" action="أعد المحاولة" onAction={reload} />
+          : <EmptyState text="لم نعثر على هذا الطلب." icon="receipt-outline" />}
+      </Screen>
+    );
+  }
 
   const refund = decision === 'buyer' ? d.total : decision === 'seller' ? 0 : Math.min(d.total, Math.max(0, Number(partial) || 0));
   const canSubmit = d.status === 'disputed' && note.trim().length >= 5 && (decision !== 'partial' || (refund > 0 && refund < d.total));

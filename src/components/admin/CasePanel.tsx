@@ -29,7 +29,7 @@ type Tool = 'level' | 'pid' | 'verify' | null;
  * reopen identity verification, open their reports, orders and store, or close the case.
  */
 export function CasePanel({ ticketId, open, onChanged }: { ticketId: string; open: boolean; onChanged: () => void }) {
-  const { data: c, reload } = useQuery(() => fetchAdminCase(ticketId), null as AdminCase | null, [ticketId]);
+  const { data: c, reload, loading: cLoading, error: cError } = useQuery(() => fetchAdminCase(ticketId), null as AdminCase | null, [ticketId]);
   const [expanded, setExpanded] = useState(true);
   const [tool, setTool] = useState<Tool>(null);
   const [profile, setProfile] = useState(false);
@@ -49,7 +49,16 @@ export function CasePanel({ ticketId, open, onChanged }: { ticketId: string; ope
   };
   const act = async (fn: () => Promise<void>) => { await run(fn); };
 
-  if (!c) return <Card><Label size={13} color={colors.muted} align="center">...</Label></Card>;
+  if (!c) {
+    return (
+      <Card style={{ gap: space(2), alignItems: 'center' }}>
+        <Label size={13} color={cLoading ? colors.muted : colors.danger} align="center">
+          {cLoading ? 'تحميل ملف الحالة...' : cError ? errorText(cError) : 'تعذّر تحميل ملف الحالة.'}
+        </Label>
+        {!cLoading && <Act label="أعد المحاولة" tone="plain" onPress={reload} />}
+      </Card>
+    );
+  }
   if (profile) {
     return (
       <View style={{ maxHeight: 520 }}>

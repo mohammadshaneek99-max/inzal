@@ -1,10 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { CasePanel } from '../../src/components/admin/CasePanel';
-import { requireAuth } from '../../src/components/kit';
+import { SkeletonDetail } from '../../src/components/Skeleton';
+import { EmptyState, requireAuth } from '../../src/components/kit';
 import { Label, Num, Screen, ScreenHeader } from '../../src/components/ui';
 import { closeTicket, fetchTicket, sendTicketMessage, subscribeTicket } from '../../src/data/api';
 import { useAuth } from '../../src/lib/auth';
@@ -20,7 +21,7 @@ import { colors, fonts, radius, space } from '../../src/theme';
 function TicketScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { session } = useAuth();
-  const { data: t, reload } = useQuery(() => fetchTicket(id, session?.user.id), null as Awaited<ReturnType<typeof fetchTicket>>, [id, session?.user.id]);
+  const { data: t, reload, loading: tLoading, error: tError } = useQuery(() => fetchTicket(id, session?.user.id), null as Awaited<ReturnType<typeof fetchTicket>>, [id, session?.user.id]);
   const [text, setText] = useState('');
   const [sending, setSending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -45,7 +46,16 @@ function TicketScreen() {
     if (p) await send(p);
   };
 
-  if (!t) return <Screen><ScreenHeader title="الدعم" /><Label color={colors.muted} align="center">...</Label></Screen>;
+  if (!t) {
+    return (
+      <Screen>
+        <ScreenHeader title="الدعم" />
+        {tLoading ? <SkeletonDetail />
+          : tError ? <EmptyState text={errorText(tError)} icon="cloud-offline-outline" action="أعد المحاولة" onAction={reload} />
+          : <EmptyState text="لم نعثر على هذه المحادثة، أو أنها ليست لك." icon="chatbubbles-outline" action="محادثات الدعم" onAction={() => router.replace('/support')} />}
+      </Screen>
+    );
+  }
   const open = t.status !== 'closed';
   return (
     <Screen scroll={false}>
