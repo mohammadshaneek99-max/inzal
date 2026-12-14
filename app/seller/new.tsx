@@ -53,15 +53,13 @@ const deliveryFor = (k: string): Delivery[] =>
 const packageByDefault: string[] = ['uc', 'popularity'];
 /**
  * How many times a listing can sell (the server enforces the same rule):
- *  single  – one of a kind: an account, a name, a channel, a clan, a whole Metro stash;
- *  counted – Metro gear: the seller has real pieces, so the number is required;
- *  free    – the seller chooses, and may leave the quantity open (UC, popularity, services…).
+ *  single – anything with its own attributes is one of a kind: an account, any Metro item, a name, a channel, a clan.
+ *           Two of them are almost never exactly the same, so each piece gets its own listing;
+ *  free   – the seller chooses, and may leave the quantity open (UC, popularity, services…).
  */
-type QtyRule = 'single' | 'counted' | 'free';
-function qtyRuleFor(cat: string, sub: string | null): QtyRule {
-  if (['accounts', 'names', 'channels', 'clans'].includes(cat) || (cat === 'metro' && sub === 'stash')) return 'single';
-  if (cat === 'metro' && sub === 'gear') return 'counted';
-  return 'free';
+type QtyRule = 'single' | 'free';
+function qtyRuleFor(cat: string): QtyRule {
+  return ['accounts', 'metro', 'names', 'channels', 'clans'].includes(cat) ? 'single' : 'free';
 }
 
 function NewListing() {
@@ -111,12 +109,9 @@ function NewListing() {
   const [videoUrl, setVideoUrl] = useState('');
   const [existing, setExisting] = useState({ photos: 0, cover: false });
   const [subcategory, setSubcategory] = useState<PopularityType | null>(null);
-  const qtyRule = qtyRuleFor(cat, subcategory);
-  // The rule decides the listing type where the seller has no choice.
-  useEffect(() => {
-    if (qtyRule === 'single') setListingType('single');
-    if (qtyRule === 'counted') { setListingType('package'); setStock((v) => (v.trim() ? v : '1')); }
-  }, [qtyRule]);
+  const qtyRule = qtyRuleFor(cat);
+  // One-of-a-kind sections have no quantity: always a single piece.
+  useEffect(() => { if (qtyRule === 'single') setListingType('single'); }, [qtyRule]);
   const [subOption, setSubOption] = useState<string | null>(null);
   const [ucAmount, setUcAmount] = useState('');
   const { data: myStore } = useQuery(() => fetchMyStoreIdentity(profile?.store_id), null, [profile?.store_id]);
@@ -220,7 +215,6 @@ function NewListing() {
     if (videoProblem) { setError(videoProblem); return; }
     const priceN = Number(price.replace(/[٫,]/g, '.'));
     if (!(priceN > 0)) { setError('أدخل سعراً صحيحاً أكبر من صفر.'); return; }
-    if (qtyRule === 'counted' && !(Number(stock) >= 1)) { setError('أدخل كم قطعة لديك من هذا الغرض (1 أو أكثر).'); return; }
     if (listingType === 'package' && !(Number(eta) > 0)) { setError('أدخل وقت التسليم بالدقائق (مثلاً 15). يظهر للمشتري قبل الشراء.'); return; }
     if (listingType === 'package' && stock.trim() && !(Number(stock) >= 1)) { setError('الكمية المتوفرة يجب أن تكون 1 أو أكثر، أو اتركها فارغة إن كانت مفتوحة.'); return; }
     if (cat === 'accounts' && collectionLevelBad(collection)) { setError(`${COLLECTION_LEVEL_ERROR}. أعلى مستوى في اللعبة ${MAX_COLLECTION_LEVEL}.`); return; }
@@ -462,13 +456,11 @@ function NewListing() {
             {deliveryFor(cat).map((d) => <Chip key={d} label={deliveryNames[d]} active={delivery === d} onPress={() => setDelivery(d)} />)}
           </View>
           {qtyRule === 'single' && (
-            <Label size={12} color={colors.muted}>قطعة واحدة: يختفي المنتج من السوق بعد أول طلب. إن كان لديك أكثر من واحد فأضف كل واحد بإعلان مستقل.</Label>
-          )}
-          {qtyRule === 'counted' && (
-            <>
-              <Field label="كم قطعة لديك؟ *" keyboardType="number-pad" placeholder="مثلاً 1" value={stock} onChangeText={setStock} />
-              <Label size={12} color={colors.muted}>يظهر للمشتري «متوفر» بعددها، وينقص مع كل طلب. عند النفاد يختفي المنتج ويصلك تنبيه، وتزيد الكمية من «منتجاتي».</Label>
-            </>
+            <Label size={12} color={colors.muted}>
+              {cat === 'accounts'
+                ? 'قطعة واحدة: لكل حساب مواصفاته، فيُنشر كل حساب بإعلان مستقل ويختفي من السوق بعد بيعه.'
+                : 'قطعة واحدة: لكل قطعة مواصفاتها، فانشر كل قطعة بإعلان مستقل. لتسريع ذلك استخدم «نسخ» من «منتجاتي» ثم عدّل الفرق.'}
+            </Label>
           )}
           {qtyRule === 'free' && (
             <>
