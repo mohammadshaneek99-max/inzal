@@ -4,11 +4,11 @@ import { Animated, Easing, Platform, StyleSheet, useWindowDimensions } from 'rea
 import { colors } from '../theme';
 
 /**
- * The opening screen, once per launch (about 2.7 s). The owner's logo is cut into its own parts
+ * The opening screen, once per launch (about 2.9 s). The owner's logo is cut into its own parts
  * (assets/splash2, never redrawn) and each part moves on its own: the app's background fades in,
  * the parachute drops, opens and swings like a pendulum until it settles, the two gold rings sweep
  * round the crate, the shield pops in with a burst of sparks, a gold glow passes over the mark,
- * "وصلك مضمون" rises, then everything fades up into the home screen.
+ * a band of light runs over the gold, "وصلك مضمون" rises, then everything fades up into the home screen.
  * The native splash is plain black, so the hand-over is invisible.
  */
 
@@ -21,12 +21,12 @@ const SPARKS = Array.from({ length: 12 }, (_, i) => {
 
 export function OpeningSplash({ onDone }: { onDone?: () => void }) {
   const { width } = useWindowDimensions();
-  const S = Math.min(width * 0.8, 360);
+  const S = Math.min(width * 0.62, 280);
   const [gone, setGone] = useState(false);
   const v = useRef({
     sky: new Animated.Value(0), drop: new Animated.Value(0), swing: new Animated.Value(0),
     rings: new Animated.Value(0), shield: new Animated.Value(0), sparks: new Animated.Value(0),
-    glow: new Animated.Value(0), tag: new Animated.Value(0), out: new Animated.Value(0),
+    glow: new Animated.Value(0), shine: new Animated.Value(0), tag: new Animated.Value(0), out: new Animated.Value(0),
   }).current;
 
   useEffect(() => {
@@ -43,7 +43,8 @@ export function OpeningSplash({ onDone }: { onDone?: () => void }) {
       at(1040, t(v.sparks, 1, 700, Easing.out(Easing.quad))),
       at(1200, Animated.sequence([t(v.glow, 1, 300, Easing.out(Easing.quad)), t(v.glow, 0, 500, Easing.in(Easing.quad))])),
       at(1400, t(v.tag, 1, 480)),
-      at(2300, t(v.out, 1, 420, Easing.inOut(Easing.cubic))),
+      at(1650, t(v.shine, 1, 620, Easing.inOut(Easing.quad))),
+      at(2450, t(v.out, 1, 420, Easing.inOut(Easing.cubic))),
     ]).start(() => { setGone(true); onDone?.(); });
   }, [v, onDone]);
 
@@ -103,6 +104,22 @@ export function OpeningSplash({ onDone }: { onDone?: () => void }) {
             <Image source={require('../../assets/splash2/shield.png')} style={StyleSheet.absoluteFill} contentFit="contain" />
           </Animated.View>
         </Animated.View>
+
+        {/* a band of light passes over the gold once it has settled: a moving window shows a
+            white copy of the mark that stays put, so only the mark itself lights up */}
+        {[{ w: 0.16, o: 0.55 }, { w: 0.06, o: 1 }].map((b, i) => {
+          const x = v.shine.interpolate({ inputRange: [0, 1], outputRange: [-S * 0.25, S * 1.1] });
+          return (
+            <Animated.View key={`shine${i}`} style={{ position: 'absolute', top: 0, left: 0, width: S * b.w, height: S,
+              overflow: 'hidden', opacity: v.shine.interpolate({ inputRange: [0, 0.1, 0.9, 1], outputRange: [0, b.o, b.o, 0] }),
+              transform: [{ translateX: x }] }}>
+              <Animated.View style={{ position: 'absolute', top: 0, left: 0, width: S, height: S,
+                transform: [{ translateX: Animated.multiply(x, -1) }] }}>
+                <Image source={require('../../assets/splash2/shine.png')} style={StyleSheet.absoluteFill} contentFit="contain" />
+              </Animated.View>
+            </Animated.View>
+          );
+        })}
 
         {/* a burst of gold sparks from the crate */}
         {SPARKS.map((p, i) => (
