@@ -1,20 +1,36 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Image } from 'expo-image';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { ConfirmDialog, Field, requireAuth } from '../../src/components/kit';
+import { ConfirmDialog, EmptyState, Field, requireAuth } from '../../src/components/kit';
+import { SkeletonDetail } from '../../src/components/Skeleton';
 import { Button, Card, Label, Num, Screen, ScreenHeader } from '../../src/components/ui';
-import { openDispute, orderIdByNumber } from '../../src/data/api';
+import { fetchOrder, openDispute, type OrderDetail } from '../../src/data/api';
+import { useAuth } from '../../src/lib/auth';
+import { useQuery } from '../../src/lib/useQuery';
 import { ar } from '../../src/i18n/ar';
 import { errorText } from '../../src/lib/errors';
 import { isLive } from '../../src/lib/supabase';
-import { router } from 'expo-router';
 import { pickMedia, type Picked } from '../../src/lib/upload';
 import { colors, radius, space } from '../../src/theme';
 
+/** Why this order can't take a dispute right now, or null when it can. */
+function blockedReason(o: OrderDetail): string | null {
+  if (!o.isBuyer) return 'فتح النزاع متاح للمشتري فقط.';
+  if (o.status === 'disputed') return 'يوجد نزاع مفتوح على هذا الطلب، و«دعم إنزال» يراجعه. تابعه من صفحة الطلب.';
+  if (o.resolutionNote) return 'صدر قرار «دعم إنزال» في هذا الطلب، ولا يمكن فتح نزاع جديد عليه.';
+  if (o.status === 'accepted' || o.status === 'delivered') return null;
+  if (o.status === 'completed' && o.disputeUntil && new Date(o.disputeUntil) > new Date()) return null;
+  if (o.status === 'completed') return 'انتهت فترة الضمان لهذا الطلب، ولا يمكن فتح نزاع عليه. إن كانت هناك مشكلة فراسل الدعم.';
+  if (o.status === 'paid') return 'لم يقبل البائع الطلب بعد. إن أردت فيمكنك إلغاؤه واسترداد مبلغك من صفحة الطلب.';
+  return 'هذا الطلب مُغلق ولا يمكن فتح نزاع عليه.';
+}
+
 function DisputeScreen() {
   const { number } = useLocalSearchParams<{ number: string }>();
+  const { session } = useAuth();
+  const { data: order, loading, error: loadError, reload } = useQuery(() => fetchOrder(number, session?.user.id), null as OrderDetail | null, [number, session?.user.id]);
   const [reason, setReason] = useState(0);
   const [details, setDetails] = useState('');
   const [files, setFiles] = useState<Picked[]>([]);
@@ -32,12 +48,31 @@ function DisputeScreen() {
     if (!isLive) return;
     setBusy(true); setError(null);
     try {
-      const id = await orderIdByNumber(number);
-      if (!id) { setError('لم نعثر على هذا الطلب، أو أنه ليس لك.'); return; }
-      await openDispute(id, `${ar.dispute.reasons[reason]}: ${details.trim()}`, files);
+      if (!order) { setError('لم نعثر على هذا الطلب، أو أنه ليس لك.'); return; }
+      await openDispute(order.id, `${ar.dispute.reasons[reason]}: ${details.trim()}`, files);
       router.replace(`/order/${number}`);
     } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
   };
+
+  if (isLive && !order) {
+    return (
+      <Screen>
+        <ScreenHeader title={ar.dispute.title} />
+        {loading ? <SkeletonDetail />
+          : loadError != null ? <EmptyState text={errorText(loadError)} icon="cloud-offline-outline" action="أعد المحاولة" onAction={reload} />
+          : <EmptyState text="لم نعثر على هذا الطلب، أو أنه ليس لك." icon="receipt-outline" action="طلباتي" onAction={() => router.replace('/orders')} />}
+      </Screen>
+    );
+  }
+  const blocked = order ? blockedReason(order) : null;
+  if (blocked) {
+    return (
+      <Screen>
+        <ScreenHeader title={ar.dispute.title} />
+        <EmptyState text={blocked} icon="shield-half-outline" action="العودة إلى الطلب" onAction={() => router.replace(`/order/${number}`)} />
+      </Screen>
+    );
+  }
 
   return (
     <Screen>

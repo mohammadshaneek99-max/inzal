@@ -1,6 +1,11 @@
 // The database raises errors with stable hint codes; this maps them to Arabic for the user.
 const messages: Record<string, string> = {
   auth_required: 'سجّل الدخول أولاً.',
+  account_restricted: 'حسابك مقيّد حالياً. تواصل مع الدعم.',
+  agent_topup_by_agent: 'لا يمكن للوكيل أن يشحن رصيده عن طريق وكيل.',
+  cannot_ban_admin: 'لا يمكن حظر حساب من الإدارة.',
+  kyc_id_banned: 'لا يمكن استخدام هذه الهوية في إنزال. تواصل مع الدعم.',
+  kyc_id_in_use: 'هذه الهوية مرتبطة بحساب آخر في إنزال. إن كان الحساب لك فتواصل مع الدعم.',
   account_banned: 'حسابك موقوف. تواصل مع الدعم.',
   rare_requires_verification: 'لا يبيع النوادر (مثل سيف حاكم الرعد والمخلب) إلا متجر موثّق بالهوية. وثّق متجرك أولاً.',
   video_too_big: 'حجم الفيديو كبير جداً. صوّر مقطعاً أقصر (أقل من دقيقة) أو أرسله عبر بوت تيليجرام.',
@@ -34,7 +39,7 @@ const messages: Record<string, string> = {
   order_state: 'لا يمكن تنفيذ هذه الخطوة على الطلب حالياً.',
   order_not_found: 'الطلب غير موجود.',
   proof_required: 'ارفع إثبات التسليم أولاً.',
-  dispute_closed: 'انتهت مدة فتح النزاع على هذا الطلب.',
+  dispute_closed: 'لا يمكن فتح نزاع على هذا الطلب: إما صدر فيه قرار، أو انتهت فترة الضمان.',
   duplicate_request: 'الطلب قيد التنفيذ. انتظر لحظة.',
   protected_field: 'هذه المعلومة تعدّلها الإدارة فقط.',
   ledger_immutable: 'سجل القيود غير قابل للتعديل.',
@@ -82,6 +87,7 @@ const messages: Record<string, string> = {
   slug_taken: 'الرابط مستخدم. جرّب رابطاً آخر.',
   cliq_unavailable: 'الشحن عبر كليك غير متاح حالياً. حاول بعد قليل أو اشحن بـ USDT.',
   transfer_proof_required: 'ارفع صورة إثبات التحويل.',
+  proof_already_used: 'هذه الصورة استُخدمت في طلب شحن سابق. ارفع صورة التحويل الجديد.',
   telegram_not_ready: 'لم تفعّل الإدارة بوت تيليجرام بعد.',
   telegram_not_linked: 'متجرك غير مربوط بتيليجرام.',
   store_required: 'يجب أن يكون لديك متجر مفعّل.',
@@ -205,5 +211,6 @@ export function errorText(e: unknown): string {
   if (err?.message?.includes('Password should be')) return 'كلمة المرور يجب ألا تقل عن 8 أحرف.';
   if (err?.message?.includes('known to be weak')) return 'كلمة المرور هذه مسرّبة ومعروفة. اختر كلمة مرور أخرى.';
   if (/rate limit|too many requests/i.test(err?.message ?? '')) return 'محاولات كثيرة. انتظر قليلاً ثم أعد المحاولة.';
+  if (/failed to fetch|network request failed|networkerror|load failed|timeout|timed out/i.test(err?.message ?? '')) return 'تعذّر الاتصال. تأكد من اتصالك بالإنترنت ثم أعد المحاولة.';
   return 'حدث خطأ. أعد المحاولة.';
 }

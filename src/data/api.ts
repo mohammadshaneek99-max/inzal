@@ -783,12 +783,6 @@ export const appealBan = (note: string) => rpc('appeal_ban', { p_note: note });
 export const submitOrderReview = (orderId: string, rating: number, tags: string[], comment: string) =>
   rpc('submit_order_review', { p_order_id: orderId, p_rating: rating, p_tags: tags, p_comment: comment || null });
 
-export async function orderIdByNumber(number: string): Promise<string | null> {
-  if (!isLive) return number;
-  const { data } = await db().from('orders').select('id').eq('number', number).maybeSingle();
-  return data?.id ?? null;
-}
-
 // ---------------------------------------------------------------------------
 // Conversations
 // ---------------------------------------------------------------------------
@@ -1328,14 +1322,17 @@ function describeNotification(kind: string, p: Record<string, any>): { title: st
     if (Number(p.debt) > 0) return { title: 'صدر قرار النزاع وعليك مبلغ مستحق', body: `أُعيد إلى المشتري مبلغ لم يغطّه رصيدك في الطلب ${p.number ?? ''}. المستحق عليك $${Number(p.debt).toFixed(2)}، ويُخصم من أرباحك القادمة. السحب والشراء موقوفان إلى أن يُسدَّد.`, href: order };
     return { title: p.status === 'opened' ? 'فُتح نزاع' : 'تحديث على النزاع', body: `الطلب ${p.number ?? ''}`, href: order };
     case 'new_message': return { title: 'رسالة جديدة', body: 'لديك رسالة جديدة في المحادثات.', href: p?.conversation_id ? `/chat/${p.conversation_id}` : null };
-    case 'topup_update': return { title: p.status === 'confirmed' ? 'أُضيف الرصيد' : p.status === 'rejected' ? 'رُفض طلب الشحن' : 'طلب شحن', body: p.reference ?? '', href: '/transactions' };
+    case 'topup_update': return { title: p.status === 'confirmed' ? 'أُضيف الرصيد' : p.status === 'rejected' ? 'رُفض طلب الشحن' : 'طلب شحن',
+      body: p.status === 'rejected' && p.reason ? `السبب: ${p.reason}` : (p.reference ?? ''), href: '/transactions' };
     case 'application_review': return { title: 'طلب فتح متجر جديد للمراجعة', body: '', href: '/admin' };
     case 'verification_review': return { title: 'طلب توثيق هوية جديد للمراجعة', body: '', href: '/admin' };
     case 'report_review': return { title: 'بلاغ جديد للمراجعة', body: '', href: '/admin' };
     case 'withdrawal_review': return {
       title: 'طلب سحب للمراجعة',
       body: `${p.reference ?? ''} • $${p.amount ?? ''}${p.new_destination ? ' • تنبيه: وجهة السحب جديدة، تأكد من صاحبها' : ''}`, href: '/admin' };
-    case 'withdrawal_update': return { title: p.status === 'paid' ? 'حُوّل السحب' : 'تحديث على السحب', body: p.reference ?? '', href: '/transactions' };
+    case 'withdrawal_update': return p.status === 'rejected'
+      ? { title: 'رُفض طلب السحب وعاد المبلغ إلى رصيدك', body: p.reason ? `السبب: ${p.reason}` : (p.reference ?? ''), href: '/transactions' }
+      : { title: p.status === 'paid' ? 'حُوّل السحب' : 'تحديث على السحب', body: p.reference ?? '', href: '/transactions' };
     case 'ticket_reply': return { title: 'ردّ الدعم على تذكرتك', body: p.number ?? '', href: p?.ticket_id ? `/support/${p.ticket_id}` : '/support' };
     case 'ticket_new': return { title: 'تذكرة دعم جديدة', body: p.number ?? '', href: p?.ticket_id ? `/support/${p.ticket_id}` : null };
     case 'topup_review': return p.method === 'cliq'
