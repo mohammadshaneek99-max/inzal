@@ -1,6 +1,8 @@
 // The database raises errors with stable hint codes; this maps them to Arabic for the user.
 const messages: Record<string, string> = {
   auth_required: 'سجّل الدخول أولاً.',
+  own_store_report: 'لا يمكنك الإبلاغ عن متجرك.',
+  report_already_open: 'لديك بلاغ مفتوح على هذا المتجر، و«دعم إنزال» يراجعه. ستصلك النتيجة في الإشعارات.',
   account_restricted: 'حسابك مقيّد حالياً. تواصل مع الدعم.',
   agent_topup_by_agent: 'لا يمكن للوكيل أن يشحن رصيده عن طريق وكيل.',
   cannot_ban_admin: 'لا يمكن حظر حساب من الإدارة.',
@@ -201,6 +203,33 @@ const messages: Record<string, string> = {
   admin_mfa_required: 'يجب تفعيل التحقق بخطوتين وإدخال الرمز قبل استخدام لوحة الإدارة.',
 };
 
+// Database rules (check constraints) carry no hint; name the rule so the person knows what to fix.
+const constraintMessages: Record<string, string> = {
+  listings_check: 'أدخل وقت التسليم بالدقائق (مثلاً 15).',
+  listings_title_check: 'عنوان المنتج يجب أن يكون بين 4 و90 حرفاً.',
+  listings_price_usdt_check: 'السعر يجب أن يكون أكبر من صفر وحتى $100,000.',
+  listings_no_nan: 'أدخل سعراً صحيحاً.',
+  listings_description_check: 'الوصف طويل جداً، الحد 3000 حرف.',
+  listings_delivery_eta_minutes_check: 'وقت التسليم بين دقيقة واحدة و7 أيام (10080 دقيقة).',
+  listings_warranty_days_check: 'مدة الضمان بين 0 و90 يوماً.',
+  listings_video_url_check: 'رابط الفيديو يجب أن يكون رابط يوتيوب أو تيك توك مباشراً.',
+  listings_uc_amount_range: 'كمية الشدات بين 10 و200,000.',
+  listings_stock_check: 'الكمية المتوفرة لا يمكن أن تكون سالبة.',
+  listings_friendship_days_check: 'مدة الصداقة بين يوم و14 يوماً.',
+  account_specs_account_level_check: 'مستوى الحساب بين 1 و100.',
+  account_specs_collection_level_check: 'مستوى المجموعات بين 0 و101.',
+  account_specs_check: 'عدد الأسلحة المطوّرة بالكامل لا يزيد عن عدد الأسلحة القابلة للتطوير.',
+  profiles_display_name_check: 'الاسم يجب أن يكون بين 2 و40 حرفاً.',
+  profiles_username_format: 'اسم المستخدم من 3 إلى 20 حرفاً إنجليزياً صغيراً أو أرقاماً أو _ أو نقطة.',
+  stores_name_check: 'اسم المتجر يجب أن يكون بين 2 و40 حرفاً.',
+  stores_bio_check: 'نبذة المتجر طويلة، الحد 400 حرف.',
+  messages_body_check: 'الرسالة طويلة جداً، الحد 2000 حرف.',
+  messages_attachment_paths_check: 'الحد 6 صور في الرسالة الواحدة.',
+  team_messages_body_check: 'الرسالة فارغة أو طويلة جداً (الحد 2000 حرف).',
+  buyer_requests_budget_usdt_check: 'الميزانية يجب أن تكون أكبر من صفر.',
+  buyer_requests_note_check: 'الملاحظة طويلة، الحد 500 حرف.',
+};
+
 export function errorText(e: unknown): string {
   const err = e as { hint?: string; message?: string } | null;
   if (err?.hint && messages[err.hint]) return messages[err.hint];
@@ -210,6 +239,9 @@ export function errorText(e: unknown): string {
   if (/user is banned/i.test(err?.message ?? '')) return 'هذا الحساب موقوف أو محذوف. تواصل مع الدعم.';
   if (err?.message?.includes('Password should be')) return 'كلمة المرور يجب ألا تقل عن 8 أحرف.';
   if (err?.message?.includes('known to be weak')) return 'كلمة المرور هذه مسرّبة ومعروفة. اختر كلمة مرور أخرى.';
+  const rule = /violates check constraint "([a-z0-9_]+)"/.exec(err?.message ?? '')?.[1];
+  if (rule && constraintMessages[rule]) return constraintMessages[rule];
+  if (rule?.startsWith('account_specs_')) return 'تحقق من أرقام مواصفات الحساب: أحدها خارج الحد المسموح.';
   if (/rate limit|too many requests/i.test(err?.message ?? '')) return 'محاولات كثيرة. انتظر قليلاً ثم أعد المحاولة.';
   if (/failed to fetch|network request failed|networkerror|load failed|timeout|timed out/i.test(err?.message ?? '')) return 'تعذّر الاتصال. تأكد من اتصالك بالإنترنت ثم أعد المحاولة.';
   return 'حدث خطأ. أعد المحاولة.';

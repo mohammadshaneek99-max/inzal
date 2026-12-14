@@ -202,6 +202,7 @@ function NewListing() {
     if (videoProblem) { setError(videoProblem); return; }
     const priceN = Number(price.replace(/[٫,]/g, '.'));
     if (!(priceN > 0)) { setError('أدخل سعراً صحيحاً أكبر من صفر.'); return; }
+    if (listingType === 'package' && !(Number(eta) > 0)) { setError('أدخل وقت التسليم بالدقائق (مثلاً 15). يظهر للمشتري قبل الشراء.'); return; }
     if (listingType === 'package' && stock.trim() && !(Number(stock) >= 1)) { setError('الكمية المتوفرة يجب أن تكون 1 أو أكثر، أو اتركها فارغة إن كانت مفتوحة.'); return; }
     if (cat === 'accounts' && collectionLevelBad(collection)) { setError(`${COLLECTION_LEVEL_ERROR}. أعلى مستوى في اللعبة ${MAX_COLLECTION_LEVEL}.`); return; }
     const pid = gamePlayerId.replace(/\s/g, '');
@@ -460,7 +461,7 @@ function NewListing() {
 
         <View style={styles.two}>
           <View style={{ flex: 1 }}><Field label="الضمان (أيام)" keyboardType="number-pad" placeholder="7" value={warranty} onChangeText={setWarranty} /></View>
-          <View style={{ flex: 1 }}><Field label="وقت التسليم (دقائق)" keyboardType="number-pad" placeholder="15" value={eta} onChangeText={setEta} /></View>
+          <View style={{ flex: 1 }}><Field label={listingType === 'package' ? 'وقت التسليم (دقائق) *' : 'وقت التسليم (دقائق)'} keyboardType="number-pad" placeholder="مثلاً 15" value={eta} onChangeText={setEta} /></View>
         </View>
         <Label size={12} color={colors.muted}>التسليم خلال 15 دقيقة أو أقل يظهر للمشتري «تسليم فوري».</Label>
         <Field label={cat === 'accounts' ? 'مواصفات وملاحظات إضافية' : ar.newListing.description} multiline placeholder="أدخل تفاصيل المنتج وطريقة التسليم" value={description} onChangeText={setDescription} />
