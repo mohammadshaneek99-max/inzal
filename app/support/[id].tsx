@@ -30,7 +30,7 @@ function TicketScreen() {
 
   const staff = useStaff();
   // Staff opening someone else's ticket get the case beside the chat.
-  const asStaff = !!t && staff.can('support') && t.ownerId !== session?.user.id;
+  const asStaff = !!t && (staff.can('support') || staff.can('disputes')) && t.ownerId !== session?.user.id;
 
   const send = async (photo?: Picked | null) => {
     const body = text.trim();
@@ -61,7 +61,7 @@ function TicketScreen() {
       <ScrollView ref={scroller} contentContainerStyle={{ padding: space(4), gap: space(2) }}
         onContentSizeChange={() => scroller.current?.scrollToEnd({ animated: true })}>
         {asStaff && <CasePanel ticketId={t.id} open={open} onChanged={reload} />}
-        {t.orderNumber && <Label size={12} color={colors.muted} align="center">{`عن الطلب ${t.orderNumber}`}</Label>}
+        {t.orderNumber && !asStaff && <Label size={12} color={colors.muted} align="center">{`عن الطلب ${t.orderNumber}`}</Label>}
         {t.messages.map((m) => (
           <View key={m.id} style={[styles.bubble, asStaff ? (m.fromSupport ? styles.mine : styles.support) : m.fromSupport ? styles.support : styles.mine]}>
             {m.fromSupport && !asStaff && <Label size={12} weight="heavy" color={colors.gold}>دعم إنزال</Label>}

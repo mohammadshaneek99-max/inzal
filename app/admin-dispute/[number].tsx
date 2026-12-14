@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Chip, ConfirmDialog, EmptyState, Field, requireAuth } from '../../src/components/kit';
 import { Button, Card, Label, Num, Screen, ScreenHeader, usd } from '../../src/components/ui';
-import { adminSetFraudFreeze, fetchAdminListingHistory, fetchDisputeDetail, fetchFraudFreezeState, resolveDispute, type AdminListingHistory, type DisputeDetail } from '../../src/data/api';
+import { adminDisputeMessage, adminSetFraudFreeze, fetchAdminListingHistory, fetchDisputeDetail, fetchFraudFreezeState, fetchOrderTickets, resolveDispute, type AdminListingHistory, type DisputeDetail, type OrderTicket } from '../../src/data/api';
 import { checklistFor } from '../../src/data/escrow';
 import { useAuth } from '../../src/lib/auth';
 import { ar } from '../../src/i18n/ar';
@@ -41,6 +41,10 @@ function AdminDisputeScreen() {
   const [error, setError] = useState<string | null>(null);
   const { data: frozen, reload: reloadFrozen } = useQuery(() => (d?.id ? fetchFraudFreezeState(d.id) : Promise.resolve(false)), false, [d?.id ?? '']);
   const [askFreeze, setAskFreeze] = useState(false);
+  const { data: tickets } = useQuery(() => (d ? fetchOrderTickets(d.number, d.buyerId) : Promise.resolve([] as OrderTicket[])), [] as OrderTicket[], [d?.number ?? '']);
+  const [party, setParty] = useState<'buyer' | 'seller'>('buyer');
+  const [msg, setMsg] = useState('');
+  const [msgError, setMsgError] = useState<string | null>(null);
 
   if (!mayDecide) return <Screen><ScreenHeader title="ملف النزاع" /><EmptyState text="للإدارة فقط" icon="lock-closed-outline" /></Screen>;
   if (!d) return <Screen><ScreenHeader title="ملف النزاع" /><Label color={colors.muted} align="center">...</Label></Screen>;
@@ -51,6 +55,16 @@ function AdminDisputeScreen() {
   const toggleFreeze = async () => {
     setBusy(true); setError(null);
     try { await adminSetFraudFreeze(d.id, !frozen); await reloadFrozen(); } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
+  };
+
+  const sendToParty = async () => {
+    if (!d || msg.trim().length < 2) return;
+    setBusy(true); setMsgError(null);
+    try {
+      const id = await adminDisputeMessage(d.id, party, msg.trim());
+      setMsg('');
+      router.push(`/support/${id}`);
+    } catch (e) { setMsgError(errorText(e)); } finally { setBusy(false); }
   };
 
   const submit = async () => {
@@ -119,6 +133,27 @@ function AdminDisputeScreen() {
           <Section title="أدلة النزاع"><View style={styles.images}>{evidence.filter(Boolean).map((u) => <Image key={u} source={{ uri: u }} style={styles.img} contentFit="cover" />)}</View></Section>
         )}
         {d.conversationId && <Button label="الدخول إلى محادثة الطلب بصفة «دعم إنزال»" icon="chatbubbles" variant="outline" onPress={() => router.push(`/chat/${d.conversationId}`)} />}
+
+        <Section title="راسل أحد الطرفين">
+          <Label size={12} color={colors.muted}>الرسالة تصله كمحادثة دعم خاصة به عن هذا الطلب، ويقدر يرد ويرسل صور. عند تنفيذ الحكم تصله النتيجة فيها تلقائياً.</Label>
+          <View style={styles.wrap}>
+            <Chip label={`المشتري (${d.buyer})`} active={party === 'buyer'} onPress={() => setParty('buyer')} />
+            <Chip label={`البائع (${d.store})`} active={party === 'seller'} onPress={() => setParty('seller')} />
+          </View>
+          <Field label="الرسالة" multiline value={msg} onChangeText={setMsg} placeholder={party === 'buyer' ? 'مثال: أرسل لنا صورة توضح المشكلة في الحساب' : 'مثال: ما ردك على النزاع؟ أرسل إثبات التسليم'} />
+          {msgError && <Label size={13} color={colors.danger}>{msgError}</Label>}
+          <Button label={busy ? '...' : 'أرسل وافتح المحادثة'} icon="send" variant="outline" onPress={busy || msg.trim().length < 2 ? undefined : sendToParty} />
+          {tickets.length > 0 && (
+            <View style={{ gap: 4 }}>
+              <Label size={12} weight="heavy" color={colors.muted}>محادثات الدعم عن هذا الطلب</Label>
+              {tickets.map((t) => (
+                <Button key={t.id} size="md" variant="secondary" icon="chatbox-ellipses-outline"
+                  label={`${t.buyer ? 'المشتري' : 'البائع'} • ${t.status === 'open' ? 'بانتظار ردك' : t.status === 'answered' ? 'تم الرد' : 'مغلقة'} • ${t.when}`}
+                  onPress={() => router.push(`/support/${t.id}`)} />
+              ))}
+            </View>
+          )}
+        </Section>
 
         {d.status === 'disputed' && d.fraudReported && (
           <Card style={{ gap: space(2), borderColor: colors.warn + '66' }}>

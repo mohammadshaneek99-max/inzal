@@ -95,6 +95,18 @@ export function CasePanel({ ticketId, open, onChanged }: { ticketId: string; ope
             </View>
           )}
 
+          {c.order && (
+            <Pressable accessibilityRole="link" style={styles.linked}
+              onPress={() => router.push(c.order!.status === 'disputed' ? `/admin-dispute/${c.order!.number}` : `/order/${c.order!.number}`)}>
+              <View style={styles.row}>
+                <Label size={12} weight="heavy" style={{ flex: 1 }}>{`عن الطلب ${c.order.number} • ${c.order.buyer ? 'هو المشتري' : 'هو البائع'}`}</Label>
+                <Num size={12} color={colors.gold}>{usd(c.order.total)}</Num>
+              </View>
+              <Label size={12} color={colors.muted} numberOfLines={1}>{`${c.order.title} • ${orderStatus[c.order.status] ?? c.order.status}`}</Label>
+              {c.order.status === 'disputed' && <Label size={12} weight="bold" color={colors.primaryBright}>افتح ملف النزاع ←</Label>}
+            </Pressable>
+          )}
+
           {/* actions on the person, right here */}
           <View style={styles.acts}>
             <Act label="ملفه الكامل" tone="plain" onPress={() => setProfile(true)} />
@@ -111,8 +123,8 @@ export function CasePanel({ ticketId, open, onChanged }: { ticketId: string; ope
             <View style={styles.tool}>
               <Label size={12} color={colors.muted}>{`الحالي: ليفل ${c.player?.level ?? '—'}${c.player ? ` • ${c.player.gameName}` : ''}. تأكد من الصورة اللي بعتها بالمحادثة.`}</Label>
               <View style={styles.row}>
-                <View style={{ flex: 1 }}><Field placeholder="الليفل الجديد (1-100)" keyboardType="number-pad" value={level} onChangeText={setLevel} /></View>
-                <View style={{ flex: 1.4 }}><Field placeholder="الاسم داخل اللعبة (اختياري)" value={name} onChangeText={setName} /></View>
+                <View style={{ flex: 0.7 }}><Field placeholder="الليفل" keyboardType="number-pad" value={level} onChangeText={setLevel} /></View>
+                <View style={{ flex: 1.4 }}><Field placeholder="الاسم (اختياري)" value={name} onChangeText={setName} /></View>
               </View>
               <Field placeholder="السبب (يُسجَّل)" value={why} onChangeText={setWhy} />
               <Act label={busy ? '...' : 'احفظ الليفل'} tone="ok" onPress={busy || !c.player ? undefined : () => run(() => adminSetPlayerLevel(u.id, Number(level), name.trim() || null, why.trim() || 'تعديل من الدعم بعد إثبات'), 'تم تعديل الليفل.')} />

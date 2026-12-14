@@ -1513,6 +1513,7 @@ export type AdminCase = {
   wallet: { available: number; escrow: number } | null;
   store: { id: string; name: string; status: string; slug: string } | null;
   report: { id: string; code: string; reason: string; status: string; details: string | null } | null;
+  order: { number: string; status: string; total: number; title: string; buyer: boolean; reason: string | null } | null;
   reports: { id: string; code: string; reason: string; status: string; against: boolean; when: string }[];
   orders: { number: string; status: string; total: number; seller: boolean; when: string }[];
   openTickets: number;
@@ -1530,6 +1531,8 @@ export async function fetchAdminCase(ticketId: string): Promise<AdminCase | null
     wallet: d.wallet ? { available: Number(d.wallet.available), escrow: Number(d.wallet.escrow) } : null,
     store: d.store ?? null,
     report: d.report ? { id: d.report.id, code: d.report.code, reason: d.report.reason, status: d.report.status, details: d.report.details ?? null } : null,
+    order: d.order ? { number: d.order.number, status: d.order.status, total: Number(d.order.total), title: d.order.title ?? '',
+      buyer: !!d.order.buyer, reason: d.order.reason ?? null } : null,
     reports: (d.reports ?? []).map((r: Record<string, any>) => ({ id: r.id, code: r.code, reason: r.reason, status: r.status, against: !!r.against, when: ago(r.at) })),
     orders: (d.orders ?? []).map((o: Record<string, any>) => ({ number: o.number, status: o.status, total: Number(o.total), seller: !!o.seller, when: ago(o.at) })),
     openTickets: Number(d.open_tickets ?? 0),
@@ -1540,6 +1543,21 @@ export async function adminOpenTicketFor(userId: string, subject: string, body: 
   const { data, error } = await db().rpc('admin_open_ticket_for', { p_user: userId, p_subject: subject, p_body: body, p_report_id: reportId ?? null });
   if (error) throw error;
   return data as string;
+}
+/** From a dispute file: message the buyer or the seller; the conversation is tied to the order. */
+export async function adminDisputeMessage(orderId: string, party: 'buyer' | 'seller', body: string): Promise<string> {
+  const { data, error } = await db().rpc('admin_dispute_message', { p_order: orderId, p_party: party, p_body: body });
+  if (error) throw error;
+  return data as string;
+}
+export type OrderTicket = { id: string; number: string; buyer: boolean; status: string; when: string };
+/** Support conversations about one order (staff only, by RLS). */
+export async function fetchOrderTickets(orderNumber: string, buyerId: string | null): Promise<OrderTicket[]> {
+  if (!isLive) return [];
+  const { data, error } = await db().from('support_tickets').select('id, number, user_id, status, updated_at')
+    .eq('order_number', orderNumber).order('updated_at', { ascending: false }).limit(20);
+  if (error) throw error;
+  return (data ?? []).map((t: Record<string, any>) => ({ id: t.id, number: t.number, buyer: t.user_id === buyerId, status: t.status, when: ago(t.updated_at) }));
 }
 export const adminSetPlayerLevel = (userId: string, level: number, gameName: string | null, reason: string) =>
   rpc('admin_set_player_level', { p_user: userId, p_level: level, p_game_name: gameName, p_reason: reason });
@@ -1929,12 +1947,12 @@ export type DisputeDetail = {
   reason: string | null; sellerResponse: string | null; deliveryNote: string | null; proofPaths: string[]; evidencePaths: string[];
   conversationId: string | null; deliveredAt: string | null; disputedAt: string | null; resolutionNote: string | null; refunded: number;
   listingId: string | null; deliveryMethod: string; checklist: string[]; snapshotSpecs: Record<string, any> | null; snapshotDescription: string | null;
-  fraudReported: boolean;
+  fraudReported: boolean; buyerId: string | null;
 };
 export async function fetchDisputeDetail(number: string): Promise<DisputeDetail | null> {
   if (!isLive) return null;
   const { data, error } = await db().from('orders')
-    .select('id, number, listing_id, delivery_method, inspection_checklist, listing_snapshot, total, status, dispute_reason, seller_response, delivery_note, delivery_proof_paths, dispute_evidence_paths, conversation_id, delivered_at, disputed_at, resolution_note, refunded_amount, fraud_reported_at, buyer:profiles!orders_buyer_id_fkey(display_name), store:stores(name)')
+    .select('id, number, listing_id, delivery_method, inspection_checklist, listing_snapshot, total, status, dispute_reason, seller_response, delivery_note, delivery_proof_paths, dispute_evidence_paths, conversation_id, delivered_at, disputed_at, resolution_note, refunded_amount, fraud_reported_at, buyer_id, buyer:profiles!orders_buyer_id_fkey(display_name), store:stores(name)')
     .eq('number', number).maybeSingle();
   if (error) throw error;
   if (!data) return null;
@@ -1947,7 +1965,7 @@ export async function fetchDisputeDetail(number: string): Promise<DisputeDetail 
     disputedAt: o.disputed_at, resolutionNote: o.resolution_note, refunded: Number(o.refunded_amount ?? 0),
     listingId: o.listing_id ?? null, deliveryMethod: o.delivery_method, checklist: o.inspection_checklist ?? [],
     snapshotSpecs: o.listing_snapshot?.specs ?? null, snapshotDescription: o.listing_snapshot?.description ?? null,
-    fraudReported: !!o.fraud_reported_at,
+    fraudReported: !!o.fraud_reported_at, buyerId: o.buyer_id ?? null,
   };
 }
 
