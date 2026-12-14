@@ -20,6 +20,7 @@ import { useQuery } from '../src/lib/useQuery';
 import { useIdempotencyKey } from '../src/lib/useIdempotencyKey';
 import { colors, radius, space } from '../src/theme';
 import { textEnd } from '../src/lib/rtl';
+import { amount2, currencies, useCurrency } from '../src/lib/currency';
 import { creditForGross, feeForGross, feeForNet, grossForNet } from '../src/lib/fees';
 
 type Method = 'cliq' | 'usdt' | 'agents' | 'card';
@@ -32,6 +33,19 @@ const ltr = (t: string) => `\u2066${t}\u2069`;
 const dollars = (v: number) => ltr(`$${plain(v)}`);
 /** Whole dollars only: the amount people type is the amount that lands in the wallet. */
 const wholeOnly = (t: string) => t.replace(/[^0-9]/g, '').slice(0, 6);
+
+/** One line of the top-up summary: the amount in the customer's currency, the other currency under it. */
+function SumRow({ label, main, sub, muted, total }: { label: string; main: string; sub?: string; muted?: boolean; total?: boolean }) {
+  return (
+    <View style={[styles.sumRow, total && styles.sumTotal]}>
+      <Label size={total ? 14 : 13} weight={total ? 'heavy' : undefined} color={total ? colors.text : colors.textSoft} style={{ flex: 1 }}>{label}</Label>
+      <View style={{ alignItems: 'flex-end' }}>
+        <Num size={total ? 17 : 15} color={total ? colors.gold : muted ? colors.textSoft : colors.text}>{main}</Num>
+        {sub ? <Num size={12} color={colors.muted}>{sub}</Num> : null}
+      </View>
+    </View>
+  );
+}
 
 /** What lands in the wallet for the amount actually sent, and the top-up fee inside it. */
 function CreditLine({ gross }: { gross: number }) {
@@ -128,6 +142,12 @@ function Done({ reference, text }: { reference: string; text: string }) {
  * top-up waits as «قيد المراجعة» until an admin confirms the money arrived.
  */
 function CliqForm({ deposit }: { deposit: CliqDeposit }) {
+  const { code, rates } = useCurrency();
+  // The customer types what they want in the wallet in their own currency (CliQ itself is always dinars).
+  const cur = currencies.find((c) => c.code === code) ?? currencies[0];
+  const perUsd = code === 'USD' ? 1 : code === 'JOD' ? deposit.jodPerUsd : (rates[code] ?? 1);
+  const inCur = (usd: number) => (code === 'USD' ? dollars(usd) : `\u2067${amount2(usd * perUsd)} ${cur.symbol}\u2069`);
+  const jodText = (jod: number) => `\u2067${amount2(jod)} د.أ\u2069`;
   const [copied, setCopied] = useState<'alias' | 'amount' | null>(null);
   const [want, setWant] = useState('');
   const [jod, setJod] = useState('');
@@ -138,18 +158,17 @@ function CliqForm({ deposit }: { deposit: CliqDeposit }) {
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [key, renewKey] = useIdempotencyKey();
-  const net = Number(want) || 0;
-  // What to send in dinars so that exactly `net` dollars land in the wallet (fee on top, rounded up to a piastre).
-  // Dinars have piastres and the fee rises in steps, so of the two nearest amounts take the one whose
-  // credit lands closest to what was typed (rounding up can tip a round figure into the next fee step).
-  const creditOfJod = (j: number) => creditForGross(Math.round((j / deposit.jodPerUsd) * 100) / 100);
-  const exactJod = grossForNet(net) * deposit.jodPerUsd;
-  const upJod = Math.ceil(exactJod * 100 - 1e-6) / 100, downJod = Math.floor(exactJod * 100 + 1e-6) / 100;
-  const sendJod = net < deposit.min ? 0
-    : Math.abs(creditOfJod(upJod) - net) <= Math.abs(creditOfJod(downJod) - net) ? upJod : downJod;
-  const lands = sendJod > 0 ? creditOfJod(sendJod) : 0;
-  const amount = Number(jod.replace(',', '.')) || sendJod;
+  const typed = Number(want.replace(/[٫,]/g, '.')) || 0;
+  // Dollars that land in the wallet: exactly what was typed (converted to the cent).
+  // Rounded up to the cent so at least the typed amount lands (a riyal or dinar doesn't always split into whole cents).
+  const net = code === 'USD' ? Math.round(typed * 100) / 100 : Math.ceil((typed / perUsd) * 100 - 1e-6) / 100;
+  const fee = feeForNet(net);
+  const gross = grossForNet(net);
+  // Dinars to send, rounded up to the fils; the server credits exactly `net` for this transfer.
+  const sendJod = net < deposit.min ? 0 : Math.ceil(gross * deposit.jodPerUsd * 100 - 1e-6) / 100;
+  const amount = Number(jod.replace(/[٫,]/g, '.')) || sendJod;
   const usd = amount > 0 ? Math.round((amount / deposit.jodPerUsd) * 100) / 100 : 0;
+  const changedAmount = Math.abs(amount - sendJod) > 0.005;
   const cleanRef = ref.trim();
   const ready = usd >= deposit.min && /^[A-Za-z0-9/_ -]{4,40}$/.test(cleanRef) && !!proof;
 
@@ -177,7 +196,7 @@ function CliqForm({ deposit }: { deposit: CliqDeposit }) {
     if (!isLive || !proof) return;
     setBusy(true); setError(null);
     try {
-      const r = await requestCliqTopup({ jod: amount, ref: cleanRef, proof, sender: sender.trim(), key });
+      const r = await requestCliqTopup({ jod: amount, ref: cleanRef, proof, sender: sender.trim(), key, wantUsd: changedAmount ? null : net });
       renewKey(); setDone(r);
     } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
   };
@@ -186,15 +205,16 @@ function CliqForm({ deposit }: { deposit: CliqDeposit }) {
     <>
       <Card style={[styles.addressCard, { gap: space(3), borderColor: colors.gold }]}>
         <Label size={15} weight="heavy">1. كم تريد أن يصل إلى محفظتك؟</Label>
-        <Field label="المبلغ بالدولار (أرقام صحيحة)" icon="logo-usd" keyboardType="number-pad" value={want}
-          onChangeText={(t) => { setWant(wholeOnly(t)); setJod(''); }} placeholder={`الحد الأدنى ${deposit.min}`} />
-        {net > 0 && net < deposit.min && <Label size={13} color={colors.danger}>{`أقل شحن ${dollars(deposit.min)}`}</Label>}
+        <Field label={`المبلغ (${cur.label})`} icon="wallet-outline" keyboardType="decimal-pad" value={want}
+          onChangeText={(t) => { setWant(t.replace(/[^0-9.,٫]/g, '').slice(0, 9)); setJod(''); }}
+          placeholder={`الحد الأدنى ${code === 'USD' ? deposit.min : amount2(deposit.min * perUsd)}`} />
+        {net > 0 && net < deposit.min && <Label size={13} color={colors.danger}>{`أقل شحن ${inCur(deposit.min)}`}</Label>}
         {sendJod > 0 && (
-          <Label size={13} color={colors.textSoft}>
-            {Math.abs(lands - net) < 0.005
-              ? `يصلك ${dollars(net)} كاملة. عمولة الشحن ${dollars(feeForNet(net))} تُضاف فوق المبلغ ولا تُخصم منه`
-              : `يصلك ${dollars(lands)} (فرق سنت بسبب سعر صرف الدينار). عمولة الشحن ${dollars(feeForNet(net))} تُضاف فوق المبلغ`}
-          </Label>
+          <View style={styles.summary}>
+            <SumRow label="يصل إلى محفظتك" main={code === 'USD' ? dollars(net) : inCur(net)} sub={code === 'USD' ? undefined : dollars(net)} />
+            <SumRow label="عمولة الشحن (تُضاف فوق المبلغ)" main={dollars(fee)} sub={jodText(fee * deposit.jodPerUsd)} muted />
+            <SumRow label="المطلوب تحويله عبر كليك" main={jodText(sendJod)} sub={dollars(gross)} total />
+          </View>
         )}
       </Card>
 
@@ -215,14 +235,14 @@ function CliqForm({ deposit }: { deposit: CliqDeposit }) {
             </Pressable>
           </View>
           {deposit.note && <Label size={13} color={colors.muted}>{deposit.note}</Label>}
-          <Label size={12} color={colors.muted}>{`${dollars(grossForNet(net))} بسعر الدولار = ${deposit.jodPerUsd} دينار`}</Label>
+          <Label size={12} color={colors.muted}>{`سعر الدولار = ${deposit.jodPerUsd} دينار`}</Label>
         </Card>
 
         <Card style={[styles.addressCard, { gap: space(4) }]}>
           <Label size={15} weight="heavy">3. بعد التحويل، أرسل لنا الإثبات</Label>
           <Field label="المبلغ الذي حوّلته (دينار)" icon="cash-outline" keyboardType="decimal-pad" value={jod} onChangeText={setJod}
             placeholder={sendJod.toFixed(2)} />
-          {Math.abs(amount - sendJod) > 0.005 && <CreditLine gross={usd} />}
+          {changedAmount && <CreditLine gross={usd} />}
           <Field label="رقم مرجع التحويل (من إشعار البنك)" icon="receipt-outline" autoCapitalize="characters" autoCorrect={false}
             value={ref} onChangeText={setRef} />
           <Field label="اسم المحوّل (اختياري)" icon="person-outline" value={sender} onChangeText={setSender} />
@@ -599,6 +619,9 @@ function Topup() {
 }
 
 const styles = StyleSheet.create({
+  summary: { gap: space(2), padding: space(3), borderRadius: radius.md, backgroundColor: colors.bg },
+  sumRow: { flexDirection: 'row', alignItems: 'center', gap: space(2) },
+  sumTotal: { paddingTop: space(2), borderTopWidth: 1, borderTopColor: colors.line },
   sumBox: { gap: space(2), padding: space(3), borderRadius: radius.md, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line },
   sumLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space(3) },
   sumRule: { height: 1, backgroundColor: colors.line },

@@ -1654,10 +1654,12 @@ export async function fetchCliqDeposit(): Promise<CliqDeposit | null> {
   if (!d || !d.is_active || !d.topup_enabled || !fx.data) return null;
   return { alias: d.deposit_address ?? null, min: Number(d.topup_min), jodPerUsd: Number(fx.data.per_usd), note: d.note_ar ?? null };
 }
-export async function requestCliqTopup(p: { jod: number; ref: string; proof: Picked; sender: string; key: string }) {
+/** wantUsd: what the customer asked to land in the wallet; the server credits exactly that when the dinars cover it. */
+export async function requestCliqTopup(p: { jod: number; ref: string; proof: Picked; sender: string; key: string; wantUsd?: number | null }) {
   const proofPath = await uploadFile('evidence', 'cliq', p.proof);
-  const { data, error } = await db().rpc('request_cliq_topup', {
+  const { data, error } = await db().rpc('request_cliq_topup_v2', {
     p_jod_amount: p.jod, p_transfer_ref: p.ref, p_proof_path: proofPath, p_sender_name: p.sender || null, p_idempotency_key: p.key,
+    p_want_usd: p.wantUsd ?? null,
   });
   if (error) throw error;
   return data as string;
