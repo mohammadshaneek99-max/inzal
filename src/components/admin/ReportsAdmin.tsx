@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
-import { decideReport, fetchAdminReports, reportReasonNames, resolveAppeal, type AdminReport, type ReportReason } from '../../data/api';
+import { adminOpenTicketFor, decideReport, fetchAdminReports, reportReasonNames, resolveAppeal, type AdminReport, type ReportReason } from '../../data/api';
 import { signedUrls } from '../../lib/upload';
 import { useQuery } from '../../lib/useQuery';
 import { colors, radius, space } from '../../theme';
@@ -33,6 +33,17 @@ function Evidence({ paths }: { paths: string[] }) {
 
 function ReportCard({ r, run }: { r: AdminReport; run: (fn: () => Promise<void>) => void }) {
   const [reason, setReason] = useState('');
+  const [note, setNote] = useState('');
+  // Talk to either side without leaving the report: the reporter's conversation stays tied to
+  // this report, so deciding it also answers them there.
+  const message = (to: 'reporter' | 'owner') => run(async () => {
+    const body = note.trim() || `مرحباً، نتابع معك بخصوص البلاغ ${r.code}.`;
+    const id = to === 'reporter'
+      ? await adminOpenTicketFor(r.reporterId, `بخصوص بلاغك ${r.code}`, body, r.id)
+      : await adminOpenTicketFor(r.storeOwnerId as string, `بخصوص بلاغ على متجرك ${r.code}`, body, null);
+    setNote('');
+    router.push(`/support/${id}`);
+  });
   const waiting = r.status === 'open' || r.status === 'under_review';
   return (
     <Card style={{ gap: space(2) }}>
@@ -58,6 +69,12 @@ function ReportCard({ r, run }: { r: AdminReport; run: (fn: () => Promise<void>)
       {r.details ? <Label size={13} color={colors.textSoft}>{r.details}</Label> : null}
       <Evidence paths={r.evidence} />
 
+      <Field placeholder="رسالة للمبلّغ أو لصاحب المتجر (اختياري)" value={note} onChangeText={setNote} multiline />
+      <View style={styles.acts}>
+        <Act label="راسل المبلّغ" tone="plain" onPress={() => message('reporter')} />
+        {r.storeOwnerId && <Act label="راسل صاحب المتجر" tone="plain" onPress={() => message('owner')} />}
+      </View>
+
       {waiting ? (
         <>
           <Field placeholder="سبب الحظر (يظهر للعموم، 5 أحرف أو أكثر)" value={reason} onChangeText={setReason} />
@@ -65,7 +82,7 @@ function ReportCard({ r, run }: { r: AdminReport; run: (fn: () => Promise<void>)
             {r.status === 'open' && <Act label="قيد المراجعة" tone="plain" onPress={() => run(() => decideReport(r.id, 'under_review', ''))} />}
             <Act label="حظر المتجر" tone="no" onPress={reason.trim().length < 5 ? undefined : () => run(() => decideReport(r.id, 'resolved_banned', reason.trim(), reason.trim()))} />
             <Act label="بدون إجراء" tone="plain" onPress={() => run(() => decideReport(r.id, 'resolved_no_action', ''))} />
-            <Act label="بلاغ كاذب" tone="plain" onPress={() => run(() => decideReport(r.id, 'rejected_false', 'بلاغ كاذب'))} />
+            <Act label="بلاغ كاذب (يُحظر المبلّغ)" tone="plain" onPress={() => run(() => decideReport(r.id, 'rejected_false', 'بلاغ كاذب'))} />
           </View>
         </>
       ) : (

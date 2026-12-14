@@ -1,7 +1,7 @@
 // Live data access. Every function falls back to the demo data when the app has no
 // database keys (web previews), so screens work the same in both modes.
 import { isLive, supabase } from '../lib/supabase';
-import { publicUrl, uploadFile, type Picked } from '../lib/upload';
+import { publicUrl, signedUrls, uploadFile, type Picked } from '../lib/upload';
 import { parseVideoUrl, type VideoLink } from '../lib/videoLinks';
 import * as mock from './mock';
 import type { ChatMessage, Conversation, LedgerItem, OrderRow, OrderStatus, Rank } from './mock';
@@ -1448,7 +1448,7 @@ export function subscribeNotifications(userId: string, onNew: () => void) {
 // Support tickets
 // ---------------------------------------------------------------------------
 export type Ticket = { id: string; number: string; topic: string; subject: string; status: 'open' | 'answered' | 'closed'; when: string };
-export type TicketMessage = { id: string; body: string; fromSupport: boolean; mine: boolean; when: string };
+export type TicketMessage = { id: string; body: string; image: string | null; fromSupport: boolean; mine: boolean; when: string };
 export async function fetchTickets(userId: string | undefined): Promise<Ticket[]> {
   if (!userId || !isLive) return [];
   const { data, error } = await db().from('support_tickets').select('id, number, topic, subject, status, updated_at')
@@ -1459,13 +1459,21 @@ export async function fetchTickets(userId: string | undefined): Promise<Ticket[]
 export async function fetchTicket(id: string, userId: string | undefined) {
   if (!userId || !isLive) return null;
   const [{ data: t }, { data: m }] = await Promise.all([
-    db().from('support_tickets').select('id, number, subject, status, order_number').eq('id', id).maybeSingle(),
-    db().from('support_messages').select('id, body, from_support, sender_id, created_at').eq('ticket_id', id).order('id'),
+    db().from('support_tickets').select('id, number, subject, status, order_number, user_id, report_id').eq('id', id).maybeSingle(),
+    db().from('support_messages').select('id, body, image_path, from_support, sender_id, created_at').eq('ticket_id', id).order('id'),
   ]);
   if (!t) return null;
+  const rows = (m ?? []) as Record<string, any>[];
+  const paths = rows.map((x) => x.image_path).filter(Boolean) as string[];
+  const urls = await signedUrls('chat-media', paths);
+  const urlOf = new Map(paths.map((p, i) => [p, urls[i]]));
   return {
     id: t.id, number: t.number, subject: t.subject, status: t.status as Ticket['status'], orderNumber: t.order_number as string | null,
-    messages: (m ?? []).map((x) => ({ id: String(x.id), body: x.body, fromSupport: x.from_support, mine: x.sender_id === userId, when: ago(x.created_at) })) as TicketMessage[],
+    ownerId: t.user_id as string, reportId: (t.report_id ?? null) as string | null,
+    messages: rows.map((x) => ({
+      id: String(x.id), body: x.image_path && x.body === 'صورة' ? '' : x.body, image: x.image_path ? urlOf.get(x.image_path) || null : null,
+      fromSupport: x.from_support, mine: x.sender_id === userId, when: ago(x.created_at),
+    })) as TicketMessage[],
   };
 }
 export async function openTicket(topic: string, subject: string, body: string, orderNumber?: string) {
@@ -1489,6 +1497,53 @@ export function subscribeTicket(ticketId: string, onNew: () => void) {
   return () => { supabase!.removeChannel(ch); };
 }
 export const closeTicket = (id: string) => rpc('close_ticket', { p_ticket_id: id });
+/** Writes into a ticket, with an optional photo (proof of level, a screenshot). */
+export async function sendTicketMessage(ticketId: string, body: string, photo?: Picked | null) {
+  const image = photo ? await uploadFile('chat-media', ticketId, photo) : null;
+  return rpc('send_ticket_message', { p_ticket_id: ticketId, p_body: body, p_image: image });
+}
+
+// ---------------------------------------------------------------------------
+// Support as a case file (staff): the person, their reports and orders, and actions in one place
+// ---------------------------------------------------------------------------
+export type AdminCase = {
+  user: { id: string; name: string; username: string | null; avatar: string | null; banned: boolean; role: string; joined: string; onHold: boolean };
+  player: { playerId: string; gameName: string; level: number } | null;
+  verification: string | null;
+  wallet: { available: number; escrow: number } | null;
+  store: { id: string; name: string; status: string; slug: string } | null;
+  report: { id: string; code: string; reason: string; status: string; details: string | null } | null;
+  reports: { id: string; code: string; reason: string; status: string; against: boolean; when: string }[];
+  orders: { number: string; status: string; total: number; seller: boolean; when: string }[];
+  openTickets: number;
+};
+export async function fetchAdminCase(ticketId: string): Promise<AdminCase | null> {
+  if (!isLive) return null;
+  const { data, error } = await db().rpc('admin_case', { p_ticket: ticketId });
+  if (error) throw error;
+  const d = data as Record<string, any>;
+  return {
+    user: { id: d.user.id, name: d.user.name ?? '', username: d.user.username ?? null, avatar: d.user.avatar ?? null, banned: !!d.user.banned,
+      role: d.user.role ?? 'user', joined: ago(d.user.joined), onHold: !!d.user.on_hold },
+    player: d.player ? { playerId: d.player.player_id, gameName: d.player.game_name, level: Number(d.player.level) } : null,
+    verification: d.verification ?? null,
+    wallet: d.wallet ? { available: Number(d.wallet.available), escrow: Number(d.wallet.escrow) } : null,
+    store: d.store ?? null,
+    report: d.report ? { id: d.report.id, code: d.report.code, reason: d.report.reason, status: d.report.status, details: d.report.details ?? null } : null,
+    reports: (d.reports ?? []).map((r: Record<string, any>) => ({ id: r.id, code: r.code, reason: r.reason, status: r.status, against: !!r.against, when: ago(r.at) })),
+    orders: (d.orders ?? []).map((o: Record<string, any>) => ({ number: o.number, status: o.status, total: Number(o.total), seller: !!o.seller, when: ago(o.at) })),
+    openTickets: Number(d.open_tickets ?? 0),
+  };
+}
+/** Staff start (or continue) a conversation with someone; returns the ticket id to open. */
+export async function adminOpenTicketFor(userId: string, subject: string, body: string, reportId?: string | null): Promise<string> {
+  const { data, error } = await db().rpc('admin_open_ticket_for', { p_user: userId, p_subject: subject, p_body: body, p_report_id: reportId ?? null });
+  if (error) throw error;
+  return data as string;
+}
+export const adminSetPlayerLevel = (userId: string, level: number, gameName: string | null, reason: string) =>
+  rpc('admin_set_player_level', { p_user: userId, p_level: level, p_game_name: gameName, p_reason: reason });
+export const adminReopenVerification = (userId: string, reason: string) => rpc('admin_reopen_user_verification', { p_user: userId, p_reason: reason });
 
 // ---------------------------------------------------------------------------
 // Profile, referrals, verification
@@ -1638,7 +1693,8 @@ export async function fetchAdminQueues() {
     db().from('orders').select('id, number, dispute_reason, total, disputed_at, conversation_id').eq('status', 'disputed').order('disputed_at'),
     db().from('orders').select('id, number, total, listing_snapshot, created_at').gte('total', 1000).in('status', ['paid', 'accepted', 'delivered']).order('created_at', { ascending: false }),
     db().from('reports').select('id', { count: 'exact', head: true }).in('status', ['open', 'under_review']),
-    db().from('support_tickets').select('id', { count: 'exact', head: true }).neq('status', 'closed'),
+    // Only tickets waiting for a reply; answered ones are not work any more.
+    db().from('support_tickets').select('id', { count: 'exact', head: true }).eq('status', 'open'),
   ]);
   return {
     topups: (t.data ?? []).map((x: Record<string, any>) => ({ id: x.id, userId: (x.user_id ?? null) as string | null,
@@ -2036,7 +2092,7 @@ export async function fetchAdminTickets(): Promise<AdminTicket[]> {
 }
 
 export type AdminReport = {
-  id: string; code: string; store: string; storeId: string; storeStatus: string; reason: string; details: string; status: string; when: string;
+  id: string; code: string; store: string; storeId: string; storeOwnerId: string | null; storeStatus: string; reason: string; details: string; status: string; when: string;
   reporter: string; reporterId: string; listingId: string | null; listingTitle: string | null; evidence: string[];
   decisionNote: string | null; decidedWhen: string | null;
   /** History that helps judge the report: earlier reports on this store and by this reporter. */
@@ -2049,13 +2105,13 @@ export async function fetchAdminReports(view: 'open' | 'done' = 'open'): Promise
     const demo: AdminReport = {
       id: 'r1', code: 'RPT-48213', store: 'متجر الصقر', storeId: 'saqr', storeStatus: 'active', reason: 'account_reclaimed',
       details: 'اشتريت الحساب، وبعد يومين استرجعه البائع عن طريق البريد الأساسي.', status: view === 'open' ? 'open' : 'resolved_no_action', when: 'قبل ساعتين',
-      reporter: 'أحمد', reporterId: 'u1', listingId: 'acc-7743', listingTitle: 'حساب أسلحة مطورة', evidence: [],
+      reporter: 'أحمد', reporterId: 'u1', storeOwnerId: null, listingId: 'acc-7743', listingTitle: 'حساب أسلحة مطورة', evidence: [],
       decisionNote: view === 'open' ? null : 'لا يوجد دليل كافٍ', decidedWhen: view === 'open' ? null : 'قبل ساعة',
       storeReports: 3, storeFalse: 1, storeBans: 0, reporterReports: 2, reporterFalse: 0,
     };
     return { reports: [demo], appeals: [] };
   }
-  const cols = 'id, reference_code, reason, details, status, created_at, decided_at, decision_note, evidence_paths, listing_id, store_id, reporter_id, store:stores(name, status), reporter:profiles!reports_reporter_id_fkey(display_name), listing:listings(title)';
+  const cols = 'id, reference_code, reason, details, status, created_at, decided_at, decision_note, evidence_paths, listing_id, store_id, reporter_id, store:stores(name, status, owner_id), reporter:profiles!reports_reporter_id_fkey(display_name), listing:listings(title)';
   const base = db().from('reports').select(cols);
   const [r, a] = await Promise.all([
     view === 'open'
@@ -2077,7 +2133,7 @@ export async function fetchAdminReports(view: 'open' | 'done' = 'open'): Promise
     (list ?? []).filter((x) => x[key] === id && (!status || x.status === status)).length;
   return {
     reports: rows.map((x) => ({
-      id: x.id, code: x.reference_code, store: x.store?.name ?? '', storeId: x.store_id, storeStatus: x.store?.status ?? '', reason: x.reason,
+      id: x.id, code: x.reference_code, store: x.store?.name ?? '', storeId: x.store_id, storeOwnerId: (x.store?.owner_id ?? null) as string | null, storeStatus: x.store?.status ?? '', reason: x.reason,
       details: x.details ?? '', status: x.status, when: ago(x.created_at),
       reporter: x.reporter?.display_name ?? '', reporterId: x.reporter_id, listingId: x.listing_id ?? null, listingTitle: x.listing?.title ?? null,
       evidence: x.evidence_paths ?? [], decisionNote: x.decision_note ?? null, decidedWhen: x.decided_at ? ago(x.decided_at) : null,
