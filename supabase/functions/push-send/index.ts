@@ -7,7 +7,7 @@
 //   APNS_TEAM_ID  optional, defaults to the Inzal team
 // Without the key the function does nothing and says so; the in-app notification still exists.
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { describe } from './text.ts';
+import { describeIn } from './text.ts';
 
 const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
   auth: { persistSession: false },
@@ -37,7 +37,7 @@ async function providerToken(): Promise<string> {
   return cached.jwt;
 }
 
-type Payload = { kind: string; payload: Record<string, unknown>; badge: number; tokens: { token: string; env: 'production' | 'sandbox' }[] };
+type Payload = { kind: string; payload: Record<string, unknown>; badge: number; tokens: { token: string; env: 'production' | 'sandbox'; lang?: string }[] };
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json(405, { error: 'method' });
@@ -52,19 +52,22 @@ Deno.serve(async (req) => {
   const p = data as Payload;
   if (!p.tokens.length) return json(200, { sent: 0 });
 
-  const text = describe(p.kind, p.payload ?? {});
-  const message = JSON.stringify({
-    // Inzal's own two-tone bell, bundled in the app (assets/sounds/inzal.wav). A build without the file plays the system sound.
-    aps: { alert: { title: text.title, body: text.body }, sound: 'inzal.wav', badge: p.badge, 'thread-id': p.kind },
-    href: text.href,
-  });
+  // Each phone gets the text in the language it shows the app in.
+  const messageIn = (lang: string) => {
+    const text = describeIn(lang, p.kind, p.payload ?? {});
+    return JSON.stringify({
+      // Inzal's own two-tone bell, bundled in the app (assets/sounds/inzal.wav). A build without the file plays the system sound.
+      aps: { alert: { title: text.title, body: text.body }, sound: 'inzal.wav', badge: p.badge, 'thread-id': p.kind },
+      href: text.href,
+    });
+  };
 
   let jwt: string;
   try { jwt = await providerToken(); } catch { return json(500, { error: 'bad_apns_key' }); }
 
   const dead: string[] = [];
   let sent = 0;
-  await Promise.all(p.tokens.map(async ({ token, env }) => {
+  await Promise.all(p.tokens.map(async ({ token, env, lang }) => {
     try {
       const res = await fetch(`${HOSTS[env] ?? HOSTS.production}/3/device/${token}`, {
         method: 'POST',
@@ -72,7 +75,7 @@ Deno.serve(async (req) => {
           authorization: `bearer ${jwt}`, 'apns-topic': TOPIC, 'apns-push-type': 'alert', 'apns-priority': '10',
           'content-type': 'application/json',
         },
-        body: message,
+        body: messageIn(lang ?? 'ar'),
       });
       if (res.ok) { sent++; return; }
       const reason = (await res.json().catch(() => ({}))).reason ?? '';

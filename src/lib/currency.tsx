@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { fetchFxRates } from '../data/api';
+import { isEn } from './lang';
 
 // Display currency. Every balance and price is stored and charged in USD on the server; this
 // only changes how amounts are shown. Rates come from the fx_rates table (set by an admin).
@@ -8,8 +9,8 @@ import { fetchFxRates } from '../data/api';
 export type CurrencyCode = 'USD' | 'JOD' | 'SAR';
 export const currencies: { code: CurrencyCode; label: string; symbol: string }[] = [
   { code: 'USD', label: 'دولار', symbol: '$' },
-  { code: 'JOD', label: 'دينار أردني', symbol: 'د.أ' },
-  { code: 'SAR', label: 'ريال سعودي', symbol: 'ر.س' },
+  { code: 'JOD', label: 'دينار أردني', symbol: isEn ? 'JOD' : 'د.أ' },
+  { code: 'SAR', label: 'ريال سعودي', symbol: isEn ? 'SAR' : 'ر.س' },
 ];
 
 // Module-level copy so the plain money() formatter can read it without a hook.

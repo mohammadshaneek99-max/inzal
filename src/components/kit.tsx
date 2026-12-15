@@ -14,6 +14,7 @@ import { Button, Card, Label, Num, Screen, ScreenHeader, Tap, VerifiedBadge, mon
 import { textStart } from '../lib/rtl';
 import { errorText } from '../lib/errors';
 import { t } from '../lib/texts';
+import { dirIcon } from '../lib/rtl';
 
 const statusTone: Record<OrderStatus, { fg: string; bg: string; icon: IconName }> = {
   paid: { fg: colors.warn, bg: colors.warnSoft, icon: 'hourglass-outline' },
@@ -156,7 +157,7 @@ export function MenuRow({ icon, label, onPress, tone, trailing }: {
       <Label size={15} weight="bold" color={tone === 'danger' ? colors.danger : colors.text}>{label}</Label>
       <View style={{ flex: 1 }} />
       {trailing && <Label size={13} color={colors.muted}>{trailing}</Label>}
-      <Ionicons name="chevron-back" size={18} color={colors.muted} />
+      <Ionicons name={dirIcon('chevron-back')} size={18} color={colors.muted} />
     </Tap>
   );
 }

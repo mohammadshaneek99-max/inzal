@@ -16,6 +16,8 @@ import { useStaff } from '../../src/lib/staff';
 import { pickMedia, type Picked } from '../../src/lib/upload';
 import { useQuery } from '../../src/lib/useQuery';
 import { colors, fonts, radius, space } from '../../src/theme';
+import { isRTL } from '../../src/lib/lang';
+import { translate } from '../../src/lib/i18n';
 
 /** A support ticket as a live chat: replies from «دعم إنزال» arrive as they're sent. */
 function TicketScreen() {
@@ -103,10 +105,10 @@ function TicketScreen() {
           <Pressable accessibilityRole="button" accessibilityLabel="أرسل صورة" onPress={attach} style={styles.attach}>
             <Ionicons name="image-outline" size={20} color={colors.text} />
           </Pressable>
-          <TextInput value={text} onChangeText={setText} placeholder={asStaff ? 'اكتب ردك' : 'اكتب رسالتك إلى الدعم'} placeholderTextColor={colors.muted}
+          <TextInput value={text} onChangeText={setText} placeholder={translate(asStaff ? 'اكتب ردك' : 'اكتب رسالتك إلى الدعم')} placeholderTextColor={colors.muted}
             style={[styles.input, { maxHeight: 120 }]} multiline accessibilityLabel="رسالة إلى الدعم" />
           <Pressable accessibilityRole="button" accessibilityLabel="أرسل" onPress={() => send()} style={[styles.sendBtn, !text.trim() && { opacity: 0.5 }]}>
-            <Ionicons name="send" size={18} color={colors.onPrimary} style={{ transform: [{ scaleX: -1 }] }} />
+            <Ionicons name="send" size={18} color={colors.onPrimary} style={{ transform: [{ scaleX: isRTL ? -1 : 1 }] }} />
           </Pressable>
         </View>
       ) : <Label size={13} color={colors.muted} align="center" style={{ padding: space(4) }}>المحادثة مغلقة. افتح محادثة جديدة عند الحاجة.</Label>}

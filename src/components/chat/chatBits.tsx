@@ -4,6 +4,7 @@ import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import type { OrderStatus } from '../../data/mock';
 import { colors, radius, space } from '../../theme';
 import { Label } from '../ui';
+import { dateLocale } from '../../lib/lang';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -22,7 +23,7 @@ export function timeLeft(deadline: string | null | undefined): string | null {
 
 /** «الساعة 12:12» for the next allowed reminder. */
 export const clockAt = (iso: string) =>
-  new Date(iso).toLocaleTimeString('ar-JO-u-nu-latn', { hour: 'numeric', minute: '2-digit' });
+  new Date(iso).toLocaleTimeString(dateLocale, { hour: 'numeric', minute: '2-digit' });
 
 /** What an open order is waiting for, from the viewer's side, and its colour. */
 export function orderStage(status: OrderStatus, role: 'buyer' | 'seller'): { text: string; tone: string; soft: string } {

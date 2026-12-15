@@ -19,6 +19,8 @@ import { loadTexts } from '../src/lib/texts';
 import { fetchSiteConfig } from '../src/lib/siteConfig';
 import { readSavedTheme, saveTheme, type ThemeColors } from '../src/themeBoot';
 import { reportCrash } from '../src/components/SafeBox';
+import { isEn, lang } from '../src/lib/lang';
+import { translate as tr } from '../src/lib/i18n';
 
 // Keep the native (black) splash up until the fonts are in, then the animated one takes over.
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -49,10 +51,10 @@ function isAppleMobileWeb(): boolean {
 function IosWebNotice() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', padding: 28, gap: 14 }}>
-      <Text style={{ color: colors.gold, fontSize: 30, fontWeight: '700' }}>إنزال</Text>
-      <Text style={{ color: colors.text, fontSize: 20, fontWeight: '700', textAlign: 'center' }}>على الآيفون، استخدم تطبيق إنزال</Text>
+      <Text style={{ color: colors.gold, fontSize: 30, fontWeight: '700' }}>{tr('إنزال')}</Text>
+      <Text style={{ color: colors.text, fontSize: 20, fontWeight: '700', textAlign: 'center' }}>{tr('على الآيفون، استخدم تطبيق إنزال')}</Text>
       <Text style={{ color: colors.textSoft, fontSize: 15, textAlign: 'center', lineHeight: 24 }}>
-        نسخة الموقع مخصّصة لأجهزة أندرويد والحاسوب. على الآيفون والآيباد حمّل تطبيق «إنزال - وصلك مضمون» من App Store، فهو أسرع وأكثر أماناً لمحفظتك.
+        {tr('نسخة الموقع مخصّصة لأجهزة أندرويد والحاسوب. على الآيفون والآيباد حمّل تطبيق «إنزال - وصلك مضمون» من App Store، فهو أسرع وأكثر أماناً لمحفظتك.')}
       </Text>
     </View>
   );
@@ -75,16 +77,16 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   const btn = { paddingVertical: 14, paddingHorizontal: 28, borderRadius: 999, alignItems: 'center' as const, minWidth: 200 };
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 14 }}>
-      <Text style={{ color: colors.text, fontSize: 20, fontWeight: '700', textAlign: 'center' }}>حدث خلل في هذه الشاشة</Text>
+      <Text style={{ color: colors.text, fontSize: 20, fontWeight: '700', textAlign: 'center' }}>{tr('حدث خلل في هذه الشاشة')}</Text>
       <Text style={{ color: colors.textSoft, fontSize: 14, textAlign: 'center', lineHeight: 22 }}>
-        لم يتأثر رصيدك ولا طلباتك. أعد المحاولة، وإن تكرر الخلل فارجع إلى الرئيسية وراسل الدعم.
+        {tr('لم يتأثر رصيدك ولا طلباتك. أعد المحاولة، وإن تكرر الخلل فارجع إلى الرئيسية وراسل الدعم.')}
       </Text>
       <Pressable accessibilityRole="button" onPress={retry} style={[btn, { backgroundColor: colors.gold }]}>
-        <Text style={{ color: '#000', fontSize: 15, fontWeight: '700' }}>أعد المحاولة</Text>
+        <Text style={{ color: '#000', fontSize: 15, fontWeight: '700' }}>{tr('أعد المحاولة')}</Text>
       </Pressable>
       <Pressable accessibilityRole="button" onPress={() => { try { router.replace('/'); } catch { /* still on the error screen */ } retry(); }}
         style={[btn, { borderWidth: 1, borderColor: colors.line }]}>
-        <Text style={{ color: colors.text, fontSize: 15, fontWeight: '600' }}>الرئيسية</Text>
+        <Text style={{ color: colors.text, fontSize: 15, fontWeight: '600' }}>{tr('الرئيسية')}</Text>
       </Pressable>
     </View>
   );
@@ -95,8 +97,8 @@ export default function RootLayout() {
 
   useEffect(() => {
     if (Platform.OS === 'web') {
-      document.documentElement.dir = 'rtl';
-      document.documentElement.lang = 'ar';
+      document.documentElement.dir = isEn ? 'ltr' : 'rtl';
+      document.documentElement.lang = lang;
       document.body.style.backgroundColor = colors.bg;
     }
   }, []);
@@ -115,6 +117,8 @@ export default function RootLayout() {
   if (isAppleMobileWeb()) return <IosWebNotice />;
 
   return (
+    // English flips every screen to left-to-right here; the native layout itself stays right-to-left.
+    <View style={{ flex: 1, direction: isEn ? 'ltr' : 'rtl' }}>
     <AuthProvider>
       <AuthGate>
       <DeviceGate>
@@ -140,5 +144,6 @@ export default function RootLayout() {
       </DeviceGate>
       </AuthGate>
     </AuthProvider>
+    </View>
   );
 }

@@ -1,7 +1,11 @@
 import { useLocalSearchParams } from 'expo-router';
 import { Linking, Pressable, View } from 'react-native';
 import { Card, Label, Screen, ScreenHeader } from '../../src/components/ui';
-import legal from '../../src/data/legal.json';
+import legalAr from '../../src/data/legal.json';
+import legalEn from '../../src/data/legal_en.json';
+import { isEn } from '../../src/lib/lang';
+
+const legal = isEn ? legalEn : legalAr;
 import { colors, space } from '../../src/theme';
 
 /** Terms and privacy policy; the same text is published as a web page for the App Store. */

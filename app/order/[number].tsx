@@ -22,6 +22,7 @@ import { formatCountdown, useCountdown } from '../../src/lib/useCountdown';
 import { pickMedia, signedUrls, uploadFile, type Picked } from '../../src/lib/upload';
 import { useCurrency } from '../../src/lib/currency';
 import { SkeletonDetail } from '../../src/components/Skeleton';
+import { dateLocale } from '../../src/lib/lang';
 
 function Stepper({ stages }: { stages: Stage[] }) {
   return (
@@ -413,7 +414,7 @@ function OrderScreen() {
           <View style={styles.rowCenter}>
             <Ionicons name="cube-outline" size={18} color={colors.success} />
             <Label size={14} weight="heavy" style={{ flex: 1 }}>{o.isBuyer ? 'ملاحظة التسليم من البائع' : 'ملاحظة التسليم التي أرسلتها'}</Label>
-            {o.deliveredAt && <Label size={11} color={colors.muted}>{new Date(o.deliveredAt).toLocaleString('ar-JO-u-nu-latn', { hour: 'numeric', minute: '2-digit', day: 'numeric', month: 'short' })}</Label>}
+            {o.deliveredAt && <Label size={11} color={colors.muted}>{new Date(o.deliveredAt).toLocaleString(dateLocale, { hour: 'numeric', minute: '2-digit', day: 'numeric', month: 'short' })}</Label>}
           </View>
           {o.deliveryNote && <Label size={14} color={colors.textSoft}>{o.deliveryNote}</Label>}
           {proofUrls.some(Boolean) && (
@@ -500,7 +501,7 @@ function OrderScreen() {
           <Button label="فتح نزاع" icon="flag" variant="outline" onPress={() => router.push(`/dispute/${o.number}`)} />
         )}
         {canDisputeAfter && (
-          <Label size={12} color={colors.muted} align="center">{`يمكنك فتح نزاع حتى ${new Date(o.disputeUntil!).toLocaleDateString('ar-JO-u-nu-latn')}`}</Label>
+          <Label size={12} color={colors.muted} align="center">{`يمكنك فتح نزاع حتى ${new Date(o.disputeUntil!).toLocaleDateString(dateLocale)}`}</Label>
         )}
       </View>
 

@@ -13,6 +13,7 @@ import { colors, radius, space } from '../../theme';
 import { Chip, ConfirmDialog, EmptyState, Field } from '../kit';
 import { Card, Label, Toggle } from '../ui';
 import { Act, type AdminAct } from './parts';
+import { dateLocale } from '../../lib/lang';
 
 const LINKS: { key: SiteBannerLink; label: string }[] = [
   { key: 'none', label: 'لا شيء' }, { key: 'section', label: 'قسم' }, { key: 'listing', label: 'منتج' },
@@ -23,7 +24,7 @@ const DURATIONS: { days: number | null; label: string }[] = [
   { days: 14, label: 'أسبوعان' }, { days: 30, label: 'شهر' },
 ];
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
-const until = (iso: string | null) => (iso ? new Date(iso).toLocaleString('ar-JO-u-nu-latn', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : null);
+const until = (iso: string | null) => (iso ? new Date(iso).toLocaleString(dateLocale, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : null);
 
 /** The platform's own home banners: picture, optional words, what a tap opens, order and duration. */
 export function SiteBannersAdmin({ act }: { act: AdminAct }) {

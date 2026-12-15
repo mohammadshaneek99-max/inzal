@@ -8,7 +8,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { useCurrency, formatMoney, formatUsd } from '../lib/currency';
 import { textAlignFor, type TextSide } from '../lib/rtl';
+import { isEn } from '../lib/lang';
+
+/** Writing direction of the app's own texts. */
+export const writing = isEn ? 'ltr' as const : 'rtl' as const;
 import { colors, fonts, gradients, motion, radius, space } from '../theme';
+import { dirIcon } from '../lib/rtl';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -24,11 +29,15 @@ export function Label({ children, style, size = 15, weight = 'regular', color = 
   const face = weight === 'heavy' && size < 18 ? fonts.bold : fonts[weight];
   // The admin can reword any text from the panel; Label is where every text passes.
   useTextsVersion();
-  const shown = raw ? children : typeof children === 'string' ? t(children)
+  // Children made only of text and numbers (`عدد {n} منتج`) are looked up as one sentence, so the
+  // English can put the number where English puts it.
+  const flat = Array.isArray(children) && children.every((c) => typeof c === 'string' || typeof c === 'number')
+    ? children.join('') : null;
+  const shown = raw ? children : typeof children === 'string' ? t(children) : flat !== null ? t(flat)
     : Array.isArray(children) ? children.map((c) => (typeof c === 'string' ? t(c) : c)) : children;
   return (
     <Text numberOfLines={numberOfLines}
-      style={[{ fontFamily: face, fontSize, lineHeight: Math.round(fontSize * 1.55), color, textAlign: textAlignFor(align), writingDirection: 'rtl' }, style]}>
+      style={[{ fontFamily: face, fontSize, lineHeight: Math.round(fontSize * 1.55), color, textAlign: textAlignFor(align), writingDirection: writing }, style]}>
       {shown}
     </Text>
   );
@@ -119,7 +128,7 @@ export function Button({ label, icon, onPress, style, variant = 'primary', size 
     onPress();
   } : undefined;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={press} disabled={!onPress}
+    <Pressable accessibilityRole="button" accessibilityLabel={t(label)} onPress={press} disabled={!onPress}
       accessibilityState={{ disabled: !onPress }} hitSlop={sz === 'sm' ? 6 : 0}
       onPressIn={() => to(0.97, motion.pressIn)} onPressOut={() => to(1, motion.pressOut)} style={style}>
       {({ pressed }) => (
@@ -129,7 +138,7 @@ export function Button({ label, icon, onPress, style, variant = 'primary', size 
           <View style={styles.btnRow}>
             {icon && <Ionicons name={icon} size={dim.icon} color={look.fg} />}
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}
-              style={{ fontFamily: fonts.bold, fontSize: dim.font, lineHeight: Math.round(dim.font * 1.5), color: look.fg, writingDirection: 'rtl', flexShrink: 1 }}>
+              style={{ fontFamily: fonts.bold, fontSize: dim.font, lineHeight: Math.round(dim.font * 1.5), color: look.fg, writingDirection: writing, flexShrink: 1 }}>
               {t(label)}
             </Text>
           </View>
@@ -224,7 +233,7 @@ export function IconButton({ icon, onPress, label, size = 24, filled, color = co
 export function ScreenHeader({ title, back = true }: { title: string; back?: boolean }) {
   return (
     <View style={styles.header}>
-      {back && <IconButton icon="arrow-forward" label="رجوع" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />}
+      {back && <IconButton icon={dirIcon('arrow-forward')} label="رجوع" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />}
       <Label size={20} weight="heavy">{title}</Label>
     </View>
   );

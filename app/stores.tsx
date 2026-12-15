@@ -11,6 +11,8 @@ import { StoreBadgeTag } from '../src/components/ListingCard';
 import { usePaged } from '../src/lib/usePaged';
 import { colors, fonts, radius, space } from '../src/theme';
 import { textStart } from '../src/lib/rtl';
+import { dirIcon } from '../src/lib/rtl';
+import { translate } from '../src/lib/i18n';
 
 const tabs: { key: StoreSort; label: string; icon: 'grid-outline' | 'star-outline' | 'trending-up-outline' }[] = [
   { key: 'all', label: 'كل المتاجر', icon: 'grid-outline' },
@@ -31,7 +33,7 @@ export default function Stores() {
       <ScreenHeader title="المتاجر" />
       <View style={styles.search}>
         <Ionicons name="search" size={20} color={colors.muted} />
-        <TextInput value={text} onChangeText={setText} placeholder="ابحث عن متجر بالاسم" placeholderTextColor={colors.muted}
+        <TextInput value={text} onChangeText={setText} placeholder={translate('ابحث عن متجر بالاسم')} placeholderTextColor={colors.muted}
           style={styles.input} returnKeyType="search" accessibilityLabel="ابحث عن متجر" autoCorrect={false} />
         {text.length > 0 && (
           <Tap label="امسح" onPress={() => setText('')} scaleTo={0.8} hitSlop={10} style={styles.clear}>
@@ -97,7 +99,7 @@ function StoreRow({ store, rank }: { store: StoreCard; rank?: number }) {
             {seen && <Pill tone={seen === 'نشط الآن' ? 'success' : undefined}>{seen}</Pill>}
           </View>
         </View>
-        <Ionicons name="chevron-back" size={20} color={colors.muted} />
+        <Ionicons name={dirIcon('chevron-back')} size={20} color={colors.muted} />
       </Card>
     </Tap>
   );

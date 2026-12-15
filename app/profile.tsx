@@ -12,6 +12,7 @@ import { useAuth } from '../src/lib/auth';
 import { errorText } from '../src/lib/errors';
 import { pickMedia, type Picked } from '../src/lib/upload';
 import { colors, space } from '../src/theme';
+import { dirIcon } from '../src/lib/rtl';
 
 const providerLabel: Record<string, string> = { email: 'البريد وكلمة المرور', apple: 'Apple', google: 'Google' };
 
@@ -87,7 +88,7 @@ function ProfileScreen() {
           <Card style={styles.link}>
             <Ionicons name="key-outline" size={20} color={colors.icon} />
             <Label size={14} weight="bold" style={{ flex: 1 }}>كلمة المرور والأمان وحذف الحساب</Label>
-            <Ionicons name="chevron-back" size={18} color={colors.muted} />
+            <Ionicons name={dirIcon('chevron-back')} size={18} color={colors.muted} />
           </Card>
         </Pressable>
       </View>

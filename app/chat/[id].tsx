@@ -24,6 +24,9 @@ import { textStart } from '../../src/lib/rtl';
 import { Chip, ConfirmDialog, requireAuth } from '../../src/components/kit';
 import { Image } from 'expo-image';
 import { pickMedia, signedUrls, uploadFile } from '../../src/lib/upload';
+import { dirIcon } from '../../src/lib/rtl';
+import { isRTL } from '../../src/lib/lang';
+import { translate } from '../../src/lib/i18n';
 
 /** Chat photos live in a private bucket; members get short-lived links. */
 function Attachments({ paths }: { paths: string[] }) {
@@ -216,7 +219,7 @@ function ChatScreen() {
   return (
     <Screen scroll={false}>
       <View style={styles.header}>
-        <IconButton icon="arrow-forward" label="رجوع" onPress={() => (router.canGoBack() ? router.back() : router.replace('/chats'))} />
+        <IconButton icon={dirIcon('arrow-forward')} label="رجوع" onPress={() => (router.canGoBack() ? router.back() : router.replace('/chats'))} />
         <Pressable accessibilityRole="button" accessibilityLabel={`عرض ملف ${convo?.name ?? ''}`} disabled={adminView || !convo}
           onPress={() => router.push(`/chat/info/${id}`)} style={{ flex: 1, gap: 1 }}>
           <Label size={18} weight="heavy" numberOfLines={1}>{convo?.name ?? ''}</Label>
@@ -326,10 +329,10 @@ function ChatScreen() {
             <Pressable accessibilityRole="button" accessibilityLabel="أرفق صورة" style={styles.iconBtn} onPress={() => sendPhoto(false)}>
               <Ionicons name="image-outline" size={22} color={colors.textSoft} />
             </Pressable>
-            <TextInput value={text} onChangeText={(t) => { setText(t); if (t) typing.current?.ping(); }} placeholder={ar.chats.placeholder} placeholderTextColor={colors.muted}
+            <TextInput value={text} onChangeText={(t) => { setText(t); if (t) typing.current?.ping(); }} placeholder={translate(ar.chats.placeholder)} placeholderTextColor={colors.muted}
               style={[styles.input, { maxHeight: 120 }]} multiline maxLength={2000} accessibilityLabel={ar.chats.placeholder} />
             <Pressable accessibilityRole="button" accessibilityLabel={ar.chats.send} onPress={send} style={styles.sendBtn}>
-              <Ionicons name="send" size={18} color={colors.onPrimary} style={{ transform: [{ scaleX: -1 }] }} />
+              <Ionicons name="send" size={18} color={colors.onPrimary} style={{ transform: [{ scaleX: isRTL ? -1 : 1 }] }} />
             </Pressable>
           </View>
           </View>

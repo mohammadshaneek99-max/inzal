@@ -46,6 +46,7 @@ import { useQuery } from '../src/lib/useQuery';
 import { colors, radius, space } from '../src/theme';
 import { countries, countryName, INTERNATIONAL_PRICE_CAP } from '../src/data/countries';
 import { daysAr } from '../src/lib/arabic';
+import { dirIcon } from '../src/lib/rtl';
 
 const emptyQueues: typeof demoQueues = { topups: [], withdrawals: [], disputes: [], largeOrders: [], openReports: 0, openTickets: 0 };
 
@@ -302,7 +303,7 @@ function StatsAdmin({ onOpen }: { onOpen: (t: Tab) => void }) {
         <Pressable key={w.tab} accessibilityRole="button" onPress={() => onOpen(w.tab)} style={[styles.top, styles.waitRow]}>
           <Label size={14} style={{ flex: 1 }}>{w.label}</Label>
           <Num size={15} color={w.n ? colors.warn : colors.muted}>{String(w.n)}</Num>
-          <Ionicons name="chevron-back" size={16} color={colors.muted} />
+          <Ionicons name={dirIcon('chevron-back')} size={16} color={colors.muted} />
         </Pressable>
       ))}
       <Label size={15} weight="heavy">الوضع العام</Label>

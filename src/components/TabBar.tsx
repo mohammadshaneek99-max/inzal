@@ -3,6 +3,7 @@ import { Animated, Easing, Platform, Pressable, StyleSheet, View } from 'react-n
 import type { BottomTabBarProps } from 'expo-router/tabs';
 import { colors, fonts, radius, space } from '../theme';
 import { Num, tick } from './ui';
+import { translate } from '../lib/i18n';
 
 /**
  * The bottom bar as a floating rounded pill, in the spirit of current iOS: the selected tab sits
@@ -16,7 +17,7 @@ export function TabBar({ state, descriptors, emitter, navigateToTab, insets }: B
         {state.routes.map((route, index) => {
           const { options } = descriptors[route.key];
           const focused = index === state.index;
-          const label = typeof options.title === 'string' ? options.title : route.name;
+          const label = translate(typeof options.title === 'string' ? options.title : route.name);
           const onPress = () => {
             tick();
             const e = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
@@ -48,7 +49,7 @@ function TabItem({ focused, label, onPress, onLongPress, icon, badge }: {
   const color = focused ? colors.primary : colors.muted;
   return (
     <Pressable style={styles.item} onPress={onPress} onLongPress={onLongPress} role="tab"
-      accessibilityRole="tab" accessibilityState={{ selected: focused }} accessibilityLabel={badge ? `${label}، ${badge} جديد` : label}
+      accessibilityRole="tab" accessibilityState={{ selected: focused }} accessibilityLabel={badge ? translate(`${label}، ${badge} جديد`) : label}
       onPressIn={() => spring(1)} onPressOut={() => spring(0)}>
       <Animated.View style={[StyleSheet.absoluteFill, styles.capsule, {
         opacity: on, transform: [{ scaleX: on.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }],

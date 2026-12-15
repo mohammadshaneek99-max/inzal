@@ -10,6 +10,8 @@ import { errorText } from '../src/lib/errors';
 import { textStart } from '../src/lib/rtl';
 import { useQuery } from '../src/lib/useQuery';
 import { colors, fonts, radius, space } from '../src/theme';
+import { isRTL } from '../src/lib/lang';
+import { translate } from '../src/lib/i18n';
 
 function TeamScreen() {
   const { session } = useAuth();
@@ -67,10 +69,10 @@ function TeamScreen() {
           {error && <Label size={13} color={colors.danger} align="center">{error}</Label>}
         </ScrollView>
         <View style={styles.composer}>
-          <TextInput value={text} onChangeText={setText} placeholder="اكتب لفريقك..." placeholderTextColor={colors.muted}
+          <TextInput value={text} onChangeText={setText} placeholder={translate('اكتب لفريقك...')} placeholderTextColor={colors.muted}
             style={styles.input} multiline maxLength={2000} accessibilityLabel="اكتب لفريقك" />
           <Pressable accessibilityRole="button" accessibilityLabel="إرسال" onPress={send} style={[styles.sendBtn, (!text.trim() || sending) && { opacity: 0.5 }]}>
-            <Ionicons name="send" size={18} color={colors.onPrimary} style={{ transform: [{ scaleX: -1 }] }} />
+            <Ionicons name="send" size={18} color={colors.onPrimary} style={{ transform: [{ scaleX: isRTL ? -1 : 1 }] }} />
           </Pressable>
         </View>
       </View>

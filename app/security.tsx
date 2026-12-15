@@ -97,7 +97,7 @@ function SecurityScreen() {
       <ConfirmDialog visible={confirmDelete} danger title="حذف الحساب نهائياً؟"
         message="لا يمكن التراجع عن الحذف. اكتب كلمة «حذف» للتأكيد." confirmLabel="احذف حسابي"
         onCancel={() => setConfirmDelete(false)}
-        onConfirm={() => { if (typed.trim() === 'حذف') deleteAccount(); }}>
+        onConfirm={() => { if (['حذف', 'delete'].includes(typed.trim().toLowerCase())) deleteAccount(); }}>
         <Field placeholder="حذف" value={typed} onChangeText={setTyped} autoCapitalize="none" />
       </ConfirmDialog>
     </Screen>

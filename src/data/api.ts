@@ -7,6 +7,7 @@ import * as mock from './mock';
 import type { ChatMessage, Conversation, LedgerItem, OrderRow, OrderStatus, Rank } from './mock';
 import { metroImage, type MetroRarity, type MetroStash, type MetroVariant, type WeaponClass } from './metro';
 import { categoryKeyFor, categorySlug, dbSort, hasAccountFilters, toDbFilters, type CatalogFilters, type PopularityType } from './filters';
+import { dateLocale } from '../lib/lang';
 
 type Img = number | { uri: string };
 
@@ -67,7 +68,7 @@ export function ago(iso: string): string {
 }
 
 const clock = (iso: string | null) =>
-  iso ? new Date(iso).toLocaleTimeString('ar-JO-u-nu-latn', { hour: 'numeric', minute: '2-digit' }) : null;
+  iso ? new Date(iso).toLocaleTimeString(dateLocale, { hour: 'numeric', minute: '2-digit' }) : null;
 
 // ---------------------------------------------------------------------------
 // Catalogue

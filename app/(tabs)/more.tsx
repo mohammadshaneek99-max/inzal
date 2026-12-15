@@ -12,6 +12,8 @@ import { useStaff } from '../../src/lib/staff';
 import { colors, space } from '../../src/theme';
 import { currencies, useCurrency } from '../../src/lib/currency';
 import { useNotifications } from '../../src/lib/notifications';
+import { lang, setLanguage } from '../../src/lib/lang';
+import { translate } from '../../src/lib/i18n';
 
 export default function MoreScreen() {
   const { code, setCode } = useCurrency();
@@ -78,10 +80,19 @@ export default function MoreScreen() {
         </Card>
       </>}
 
+      <Label size={13} color={colors.muted} style={styles.title}>اللغة</Label>
+      <Card style={[styles.group, { gap: space(2), paddingVertical: space(3) }]}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
+          <Chip label="العربية" active={lang === 'ar'} onPress={() => setLanguage('ar')} />
+          <Chip label="English" active={lang === 'en'} onPress={() => setLanguage('en')} />
+        </View>
+        <Label size={12} color={colors.muted}>يُعاد فتح التطبيق باللغة التي تختارها.</Label>
+      </Card>
+
       <Label size={13} color={colors.muted} style={styles.title}>عملة العرض</Label>
       <Card style={[styles.group, { gap: space(2), paddingVertical: space(3) }]}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
-          {currencies.map((c) => <Chip key={c.code} label={`${c.label} (${c.symbol})`} active={code === c.code} onPress={() => setCode(c.code)} />)}
+          {currencies.map((c) => <Chip key={c.code} label={`${translate(c.label)} (${translate(c.symbol)})`} active={code === c.code} onPress={() => setCode(c.code)} />)}
         </View>
         <Label size={12} color={colors.muted}>للعرض فقط: الرصيد والدفع بالدولار دائماً</Label>
       </Card>

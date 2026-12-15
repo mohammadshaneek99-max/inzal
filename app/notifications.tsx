@@ -6,6 +6,7 @@ import { EmptyState, LoadMore, requireAuth } from '../src/components/kit';
 import { Card, Label, Screen, ScreenHeader } from '../src/components/ui';
 import { useNotifications } from '../src/lib/notifications';
 import { colors, radius, space } from '../src/theme';
+import { dirIcon } from '../src/lib/rtl';
 
 const icons: Record<string, keyof typeof Ionicons.glyphMap> = {
   order_new: 'bag-add', order_update: 'cube', dispute_update: 'shield-half', new_message: 'chatbubble-ellipses',
@@ -36,7 +37,7 @@ function NotificationsScreen() {
               </View>
               <View style={{ alignItems: 'flex-end', gap: 4 }}>
                 <Label size={11} color={colors.muted}>{n.when}</Label>
-                {n.href ? <Ionicons name="chevron-back" size={14} color={colors.muted} /> : null}
+                {n.href ? <Ionicons name={dirIcon('chevron-back')} size={14} color={colors.muted} /> : null}
               </View>
             </Card>
           </Pressable>

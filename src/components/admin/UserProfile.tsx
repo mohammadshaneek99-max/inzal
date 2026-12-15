@@ -15,6 +15,7 @@ import { colors, radius, space } from '../../theme';
 import { Chip, Field } from '../kit';
 import { Card, Label, Num, Pill, Tap, usd } from '../ui';
 import { Act, type AdminAct } from './parts';
+import { dirIcon } from '../../lib/rtl';
 
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
 const moneyStatus: Record<string, string> = {
@@ -78,7 +79,7 @@ export function UserProfile({ userId, act, onClose }: { userId: string; act: Adm
   return (
     <View style={{ gap: space(3) }}>
       <Tap label="العودة إلى القائمة" onPress={onClose} style={styles.back}>
-        <Ionicons name="arrow-forward" size={18} color={colors.text} />
+        <Ionicons name={dirIcon('arrow-forward')} size={18} color={colors.text} />
         <Label size={14} weight="bold">العودة إلى المستخدمين</Label>
       </Tap>
 

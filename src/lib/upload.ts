@@ -3,6 +3,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { randomUUID } from 'expo-crypto';
 import { Alert, Linking, Platform } from 'react-native';
 import { supabase } from './supabase';
+import { translate } from './i18n';
 
 export type Picked = { uri: string; mime: string; ext: string; kind: 'image' | 'video'; width?: number; height?: number; bytes?: number };
 
@@ -35,9 +36,9 @@ export async function compressImage(file: Picked, png = false): Promise<Picked> 
 /** Tells the user why the camera did not open; offers the Settings page when iOS will not ask again. */
 function explain(title: string, message: string, settings = false) {
   if (Platform.OS === 'web') return;
-  Alert.alert(title, message, settings
-    ? [{ text: 'إلغاء', style: 'cancel' }, { text: 'فتح الإعدادات', onPress: () => { Linking.openSettings().catch(() => undefined); } }]
-    : [{ text: 'حسناً' }]);
+  Alert.alert(translate(title), translate(message), settings
+    ? [{ text: translate('إلغاء'), style: 'cancel' }, { text: translate('فتح الإعدادات'), onPress: () => { Linking.openSettings().catch(() => undefined); } }]
+    : [{ text: translate('حسناً') }]);
 }
 
 /**

@@ -9,6 +9,7 @@ import { useQuery } from '../lib/useQuery';
 import { colors, space } from '../theme';
 import { Field } from './kit';
 import { Button, Card, Label, Tap } from './ui';
+import { dirIcon } from '../lib/rtl';
 
 /**
  * Account details on the profile page: the unique @username (changeable every 30 days), a phone
@@ -65,7 +66,7 @@ export function AccountCard() {
           <Label size={14} weight="bold">{verif?.status === 'approved' ? 'هويتك موثّقة' : verif?.status === 'pending' ? 'التوثيق قيد المراجعة' : 'وثّق هويتك'}</Label>
           {verif?.status === 'approved' && verif.legalName && <Label size={12} color={colors.textSoft}>{`${verif.legalName} • مقفول`}</Label>}
         </View>
-        <Ionicons name="chevron-back" size={18} color={colors.muted} />
+        <Ionicons name={dirIcon('chevron-back')} size={18} color={colors.muted} />
       </Tap>
 
       {msg && <Label size={13} color={msg.ok ? colors.success : colors.danger} align="center">{msg.text}</Label>}

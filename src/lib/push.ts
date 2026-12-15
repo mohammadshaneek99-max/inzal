@@ -3,6 +3,7 @@ import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
 import { Platform } from 'react-native';
 import { supabase } from './supabase';
+import { lang } from './lang';
 
 // iOS push straight to APNs: the app hands its device token to the server, which pushes every
 // in-app notification through the push-send edge function. Nothing here runs on Android or web.
@@ -22,7 +23,10 @@ async function register() {
   const token = String(data ?? '').toLowerCase();
   if (!/^[0-9a-f]{64,200}$/.test(token)) return;
   const { error } = await supabase.rpc('register_push_token', { p_token: token, p_env: __DEV__ ? 'sandbox' : 'production' });
-  if (!error) await AsyncStorage.setItem(TOKEN_KEY, token);
+  if (error) return;
+  await AsyncStorage.setItem(TOKEN_KEY, token);
+  // Lock-screen texts come in the language the app is shown in.
+  await supabase.rpc('set_push_token_lang', { p_token: token, p_lang: lang }).then(() => undefined, () => undefined);
 }
 
 /** Refreshes the token if the person already allowed notifications. Never shows a prompt. */

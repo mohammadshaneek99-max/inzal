@@ -15,6 +15,8 @@ import { useQuery } from '../../src/lib/useQuery';
 import { ar } from '../../src/i18n/ar';
 import { colors, radius, space } from '../../src/theme';
 import { useCurrency } from '../../src/lib/currency';
+import { dirIcon } from '../../src/lib/rtl';
+import { dateLocale } from '../../src/lib/lang';
 
 /** A banned store sees why, and may appeal once before the appeal window closes. */
 function BanCard({ ban, onDone }: { ban: MyBan; onDone: () => void }) {
@@ -34,7 +36,7 @@ function BanCard({ ban, onDone }: { ban: MyBan; onDone: () => void }) {
       {ban.appealedAt && !ban.final && <Label size={13} color={colors.gold}>وصل اعتراضك، والإدارة تراجعه.</Label>}
       {canAppeal && (
         <>
-          <Label size={12} color={colors.muted}>{`يمكنك الاعتراض حتى ${new Date(ban.appealUntil!).toLocaleString('ar-JO-u-nu-latn', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}`}</Label>
+          <Label size={12} color={colors.muted}>{`يمكنك الاعتراض حتى ${new Date(ban.appealUntil!).toLocaleString(dateLocale, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}`}</Label>
           <Field multiline placeholder="اشرح موقفك وأرفق ما لديك من أدلة" value={note} onChangeText={setNote} />
           {err && <Label size={12} color={colors.danger}>{err}</Label>}
           <Button label={busy ? '...' : 'إرسال الاعتراض'} icon="send" variant="outline" onPress={busy || note.trim().length < 10 ? undefined : send} />
@@ -95,7 +97,7 @@ function SellerDashboard() {
           <Num size={22} color={colors.gold}>{money(sellerStats.available)}</Num>
           <Pressable accessibilityRole="button" onPress={() => router.push('/withdraw')} style={styles.link}>
             <Label size={13} weight="bold" color={colors.primaryBright}>{ar.wallet.withdraw}</Label>
-            <Ionicons name="chevron-back" size={14} color={colors.primaryBright} />
+            <Ionicons name={dirIcon('chevron-back')} size={14} color={colors.primaryBright} />
           </Pressable>
         </Card>
         <Card style={styles.money}>

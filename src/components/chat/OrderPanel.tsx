@@ -11,8 +11,10 @@ import { errorText } from '../../lib/errors';
 import { colors, radius, space } from '../../theme';
 import { Label, Num, Price, Tap } from '../ui';
 import { clockAt, ORDER_STEPS, orderStage, stepIndex, timeLeft } from './chatBits';
+import { dirIcon } from '../../lib/rtl';
+import { dateLocale } from '../../lib/lang';
 
-const sinceText = (iso: string) => new Date(iso).toLocaleDateString('ar-JO-u-nu-latn', { month: 'long', year: 'numeric' });
+const sinceText = (iso: string) => new Date(iso).toLocaleDateString(dateLocale, { month: 'long', year: 'numeric' });
 
 function BuyerBox({ b }: { b: NonNullable<ChatOrderPanel['buyer']> }) {
   const [copied, setCopied] = useState(false);
@@ -107,7 +109,7 @@ export function OrderPanel({ o, onChanged }: { o: ChatOrderPanel; onChanged: () 
             </View>
             <View style={styles.viewLink}>
               <Label size={12} weight="bold" color={colors.primaryBright}>عرض المنتج</Label>
-              <Ionicons name="chevron-back" size={14} color={colors.primaryBright} />
+              <Ionicons name={dirIcon('chevron-back')} size={14} color={colors.primaryBright} />
             </View>
           </View>
         </Tap>

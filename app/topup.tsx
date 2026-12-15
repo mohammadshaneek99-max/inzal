@@ -22,6 +22,8 @@ import { colors, radius, space } from '../src/theme';
 import { textEnd } from '../src/lib/rtl';
 import { amount2, currencies, useCurrency } from '../src/lib/currency';
 import { creditForGross, feeForGross, feeForNet, grossForNet } from '../src/lib/fees';
+import { dirIcon } from '../src/lib/rtl';
+import { isEn } from '../src/lib/lang';
 
 type Method = 'cliq' | 'usdt' | 'agents' | 'card';
 const AGENTS_ENABLED = false;
@@ -147,7 +149,7 @@ function CliqForm({ deposit }: { deposit: CliqDeposit }) {
   const cur = currencies.find((c) => c.code === code) ?? currencies[0];
   const perUsd = code === 'USD' ? 1 : code === 'JOD' ? deposit.jodPerUsd : (rates[code] ?? 1);
   const inCur = (usd: number) => (code === 'USD' ? dollars(usd) : `\u2067${amount2(usd * perUsd)} ${cur.symbol}\u2069`);
-  const jodText = (jod: number) => `\u2067${amount2(jod)} د.أ\u2069`;
+  const jodText = (jod: number) => (isEn ? `${amount2(jod)} JOD` : `\u2067${amount2(jod)} د.أ\u2069`);
   const [copied, setCopied] = useState<'alias' | 'amount' | null>(null);
   const [want, setWant] = useState('');
   const [jod, setJod] = useState('');
@@ -300,7 +302,7 @@ function UsdtForm({ address, min }: { address: string; min: number }) {
           </View>
         )}
         {error && <Label size={13} color={colors.danger}>{error}</Label>}
-        <Button label={busy ? '...' : 'متابعة'} icon="arrow-back" onPress={busy || !(net >= min) ? undefined : reserve} />
+        <Button label={busy ? '...' : 'متابعة'} icon={dirIcon('arrow-back')} onPress={busy || !(net >= min) ? undefined : reserve} />
         <Label size={12} color={colors.muted}>العمولة تُضاف فوق المبلغ ولا تُخصم منه: ما تكتبه هنا هو ما يصلك</Label>
       </Card>
       <Label size={12} color={colors.muted} align="center">{`عنوان المنصة: ${address.slice(0, 6)}…${address.slice(-4)} • شبكة TRC20`}</Label>
@@ -585,7 +587,7 @@ function Topup() {
                       <Label size={15} weight="bold">{a.name}</Label>
                       <Label size={12} color={colors.muted}>{`${a.country} • ${a.methods.map(methodName).join('، ')}`}</Label>
                     </View>
-                    <Ionicons name={picked?.id === a.id ? 'chevron-down' : 'chevron-back'} size={18} color={colors.muted} />
+                    <Ionicons name={picked?.id === a.id ? 'chevron-down' : dirIcon('chevron-back')} size={18} color={colors.muted} />
                   </Card>
                 </Pressable>
               ))}

@@ -18,6 +18,7 @@ import { InstantSupportTag, ListingCard } from '../ListingCard';
 import { SkeletonGrid } from '../Skeleton';
 import { Label, Screen, ScreenHeader, SectionTitle, Tap, money } from '../ui';
 import { MetroCard, StashArt } from './MetroBits';
+import { dirIcon } from '../../lib/rtl';
 
 type Section = 'weapons' | 'armor' | 'helmet' | 'backpack' | 'stash';
 const metroSorts: { key: Sort; label: string }[] = [...sorts.filter((s) => s.key !== 'rating'), { key: 'strong', label: 'الأقوى' }];
@@ -74,7 +75,7 @@ function MetroHome({ items, onOpen, onItem }: { items: MetroItem[]; onOpen: (s: 
           <Label size={17} weight="heavy">مخزون كامل</Label>
           <Label size={12} color={colors.textSoft}>اشترِ مخزون لاعب كاملاً في صفقة واحدة: أسلحة ودروع وخوذ وحقائب.</Label>
         </View>
-        <Ionicons name="chevron-back" size={20} color={colors.muted} />
+        <Ionicons name={dirIcon('chevron-back')} size={20} color={colors.muted} />
       </Pressable>
       <Tap label="كونكر مترو" onPress={() => router.push({ pathname: '/category/[slug]', params: { slug: 'conqueror', sub: 'conq_metro' } })}
         style={styles.wide} scaleTo={0.98}>
@@ -83,7 +84,7 @@ function MetroHome({ items, onOpen, onItem }: { items: MetroItem[]; onOpen: (s: 
           <Label size={17} weight="heavy">كونكر مترو</Label>
           <Label size={12} color={colors.textSoft}>رفع تصنيف مترو رويال وتوب مترو، عن طريق بائعين موثّقين.</Label>
         </View>
-        <Ionicons name="chevron-back" size={20} color={colors.muted} />
+        <Ionicons name={dirIcon('chevron-back')} size={20} color={colors.muted} />
       </Tap>
 
       <SectionTitle title="المتوفر الآن" />
@@ -101,7 +102,7 @@ function MetroHome({ items, onOpen, onItem }: { items: MetroItem[]; onOpen: (s: 
                 <Label size={15} weight="bold" numberOfLines={1} style={{ flexShrink: 1 }}>{i.name}</Label>
                 <View style={{ flex: 1 }} />
                 <Label size={12} color={colors.textSoft}>{`${counts[i.key].n} عرض • من ${money(counts[i.key].min)}`}</Label>
-                <Ionicons name="chevron-back" size={18} color={colors.muted} />
+                <Ionicons name={dirIcon('chevron-back')} size={18} color={colors.muted} />
               </Tap>
             );
           })}

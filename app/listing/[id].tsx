@@ -33,6 +33,7 @@ import { SkeletonDetail } from '../../src/components/Skeleton';
 import { TraitChips, TraitStars, VariantTag } from '../../src/components/metro/MetroBits';
 import { rarityInfo, stashFields, type MetroStash } from '../../src/data/metro';
 import { daysAr, shortDuration } from '../../src/lib/arabic';
+import { dirIcon } from '../../src/lib/rtl';
 
 /** Metro gear: skin, rarity and the game's special traits; a full stash: what it holds. */
 function MetroSpecs({ m }: { m: NonNullable<ListingDetail['metro']> }) {
@@ -517,7 +518,7 @@ function ListingScreen() {
                 </View>
               ) : <Label size={12} color={colors.muted}>لا تقييمات بعد</Label>}
             </View>
-            <Ionicons name="chevron-back" size={20} color={colors.muted} />
+            <Ionicons name={dirIcon('chevron-back')} size={20} color={colors.muted} />
           </View>
           <View style={styles.stats}>
             <View style={styles.stat}><Num size={17}>{l.storeDeals}</Num><Label size={11} color={colors.muted} align="center">صفقة ناجحة</Label></View>

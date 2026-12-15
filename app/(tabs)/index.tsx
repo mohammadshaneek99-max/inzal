@@ -21,6 +21,7 @@ import { colors, radius, space } from '../../src/theme';
 import { useCurrency } from '../../src/lib/currency';
 import { useNotifications } from '../../src/lib/notifications';
 import { useCart } from '../../src/lib/cart';
+import { dirIcon } from '../../src/lib/rtl';
 
 function CategoryTile({ s, columns }: { s: Section; columns: 3 | 4 }) {
   return (
@@ -85,7 +86,7 @@ export default function Home() {
           <CountingMoney value={wallet.available} size={18} />
           {held > 0 && <Label size={11} color={colors.muted}>{`+ ${money(held)} معلّق`}</Label>}
         </View>
-        <Ionicons name="chevron-back" size={18} color={colors.muted} />
+        <Ionicons name={dirIcon('chevron-back')} size={18} color={colors.muted} />
       </Tap> : (
         <Tap label="سجّل الدخول" onPress={() => router.push('/login')} style={styles.balance}>
           <Ionicons name="log-in-outline" size={22} color={colors.gold} />
@@ -128,7 +129,7 @@ export default function Home() {
                       : <Label size={12} color={colors.muted}>{`• ${seen}`}</Label>)}
                   </View>
                 </View>
-                <Ionicons name="chevron-back" size={20} color={colors.muted} />
+                <Ionicons name={dirIcon('chevron-back')} size={20} color={colors.muted} />
               </Card>
             </Tap>
           );

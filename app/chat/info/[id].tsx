@@ -23,8 +23,10 @@ import { errorText } from '../../../src/lib/errors';
 import { useQuery } from '../../../src/lib/useQuery';
 import { signedUrls } from '../../../src/lib/upload';
 import { colors, radius, space } from '../../../src/theme';
+import { dirIcon } from '../../../src/lib/rtl';
+import { dateLocale } from '../../../src/lib/lang';
 
-const monthYear = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString('ar-JO-u-nu-latn', { month: 'long', year: 'numeric' }) : '—');
+const monthYear = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString(dateLocale, { month: 'long', year: 'numeric' }) : '—');
 
 function Stat({ value, label, tone }: { value: string; label: string; tone?: string }) {
   return (
@@ -44,7 +46,7 @@ function Row({ icon, label, value, onPress, danger, right }: {
       <Label size={15} color={danger ? colors.danger : colors.text} style={{ flex: 1 }}>{label}</Label>
       {value ? <Label size={13} color={colors.muted}>{value}</Label> : null}
       {right}
-      {onPress && !right ? <Ionicons name="chevron-back" size={16} color={colors.muted} /> : null}
+      {onPress && !right ? <Ionicons name={dirIcon('chevron-back')} size={16} color={colors.muted} /> : null}
     </View>
   );
   return onPress ? <Tap label={label} onPress={onPress} scaleTo={0.98}>{body}</Tap> : body;
