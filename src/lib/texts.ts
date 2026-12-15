@@ -3,7 +3,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 import { isLive, supabase } from './supabase';
-import { translate } from './i18n';
+import { addTranslations, translate } from './i18n';
 import { isEn } from './lang';
 
 export type TextOverride = { id: string; from: string; to: string; whole: boolean };
@@ -45,8 +45,29 @@ export async function fetchTextOverrides(): Promise<TextOverride[]> {
   return (data ?? []).map((r: Record<string, any>) => ({ id: r.id, from: r.from_text, to: r.to_text, whole: !!r.whole }));
 }
 
+const TR_CACHE = 'inzal.translations.v1';
+
+/** The admin's English for texts made in the panel (sections, banners…), from the device then the server. */
+async function loadTranslations() {
+  if (!isEn) return;
+  const bump = () => { version += 1; listeners.forEach((l) => l()); };
+  try {
+    const cached = await AsyncStorage.getItem(TR_CACHE);
+    if (cached) { addTranslations(JSON.parse(cached)); bump(); }
+  } catch { /* the server copy follows */ }
+  if (!isLive || !supabase) return;
+  try {
+    const { data, error } = await supabase.from('translations').select('ar, en');
+    if (error) throw error;
+    const list = (data ?? []) as { ar: string; en: string }[];
+    addTranslations(list); bump();
+    await AsyncStorage.setItem(TR_CACHE, JSON.stringify(list)).catch(() => undefined);
+  } catch { /* offline: keep what we have */ }
+}
+
 /** Shows the saved wording at once, then the latest from the server. */
 export async function loadTexts() {
+  loadTranslations();
   try {
     const cached = await AsyncStorage.getItem(CACHE);
     if (cached) apply(JSON.parse(cached) as TextOverride[]);

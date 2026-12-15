@@ -22,19 +22,26 @@ function openSite(b: SiteBanner): (() => void) | null {
 import { useQuery } from '../lib/useQuery';
 import { colors, radius, space } from '../theme';
 import { Label, Tap } from './ui';
+import { isEn } from '../lib/lang';
+import { hasEnglish } from '../lib/i18n';
 
 /**
  * Store ad banners on the home screen: swipe between them (dots show where you are), and a tap
  * opens the product or the store. Hidden when nothing is running.
  */
+/** In English, an ad's Arabic words with no English are left off; the picture still shows. */
+const shown = (s: string | null | undefined) => (s && (!isEn || hasEnglish(s)) ? s : null);
+
 export function BannerStrip() {
   const { data: stores } = useQuery(fetchActiveBanners, [] as Banner[], [], { key: 'home:banners', disk: true });
   const { data: site } = useQuery(fetchSiteBanners, [] as SiteBanner[], [], { key: 'home:site-banners', disk: true });
   // The platform's own banners come first, in the admin's order, then running store ads.
   const banners: Slide[] = [
-    ...site.map((b) => ({ id: `s-${b.id}`, image: siteBannerImage(b), title: b.showText ? b.title : null,
-      subtitle: b.showText ? b.subtitle : null, tag: null, open: openSite(b) })),
-    ...stores.map((b) => ({ id: b.id, image: b.image, title: b.title, subtitle: b.subtitle, tag: `${b.storeName} • إعلان`,
+    ...site.map((b) => ({ id: `s-${b.id}`, image: siteBannerImage(b), title: b.showText ? shown(b.title) : null,
+      subtitle: b.showText ? shown(b.subtitle) : null, tag: null, open: openSite(b) })),
+    ...stores.map((b) => ({ id: b.id, image: b.image,
+      title: isEn ? (b.titleEn ?? shown(b.title)) : b.title,
+      subtitle: isEn ? (b.titleEn ? b.subtitleEn : shown(b.subtitle)) : b.subtitle, tag: `${b.storeName} • إعلان`,
       open: () => router.push(b.listingId ? `/listing/${b.listingId}` : `/store/${b.storeId}`) })),
   ];
   const { width } = useWindowDimensions();

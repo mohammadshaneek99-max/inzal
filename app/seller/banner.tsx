@@ -24,6 +24,8 @@ function BannerScreen() {
   const [image, setImage] = useState<Picked | null>(null);
   const [title, setTitle] = useState('');
   const [subtitle, setSubtitle] = useState('');
+  const [titleEn, setTitleEn] = useState('');
+  const [subtitleEn, setSubtitleEn] = useState('');
   const [listing, setListing] = useState<string | null>(null);
   const [days, setDays] = useState(7);
   const [busy, setBusy] = useState(false);
@@ -33,12 +35,13 @@ function BannerScreen() {
   const submit = async () => {
     if (!image) return setMsg({ ok: false, text: 'اختر صورة للإعلان.' });
     if (title.trim().length < 3) return setMsg({ ok: false, text: 'أدخل عنواناً للإعلان.' });
+    if (titleEn.trim() && titleEn.trim().length < 3) return setMsg({ ok: false, text: 'العنوان بالإنجليزية 3 أحرف على الأقل.' });
     if (!isLive) return setMsg({ ok: true, text: 'وصل طلب الإعلان.' });
     setBusy(true); setMsg(null);
     try {
-      await requestBanner({ title: title.trim(), subtitle: subtitle.trim(), image, listingId: listing, days });
+      await requestBanner({ title: title.trim(), subtitle: subtitle.trim(), titleEn: titleEn.trim(), subtitleEn: subtitleEn.trim(), image, listingId: listing, days });
       setMsg({ ok: true, text: 'وصل طلب الإعلان. تراجعه الإدارة، ويظهر في الصفحة الرئيسية فور الموافقة عليه.' });
-      setImage(null); setTitle(''); setSubtitle(''); setListing(null);
+      setImage(null); setTitle(''); setSubtitle(''); setTitleEn(''); setSubtitleEn(''); setListing(null);
       reload();
     } catch (e) { setMsg({ ok: false, text: errorText(e) }); } finally { setBusy(false); }
   };
@@ -82,6 +85,9 @@ function BannerScreen() {
           </Tap>
           <Field label="العنوان" value={title} onChangeText={(t) => setTitle(t.slice(0, 60))} placeholder="مثلاً: بدلات الموسم الجديد متوفرة" />
           <Field label="سطر أسفل العنوان (اختياري)" value={subtitle} onChangeText={(t) => setSubtitle(t.slice(0, 100))} placeholder="تسليم فوري وضمان 7 أيام" />
+          <Field label="العنوان بالإنجليزية (اختياري)" value={titleEn} onChangeText={(t) => setTitleEn(t.slice(0, 60))} placeholder="New season suits available" />
+          {!!titleEn.trim() && <Field label="السطر الثاني بالإنجليزية (اختياري)" value={subtitleEn} onChangeText={(t) => setSubtitleEn(t.slice(0, 100))} placeholder="Instant delivery, 7-day warranty" />}
+          <Label size={12} color={colors.muted}>يظهر لمن يستخدم التطبيق بالإنجليزية. بدونه يظهر لهم إعلانك صورةً فقط.</Label>
           {listings.length > 0 && (
             <View style={{ gap: space(2) }}>
               <Label size={14} weight="bold" color={colors.textSoft}>ما يُفتح عند الضغط عليه (اختياري)</Label>

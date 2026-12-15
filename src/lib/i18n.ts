@@ -44,6 +44,19 @@ if (isEn) {
 const cache = new Map<string, string>();
 const missing = new Set<string>();
 
+/** The admin's English for texts made in the panel; they win over the built-in dictionary. */
+export function addTranslations(list: { ar: string; en: string }[]) {
+  if (!isEn) return;
+  for (const { ar, en: to } of list) exact.set(norm(ar), to);
+  cache.clear();
+  missing.clear();
+}
+
+/** Whether a text has English (so an ad with no English can hide its Arabic words). */
+export function hasEnglish(s: string | null | undefined): boolean {
+  return !s || !ARABIC.test(translate(s));
+}
+
 function lookup(core: string, depth: number): string | null {
   const hit = exact.get(core);
   if (hit !== undefined) return hit;

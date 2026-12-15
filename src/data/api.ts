@@ -2741,20 +2741,22 @@ export const adminSetPlayerId = (userId: string, playerId: string, reason: strin
 // Ad banners: stores ask, the admin approves for 1–30 days, the home screen shows running ones
 // ---------------------------------------------------------------------------
 export type Banner = {
-  id: string; title: string; subtitle: string | null; image: Img; storeId: string; storeName: string; listingId: string | null;
+  id: string; title: string; subtitle: string | null; titleEn: string | null; subtitleEn: string | null;
+  image: Img; storeId: string; storeName: string; listingId: string | null;
   days: number; status: 'pending' | 'approved' | 'rejected'; endsAt: string | null; rejectReason: string | null; when: string;
 };
 const toBanner = (b: Record<string, any>): Banner => ({
-  id: b.id, title: b.title, subtitle: b.subtitle ?? null, image: mediaUrl(b.image_path, 'banners'), storeId: b.store_id,
+  id: b.id, title: b.title, subtitle: b.subtitle ?? null, titleEn: b.title_en ?? null, subtitleEn: b.subtitle_en ?? null,
+  image: mediaUrl(b.image_path, 'banners'), storeId: b.store_id,
   storeName: b.store?.name ?? '', listingId: b.listing_id ?? null, days: b.days, status: b.status, endsAt: b.ends_at ?? null,
   rejectReason: b.reject_reason ?? null, when: ago(b.created_at),
 });
-const BANNER_COLS = 'id, title, subtitle, image_path, store_id, listing_id, days, status, ends_at, reject_reason, created_at, store:stores(name)';
+const BANNER_COLS = 'id, title, subtitle, title_en, subtitle_en, image_path, store_id, listing_id, days, status, ends_at, reject_reason, created_at, store:stores(name)';
 
 /** Running banners for the home screen. */
 export async function fetchActiveBanners(): Promise<Banner[]> {
   if (!isLive) {
-    return [{ id: 'b1', title: 'اشترِ وأنت مطمئن', subtitle: 'مبلغك محجوز لدى إنزال حتى تستلم طلبك', image: require('../../assets/p/cover-default.jpg'),
+    return [{ id: 'b1', title: 'اشترِ وأنت مطمئن', subtitle: 'مبلغك محجوز لدى إنزال حتى تستلم طلبك', titleEn: null, subtitleEn: null, image: require('../../assets/p/cover-default.jpg'),
       storeId: 'nakhba', storeName: 'متجر النخبة', listingId: null, days: 7, status: 'approved', endsAt: null, rejectReason: null, when: '' }];
   }
   const now = new Date().toISOString();
@@ -2767,10 +2769,15 @@ export async function fetchMyBanners(storeId: string | null | undefined): Promis
   const { data } = await db().from('banners').select(BANNER_COLS).eq('store_id', storeId).order('created_at', { ascending: false }).limit(10);
   return (data ?? []).map(toBanner);
 }
-export async function requestBanner(p: { title: string; subtitle: string; image: Picked; listingId: string | null; days: number }) {
+export async function requestBanner(p: { title: string; subtitle: string; titleEn?: string; subtitleEn?: string; image: Picked; listingId: string | null; days: number }) {
   const path = await uploadFile('listing-media', 'banners', p.image);
-  await rpc('request_banner', { p_title: p.title, p_subtitle: p.subtitle, p_image_path: path, p_listing: p.listingId, p_days: p.days });
+  const { data: id, error } = await db().rpc('request_banner', { p_title: p.title, p_subtitle: p.subtitle, p_image_path: path, p_listing: p.listingId, p_days: p.days });
+  if (error) throw error;
+  if (typeof id === 'string' && (p.titleEn?.trim() || p.subtitleEn?.trim())) await setBannerEnglish(id, p.titleEn ?? '', p.subtitleEn ?? '');
 }
+/** The ad's English text, for people who use the app in English. */
+export const setBannerEnglish = (id: string, title: string, subtitle: string) =>
+  rpc('set_banner_english', { p_banner: id, p_title_en: title.trim() || null, p_subtitle_en: subtitle.trim() || null });
 export async function adminListBanners(status: 'pending' | 'approved'): Promise<Banner[]> {
   if (!isLive) return [];
   let q = db().from('banners').select(BANNER_COLS).eq('status', status).order('created_at', { ascending: status === 'pending' }).limit(50);

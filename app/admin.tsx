@@ -33,6 +33,7 @@ import { ReportsAdmin } from '../src/components/admin/ReportsAdmin';
 import { SectionsAdmin } from '../src/components/admin/SectionsAdmin';
 import { HomeLayoutAdmin } from '../src/components/admin/HomeLayoutAdmin';
 import { TextsAdmin } from '../src/components/admin/TextsAdmin';
+import { TranslationsAdmin } from '../src/components/admin/TranslationsAdmin';
 import { ThemeAdmin } from '../src/components/admin/ThemeAdmin';
 import { ChatRemindersAdmin } from '../src/components/admin/ChatRemindersAdmin';
 import { RatingsAdmin } from '../src/components/admin/RatingsAdmin';
@@ -50,7 +51,7 @@ import { dirIcon } from '../src/lib/rtl';
 
 const emptyQueues: typeof demoQueues = { topups: [], withdrawals: [], disputes: [], largeOrders: [], openReports: 0, openTickets: 0 };
 
-type Tab = 'chats' | 'ratings' | 'theme' | 'texts' | 'home' | 'sections' | 'staff' | 'banners' | 'metro' | 'bans' | 'seasons' | 'agents' | 'suspicious' | 'cats' | 'audit' | 'stats' | 'users' | 'support' | 'reports' | 'ownership' | 'topups' | 'withdrawals' | 'disputes' | 'verify' | 'stores' | 'shops' | 'listings' | 'rares' | 'methods' | 'fx' | 'large';
+type Tab = 'chats' | 'ratings' | 'theme' | 'texts' | 'translations' | 'home' | 'sections' | 'staff' | 'banners' | 'metro' | 'bans' | 'seasons' | 'agents' | 'suspicious' | 'cats' | 'audit' | 'stats' | 'users' | 'support' | 'reports' | 'ownership' | 'topups' | 'withdrawals' | 'disputes' | 'verify' | 'stores' | 'shops' | 'listings' | 'rares' | 'methods' | 'fx' | 'large';
 
 function WithdrawalRow({ w, methodName, onPay, onReject, onUser }: {
   w: { id: string; user: string; address: string; when: string; amount: number; fee: number; method: string; reference?: string; destination?: string; holder?: string | null; userId?: string | null };
@@ -797,6 +798,7 @@ function AdminScreen() {
       { key: 'home', label: 'ترتيب الصفحة الرئيسية', icon: 'home-outline' },
       { key: 'banners', label: 'الإعلانات (البنرات)', icon: 'megaphone-outline' },
       { key: 'texts', label: 'نصوص التطبيق', icon: 'text-outline' },
+      { key: 'translations', label: 'الترجمة الإنجليزية', icon: 'language-outline' },
       { key: 'theme', label: 'ألوان التطبيق', icon: 'color-palette-outline' },
       { key: 'chats', label: 'إعدادات المحادثات', icon: 'chatbubbles-outline' },
     ] },
@@ -902,6 +904,7 @@ function AdminScreen() {
         {tab === 'fx' && <FxRates onSave={(c, r) => act(() => setFxRate(c, r))} onUnpin={(c) => act(() => unpinFxRate(c))} />}
         {tab === 'home' && <HomeLayoutAdmin act={act} />}
         {tab === 'texts' && <TextsAdmin act={act} />}
+        {tab === 'translations' && <TranslationsAdmin act={act} />}
         {tab === 'theme' && <ThemeAdmin act={act} />}
         {tab === 'ratings' && <RatingsAdmin act={act} />}
         {tab === 'chats' && <ChatRemindersAdmin act={act} />}

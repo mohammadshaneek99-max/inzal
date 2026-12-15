@@ -2,6 +2,7 @@ import type { Session } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { forgetPushToken } from './push';
 import { isLive, supabase } from './supabase';
+import { lang } from './lang';
 
 export type Profile = {
   id: string; display_name: string; avatar_url: string | null; role: 'user' | 'admin';
@@ -40,6 +41,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => setSession(s));
     return () => sub.subscription.unsubscribe();
   }, []);
+
+  // Emails (codes, password reset) are written in the language the person uses the app in.
+  useEffect(() => {
+    const user = session?.user;
+    if (!supabase || !user || user.user_metadata?.lang === lang) return;
+    supabase.auth.updateUser({ data: { lang } }).catch(() => undefined);
+  }, [session?.user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (session) refreshProfile();

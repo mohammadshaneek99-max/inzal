@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { adminEditStoreBanner, adminListBanners, adminReviewBanner, adminStopBanner, type Banner } from '../../data/api';
+import { adminEditStoreBanner, adminListBanners, adminReviewBanner, adminStopBanner, setBannerEnglish, type Banner } from '../../data/api';
 import { SiteBannersAdmin } from './SiteBannersAdmin';
 import { useQuery } from '../../lib/useQuery';
 import { colors, radius, space } from '../../theme';
@@ -35,6 +35,8 @@ function BannerRow({ b, act, onDone }: { b: Banner; act: AdminAct; onDone: () =>
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(b.title);
   const [subtitle, setSubtitle] = useState(b.subtitle ?? '');
+  const [titleEn, setTitleEn] = useState(b.titleEn ?? '');
+  const [subtitleEn, setSubtitleEn] = useState(b.subtitleEn ?? '');
   return (
     <Card style={{ gap: space(2) }}>
       <Image source={b.image} style={styles.img} contentFit="cover" />
@@ -42,15 +44,19 @@ function BannerRow({ b, act, onDone }: { b: Banner; act: AdminAct; onDone: () =>
         <View style={{ gap: space(2) }}>
           <Field label="العنوان" value={title} onChangeText={setTitle} maxLength={60} />
           <Field label="السطر الثاني (اختياري)" value={subtitle} onChangeText={setSubtitle} maxLength={100} />
+          <Field label="العنوان بالإنجليزية (اختياري)" value={titleEn} onChangeText={setTitleEn} maxLength={60} />
+          <Field label="السطر الثاني بالإنجليزية (اختياري)" value={subtitleEn} onChangeText={setSubtitleEn} maxLength={100} />
           <View style={styles.acts}>
             <Act label="حفظ النص" tone="ok" onPress={title.trim().length >= 3
-              ? () => act(async () => { await adminEditStoreBanner(b.id, title.trim(), subtitle.trim() || null); setEditing(false); onDone(); }) : undefined} />
+              ? () => act(async () => { await adminEditStoreBanner(b.id, title.trim(), subtitle.trim() || null); await setBannerEnglish(b.id, titleEn, subtitleEn); setEditing(false); onDone(); }) : undefined} />
             <Act label="تراجع" tone="plain" onPress={() => setEditing(false)} />
           </View>
         </View>
       ) : <>
         <Label size={15} weight="heavy">{b.title}</Label>
         {b.subtitle && <Label size={13} color={colors.textSoft}>{b.subtitle}</Label>}
+        {b.titleEn ? <Label raw size={13} color={colors.textSoft}>{`EN: ${b.titleEn}${b.subtitleEn ? ` • ${b.subtitleEn}` : ''}`}</Label>
+          : <Label size={12} color={colors.muted}>بدون نص إنجليزي: يظهر صورةً فقط لمن يستخدم الإنجليزية. أضفه من «تعديل النص».</Label>}
       </>}
       <Label size={12} color={colors.muted}>
         {b.status === 'pending' ? `${b.storeName} • ${b.days} يوم • ${b.when}` : `${b.storeName} • حتى ${b.endsAt ? new Date(b.endsAt).toLocaleDateString('en-GB') : ''}`}
