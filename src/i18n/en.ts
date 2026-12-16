@@ -1,6 +1,9 @@
 // English for the app's Arabic texts, keyed by the Arabic text itself. {0}, {1}… are the parts
 // that change (numbers, names). Generated from the code; add new texts here when the app gains them.
 export const en: Record<string, string> = {
+  "لا توجد مبيعات بعد.": "No sales yet.",
+  "لا توجد طلبات بعد. طلباتك تظهر هنا مع حالتها.": "No orders yet. Your orders show here with their status.",
+  "يثبت أن صاحب الحساب شخص حقيقي، ويحمي من انتحال الشخصية والاحتيال.": "Shows the account belongs to a real person and protects against impersonation and fraud.",
   "تواصل مع المتجر": "Contact the store",
   "مخزون لاعب كامل في إعلان واحد: أسلحة ودروع وخوذ وحقائب.": "A player's full inventory in one listing: guns, armor, helmets and backpacks.",
   "الترجمة الإنجليزية": "English translation",

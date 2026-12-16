@@ -10,6 +10,7 @@ import { ar } from '../../src/i18n/ar';
 import { space } from '../../src/theme';
 import { useCurrency } from '../../src/lib/currency';
 import { SkeletonRows } from '../../src/components/Skeleton';
+import { STORE_EDITION } from '../../src/lib/edition';
 
 type Side = 'buy' | 'sell';
 
@@ -36,8 +37,9 @@ export default function OrdersScreen() {
       <View style={{ gap: space(3), marginTop: space(4) }}>
         {rows.length === 0
           ? (loading ? <SkeletonRows /> : side === 'sell'
-            ? <EmptyState text="لا توجد مبيعات بعد. تصلك هنا طلبات متجرك فور الدفع." icon="storefront-outline" action="لوحة المتجر" onAction={() => router.push('/seller')} />
-            : <EmptyState text="لا توجد مشتريات بعد. كل ما تشتريه يظهر هنا مع حالته." icon="bag-handle-outline" action="تصفّح الأقسام" onAction={() => router.push('/')} />)
+            ? (STORE_EDITION ? <EmptyState text="لا توجد مبيعات بعد." icon="storefront-outline" />
+              : <EmptyState text="لا توجد مبيعات بعد. تصلك هنا طلبات متجرك فور الدفع." icon="storefront-outline" action="لوحة المتجر" onAction={() => router.push('/seller')} />)
+            : <EmptyState text={STORE_EDITION ? 'لا توجد طلبات بعد. طلباتك تظهر هنا مع حالتها.' : 'لا توجد مشتريات بعد. كل ما تشتريه يظهر هنا مع حالته.'} icon="bag-handle-outline" action="تصفّح الأقسام" onAction={() => router.push('/')} />)
           : rows.map((o) => <OrderCard key={o.number} o={o} />)}
       </View>
       <LoadMore hasMore={hasMore} loading={loading && myOrders.length > 0} onPress={loadMore} />

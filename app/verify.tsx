@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Chip, Field, requireAuth } from '../src/components/kit';
 import { Button, Card, Label, Screen, ScreenHeader, Tap } from '../src/components/ui';
+import { STORE_EDITION } from '../src/lib/edition';
 import {
   docTypeNames, fetchMyPlayerIdentity, fetchMyVerification, submitVerification,
   type DocType, type MyVerification, type PlayerIdentity,
@@ -111,7 +112,8 @@ function VerifyScreen() {
       <Card style={{ gap: space(2) }}>
         <Label size={14} weight="heavy">لماذا التوثيق؟</Label>
         <Label size={13} color={colors.textSoft}>
-          مطلوب لشراء الحسابات وبيعها، وللسحب، وللبيع بما يتجاوز ⁦$50⁩ أو الشراء بما يتجاوز ⁦$100⁩. المترو والمبالغ الصغيرة لا تتطلب توثيقاً.
+          {STORE_EDITION ? 'يثبت أن صاحب الحساب شخص حقيقي، ويحمي من انتحال الشخصية والاحتيال.'
+            : 'مطلوب لشراء الحسابات وبيعها، وللسحب، وللبيع بما يتجاوز ⁦$50⁩ أو الشراء بما يتجاوز ⁦$100⁩. المترو والمبالغ الصغيرة لا تتطلب توثيقاً.'}
         </Label>
       </Card>
 
