@@ -30,6 +30,7 @@ import { useCart } from '../../src/lib/cart';
 import { popularityTypeLabel, subOptionLabel } from '../../src/data/filters';
 import { subLabel } from '../../src/data/sections';
 import { SkeletonDetail } from '../../src/components/Skeleton';
+import { STORE_EDITION } from '../../src/lib/edition';
 import { TraitChips, TraitStars, VariantTag } from '../../src/components/metro/MetroBits';
 import { rarityInfo, stashFields, type MetroStash } from '../../src/data/metro';
 import { daysAr, shortDuration } from '../../src/lib/arabic';
@@ -309,7 +310,13 @@ function ListingScreen() {
 
   return (
     <Screen
-      footer={
+      footer={STORE_EDITION ? (
+        // App Store edition: no buying here; the listing is for browsing and talking to the store.
+        <View style={styles.footer}>
+          {error && <Label size={13} color={colors.danger} align="center">{error}</Label>}
+          {!isOwn && available && <Button label={asking ? '...' : 'تواصل مع المتجر'} icon="chatbubble-ellipses-outline" variant="gold" onPress={asking ? undefined : askSeller} />}
+        </View>
+      ) : (
         <View style={styles.footer}>
           {shortBy != null && (
             <Card style={styles.short}>
@@ -351,7 +358,7 @@ function ListingScreen() {
             <Label size={12} color={colors.textSoft}>{code === 'USD' ? ar.listing.safeNote : `${ar.listing.safeNote} • الدفع بالدولار ${usd(l.price)}`}</Label>
           </View>
         </View>
-      }>
+      )}>
       <ScreenHeader title="تفاصيل المنتج" />
 
       <Gallery media={l.media} />
@@ -528,7 +535,7 @@ function ListingScreen() {
         </Card>
       </Pressable>
       <View style={{ marginTop: space(3) }}><SellerPlayerCard storeId={l.storeId} /></View>
-      {!isOwn && (
+      {!isOwn && !STORE_EDITION && (
         <Button label={asking ? '...' : 'اسأل البائع قبل الشراء'} icon="chatbubble-ellipses-outline" variant="outline" style={{ marginTop: space(3) }}
           onPress={asking ? undefined : askSeller} />
       )}

@@ -4,6 +4,7 @@ import { colors } from '../../src/theme';
 import { ar } from '../../src/i18n/ar';
 import { useNotifications } from '../../src/lib/notifications';
 import { TabBar } from '../../src/components/TabBar';
+import { STORE_EDITION } from '../../src/lib/edition';
 
 const icon = (name: keyof typeof Ionicons.glyphMap) =>
   ({ color, focused }: { color: import('react-native').ColorValue; focused: boolean }) =>
@@ -25,7 +26,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="index" options={{ title: ar.tabs.home, tabBarIcon: icon('home') }} />
       <Tabs.Screen name="orders" options={{ title: ar.tabs.orders, tabBarIcon: icon('bag-handle') }} />
       <Tabs.Screen name="chats" options={{ title: ar.tabs.chats, tabBarIcon: icon('chatbubbles'), tabBarBadge: unreadChats || undefined }} />
-      <Tabs.Screen name="wallet" options={{ title: ar.tabs.wallet, tabBarIcon: icon('wallet') }} />
+      <Tabs.Screen name="wallet" options={{ title: ar.tabs.wallet, tabBarIcon: icon('wallet'), href: STORE_EDITION ? null : undefined }} />
       <Tabs.Screen name="more" options={{ title: ar.tabs.more, tabBarIcon: icon('ellipsis-horizontal') }} />
     </Tabs>
   );

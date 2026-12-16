@@ -21,6 +21,7 @@ import { colors, radius, space } from '../../src/theme';
 import { useCurrency } from '../../src/lib/currency';
 import { useNotifications } from '../../src/lib/notifications';
 import { useCart } from '../../src/lib/cart';
+import { STORE_EDITION } from '../../src/lib/edition';
 import { dirIcon } from '../../src/lib/rtl';
 
 function CategoryTile({ s, columns }: { s: Section; columns: 3 | 4 }) {
@@ -58,9 +59,9 @@ export default function Home() {
     <Screen onRefresh={() => Promise.all([reloadWallet(), reloadStores(), reloadOffers(), reloadSections(), reloadLayout()])}>
       <View style={styles.top}>
         {/* Cart on one side, notifications on the other, logo in the middle. */}
-        <View>
-          <IconButton filled size={22} icon="cart-outline" label={cart.count ? `السلة، ${cart.count} منتج` : 'السلة'} onPress={() => router.push('/cart')} />
-          {cart.count > 0 && <View style={[styles.bellBadge, { backgroundColor: colors.gold }]}><Num size={10} color={colors.onPrimary}>{cart.count}</Num></View>}
+        <View style={STORE_EDITION ? { width: 44 } : undefined}>
+          {!STORE_EDITION && <IconButton filled size={22} icon="cart-outline" label={cart.count ? `السلة، ${cart.count} منتج` : 'السلة'} onPress={() => router.push('/cart')} />}
+          {!STORE_EDITION && cart.count > 0 && <View style={[styles.bellBadge, { backgroundColor: colors.gold }]}><Num size={10} color={colors.onPrimary}>{cart.count}</Num></View>}
         </View>
         <Image source={require('../../assets/x/logo.png')} style={styles.logo} contentFit="contain"
           accessibilityLabel={`${ar.appName} - ${ar.tagline}`} />
@@ -78,7 +79,7 @@ export default function Home() {
 
       {layout.filter((b) => b.on).map((block) => {
         switch (block.id) {
-          case 'balance': return <Fragment key="balance">
+          case 'balance': return STORE_EDITION ? null : <Fragment key="balance">
       {showBalance ? <Tap label={`${ar.home.myBalance} ${money(wallet.available)}`}
         onPress={() => router.push('/wallet')} style={styles.balance}>
         <Image source={require('../../assets/x/wallet.png')} style={{ width: 30, height: 30 }} contentFit="contain" />
@@ -150,7 +151,7 @@ export default function Home() {
       </FadeIn>}
 
           </Fragment>;
-          case 'how': return <Fragment key="how">
+          case 'how': return STORE_EDITION ? null : <Fragment key="how">
       {(block.on && (!session || (!storesLoading && !offersLoading && stores.length === 0 && offers.length === 0)) ) && <HowItProtects />}
           </Fragment>;
           default: return null;

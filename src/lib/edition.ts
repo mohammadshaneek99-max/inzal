@@ -1,0 +1,16 @@
+import { Platform } from 'react-native';
+
+/**
+ * The App Store edition: the iPhone app has no buying, selling, wallet or payments (App Store
+ * Guideline 3.1.1: goods for another game can't be traded inside an iOS app). Trading happens on
+ * the web version. This is decided by the platform at build time and is never read from the
+ * server, settings or storage, and no update may switch trading back on for iOS (Guideline 2.3.1).
+ */
+export const STORE_EDITION = Platform.OS === 'ios';
+
+/** Screens that only exist for trading; the iOS app sends links to them home. */
+export const tradeOnlyRoutes = [
+  '/cart', '/topup', '/withdraw', '/transactions', '/apply', '/join-store', '/referral', '/uc', '/wallet', '/seller',
+];
+export const isTradeOnlyPath = (path: string) =>
+  tradeOnlyRoutes.some((r) => path === r || path.startsWith(`${r}/`));

@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { cryptoAllowed } from '../src/lib/rtl';
 import { Button, Card, Label, Screen, ScreenHeader } from '../src/components/ui';
 import { colors, space } from '../src/theme';
+import { STORE_EDITION } from '../src/lib/edition';
 
 const faq: { q: string; a: string }[] = [
   { q: 'ما «الوسيط المضمون»؟', a: 'عند الشراء يُحجز المبلغ لدى إنزال لا لدى البائع. يسلّم البائع، وتفحص أنت، ولا يصل المبلغ إلى البائع إلا بعد تأكيدك الاستلام (أو انتهاء فترة الفحص).' },
@@ -18,13 +19,16 @@ const faq: { q: string; a: string }[] = [
   { q: 'ماذا يحدث إذا غيّرت وجهة السحب؟', a: 'تُراجَع طلبات السحب يدوياً. وإذا كانت الوجهة جديدة يتحقق فريق الدعم من أنها لصاحب الحساب قبل التحويل، حمايةً لك إن سُرق حسابك.' },
 ];
 
+/** Wallet and payment answers; the App Store edition has no wallet. */
+const tradeFaq = ['هل يمكنني الدفع للبائع مباشرة؟', 'كيف أشحن وأسحب؟', 'ماذا يحدث إذا غيّرت وجهة السحب؟'];
+
 export default function HelpScreen() {
   const [open, setOpen] = useState<number | null>(0);
   return (
     <Screen>
       <ScreenHeader title="مركز المساعدة" />
       <View style={{ gap: space(2) }}>
-        {faq.map((f, i) => (
+        {faq.filter((f) => !STORE_EDITION || !tradeFaq.includes(f.q)).map((f, i) => (
           <Pressable key={f.q} accessibilityRole="button" accessibilityState={{ expanded: open === i }} onPress={() => setOpen(open === i ? null : i)}>
             <Card style={{ gap: space(2) }}>
               <View style={styles.row}>

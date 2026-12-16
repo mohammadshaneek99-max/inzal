@@ -10,6 +10,7 @@ import {
   type MetroKindKey, type MetroVariant, type WeaponClass,
 } from '../../data/metro';
 import { useCurrency } from '../../lib/currency';
+import { STORE_EDITION } from '../../lib/edition';
 import { usePaged } from '../../lib/usePaged';
 import { useQuery } from '../../lib/useQuery';
 import { colors, radius, space } from '../../theme';
@@ -73,7 +74,7 @@ function MetroHome({ items, onOpen, onItem }: { items: MetroItem[]; onOpen: (s: 
         <StashArt size={84} />
         <View style={{ flex: 1, gap: 4 }}>
           <Label size={17} weight="heavy">مخزون كامل</Label>
-          <Label size={12} color={colors.textSoft}>اشترِ مخزون لاعب كاملاً في صفقة واحدة: أسلحة ودروع وخوذ وحقائب.</Label>
+          <Label size={12} color={colors.textSoft}>{STORE_EDITION ? 'مخزون لاعب كامل في إعلان واحد: أسلحة ودروع وخوذ وحقائب.' : 'اشترِ مخزون لاعب كاملاً في صفقة واحدة: أسلحة ودروع وخوذ وحقائب.'}</Label>
         </View>
         <Ionicons name={dirIcon('chevron-back')} size={20} color={colors.muted} />
       </Pressable>

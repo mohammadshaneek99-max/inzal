@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { Chip, MenuRow, SignInPrompt, useNeedsSignIn } from '../../src/components/kit';
+import { STORE_EDITION } from '../../src/lib/edition';
 import { Card, Label, Num, Pill, Screen, ScreenHeader, Tap, money } from '../../src/components/ui';
 import { Avatar } from '../../src/components/Avatar';
 import { emptyWallet, fetchMyVerification, fetchBalance, type MyVerification } from '../../src/data/api';
@@ -65,6 +66,7 @@ export default function MoreScreen() {
           <MenuRow icon="heart" label={ar.more.favorites} onPress={() => router.push('/favorites')} />
         </Card>
 
+        {!STORE_EDITION && <>
         <Label size={13} color={colors.muted} style={styles.title}>المال</Label>
         <Card style={styles.group}>
           <MenuRow icon="receipt" label="سجل المعاملات" onPress={() => router.push('/transactions')} />
@@ -78,6 +80,7 @@ export default function MoreScreen() {
             : <MenuRow icon="storefront" label={ar.more.openStore} tone="gold" onPress={() => router.push('/apply')} />}
           {!hasStore && <MenuRow icon="people" label="انضم كمساعد لمتجر" onPress={() => router.push('/join-store')} />}
         </Card>
+        </>}
       </>}
 
       <Label size={13} color={colors.muted} style={styles.title}>اللغة</Label>

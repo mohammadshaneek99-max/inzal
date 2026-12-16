@@ -1,6 +1,7 @@
 import { Inter_700Bold } from '@expo-google-fonts/inter';
 import { IBMPlexSansArabic_400Regular, IBMPlexSansArabic_600SemiBold, IBMPlexSansArabic_700Bold, useFonts } from '@expo-google-fonts/ibm-plex-sans-arabic';
 import { router, Stack, usePathname, type ErrorBoundaryProps } from 'expo-router';
+import { STORE_EDITION, isTradeOnlyPath } from '../src/lib/edition';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
@@ -92,6 +93,15 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   );
 }
 
+/** iOS (App Store edition): a link or notification to a trading screen goes to Home instead. */
+function StoreEditionGuard() {
+  const path = usePathname();
+  useEffect(() => {
+    if (STORE_EDITION && isTradeOnlyPath(path)) router.replace('/');
+  }, [path]);
+  return null;
+}
+
 export default function RootLayout() {
   const [loaded] = useFonts({ IBMPlexSansArabic_400Regular, IBMPlexSansArabic_600SemiBold, IBMPlexSansArabic_700Bold, Inter_700Bold });
 
@@ -132,6 +142,7 @@ export default function RootLayout() {
         <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center' }}>
           <View style={{ flex: 1, width: '100%', maxWidth: 720 }}>
             <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'default' }} />
+            <StoreEditionGuard />
           </View>
         </View>
       </PlayerGate>
