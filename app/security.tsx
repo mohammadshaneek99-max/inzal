@@ -11,6 +11,7 @@ import { errorText } from '../src/lib/errors';
 import { isLeakedPassword, LEAKED_PASSWORD_TEXT, passwordTooWeak, WEAK_PASSWORD_TEXT } from '../src/lib/passwordCheck';
 import { supabase } from '../src/lib/supabase';
 import { colors, space } from '../src/theme';
+import { STORE_EDITION } from '../src/lib/edition';
 
 function SecurityScreen() {
   const { session, profile, signOut } = useAuth();
@@ -89,8 +90,8 @@ function SecurityScreen() {
         <Label size={12} color={colors.muted}>يُحذف حسابك فوراً: اسمك وصورتك ومفضلتك وعمليات بحثك وإشعاراتك ووسائل السحب، ولن تستطيع الدخول به مرة أخرى. نحتفظ بسجلات الطلبات والمدفوعات للمدة التي يفرضها القانون، دون اسمك.</Label>
         <Label size={12} color={colors.muted}>قبل الحذف: لا طلبات مفتوحة، ولا رصيد في المحفظة، ومتجرك مغلق إن كان لديك متجر.</Label>
         {deleteErr && <Label size={13} color={colors.danger}>{deleteErr.text}</Label>}
-        {deleteErr?.hint === 'account_has_balance' && <Button label="اسحب رصيدك" icon="arrow-up-outline" variant="secondary" onPress={() => router.push('/withdraw')} />}
-        {deleteErr?.hint === 'account_store_open' && <Button label="لوحة البائع" icon="storefront-outline" variant="secondary" onPress={() => router.push('/seller')} />}
+        {deleteErr?.hint === 'account_has_balance' && !STORE_EDITION && <Button label="اسحب رصيدك" icon="arrow-up-outline" variant="secondary" onPress={() => router.push('/withdraw')} />}
+        {deleteErr?.hint === 'account_store_open' && !STORE_EDITION && <Button label="لوحة البائع" icon="storefront-outline" variant="secondary" onPress={() => router.push('/seller')} />}
         {deleteErr?.hint === 'account_under_review' && <Button label="تواصل مع الدعم" icon="chatbubbles-outline" variant="secondary" onPress={() => router.push('/support')} />}
         <Button label={deleting ? '...' : 'حذف حسابي نهائياً'} icon="trash-outline" variant="outline" onPress={deleting ? undefined : () => { setTyped(''); setConfirmDelete(true); }} />
       </Card>

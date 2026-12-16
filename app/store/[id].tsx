@@ -21,6 +21,7 @@ import { colors, radius, space } from '../../src/theme';
 import { useCurrency } from '../../src/lib/currency';
 import { countryName } from '../../src/data/countries';
 import { SkeletonDetail, SkeletonGrid } from '../../src/components/Skeleton';
+import { STORE_EDITION } from '../../src/lib/edition';
 
 function Stat({ value, label, icon }: { value: string; label: string; icon: React.ComponentProps<typeof Ionicons>['name'] }) {
   return (
@@ -101,7 +102,7 @@ export default function StoreScreen() {
           <Button label={ar.store.chat} icon="chatbubble-ellipses" variant="outline" style={{ flex: 1 }} onPress={chat} />
         </View>
       )}
-      {mine && <Button label="لوحة المتجر" icon="storefront-outline" variant="outline" style={{ marginTop: space(4) }} onPress={() => router.push('/seller')} />}
+      {mine && !STORE_EDITION && <Button label="لوحة المتجر" icon="storefront-outline" variant="outline" style={{ marginTop: space(4) }} onPress={() => router.push('/seller')} />}
 
       {error && <Label size={14} color={colors.danger} align="center" style={{ marginTop: space(3) }}>{error}</Label>}
       <SectionTitle title={ar.store.listings} />
