@@ -41,10 +41,10 @@ export default function MoreScreen() {
             <Label size={12} color={colors.muted}>{`عضو منذ ${year}`}</Label>
             {hasStore && <Pill tone="gold" icon="storefront">صاحب متجر</Pill>}
           </View>
-          <View style={{ alignItems: 'center' }}>
+          {!STORE_EDITION && <View style={{ alignItems: 'center' }}>
             <Num size={18} color={colors.gold}>{money(wallet.available)}</Num>
             <Label size={11} color={colors.muted}>{ar.home.myBalance}</Label>
-          </View>
+          </View>}
         </Card>
       )}
 
