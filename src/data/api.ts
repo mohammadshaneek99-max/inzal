@@ -1,3 +1,4 @@
+import { sectionOnIos } from '../lib/edition';
 // Live data access. Every function falls back to the demo data when the app has no
 // database keys (web previews), so screens work the same in both modes.
 import { isLive, supabase } from '../lib/supabase';
@@ -191,6 +192,8 @@ export type ListingCardData = {
   id: string; title: string; price: number; image: Img; href: string;
   storeName: string; storeVerified: boolean; rating: number; reviews: number;
   instant: boolean; endsAt: string | null;
+  /** The section's slug, when the query read it. */
+  section?: string | null;
   /** Jordanian ID check approved («موثق بالهوية»). */
   storeIdVerified?: boolean;
   /** Account listings: an admin verified the seller owns the game account («ملكية موثّقة»). */
@@ -2200,7 +2203,7 @@ function toCard(l: Record<string, any>): ListingCardData {
     id: l.id, title: l.title, price: Number(l.price_usdt), image: mediaUrl(l.cover_path, l.category?.slug),
     href: `/listing/${l.id}`, storeName: l.store?.name ?? '', storeVerified: l.store?.tier !== 'new',
     rating: Number(l.store?.rating_weighted ?? 0), reviews: l.store?.reviews_count ?? 0,
-    instant: isInstantDelivery(l.delivery_method, l.delivery_eta_minutes), endsAt: null,
+    instant: isInstantDelivery(l.delivery_method, l.delivery_eta_minutes), endsAt: null, section: l.category?.slug ?? null,
     storeIdVerified: !!l.store?.id_verified, ownershipVerified: !!l.ownership_verified, pick: !!l.admin_pick,
     account: accountSummary(Array.isArray(l.specs) ? l.specs[0] : l.specs),
   };
@@ -2226,7 +2229,7 @@ export async function fetchSuggestions(q: string, category?: string | null): Pro
   }
   const { data, error } = await db().rpc('search_suggest', { p_q: term, p_category: category ?? null });
   if (error) return [];
-  return (data ?? []) as Suggestion[];
+  return ((data ?? []) as Suggestion[]).filter((x) => x.kind === 'store' || sectionOnIos(x.ref));
 }
 
 /** Search across every section (Arabic-aware: أ/ا، ة/ه، «ال»). Closed sections never show. */
@@ -2241,7 +2244,7 @@ export async function searchAll(q: string, offset = 0, limit = 20): Promise<List
   const { data, error } = await db().from('listings').select(CARD_COLS).in('id', order);
   if (error) throw error;
   const byId = new Map((data ?? []).map((l) => [l.id as string, l]));
-  return order.map((id) => byId.get(id)).filter(Boolean).map((l) => toCard(l as Record<string, any>));
+  return order.map((id) => byId.get(id)).filter(Boolean).map((l) => toCard(l as Record<string, any>)).filter((c) => sectionOnIos(c.section));
 }
 
 export async function fetchStoreListings(storeId: string, offset = 0, limit = 20): Promise<ListingCardData[]> {
@@ -2249,7 +2252,7 @@ export async function fetchStoreListings(storeId: string, offset = 0, limit = 20
   const { data, error } = await db().from('listings').select(CARD_COLS)
     .eq('store_id', storeId).eq('status', 'active').order('published_at', { ascending: false }).range(offset, offset + limit - 1);
   if (error) throw error;
-  return (data ?? []).map(toCard);
+  return (data ?? []).map(toCard).filter((c) => sectionOnIos(c.section));
 }
 
 export async function fetchFavorites(userId: string | undefined, offset = 0, limit = 20): Promise<ListingCardData[]> {
@@ -2257,7 +2260,7 @@ export async function fetchFavorites(userId: string | undefined, offset = 0, lim
   const { data, error } = await db().from('favorites').select(`created_at, listing:listings!inner(${CARD_COLS})`)
     .eq('user_id', userId).order('created_at', { ascending: false }).range(offset, offset + limit - 1);
   if (error) throw error;
-  return (data ?? []).map((f: Record<string, any>) => toCard(f.listing));
+  return (data ?? []).map((f: Record<string, any>) => toCard(f.listing)).filter((c) => sectionOnIos(c.section));
 }
 export async function isFavorite(userId: string | undefined, listingId: string): Promise<boolean> {
   if (!userId || !isLive) return false;

@@ -14,3 +14,13 @@ export const tradeOnlyRoutes = [
 ];
 export const isTradeOnlyPath = (path: string) =>
   tradeOnlyRoutes.some((r) => path === r || path.startsWith(`${r}/`));
+
+/**
+ * Sections the iPhone app shows: cosmetic items (cars, X-suits, Metro gear). UC is a currency,
+ * accounts are sold against PUBG's terms, and rank or popularity pushing and the services
+ * section manipulate standing in another service (App Store 3.2.2(vii)), so those stay off iOS.
+ * A section the admin adds later stays off iOS too until it is listed here in a new build.
+ */
+export const iosSections = ['cars', 'xsuits', 'x-suits', 'metro'];
+export const sectionOnIos = (keyOrSlug: string | null | undefined) =>
+  !STORE_EDITION || (!!keyOrSlug && iosSections.includes(keyOrSlug));

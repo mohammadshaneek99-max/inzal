@@ -30,7 +30,7 @@ import { useCart } from '../../src/lib/cart';
 import { popularityTypeLabel, subOptionLabel } from '../../src/data/filters';
 import { subLabel } from '../../src/data/sections';
 import { SkeletonDetail } from '../../src/components/Skeleton';
-import { STORE_EDITION } from '../../src/lib/edition';
+import { STORE_EDITION, sectionOnIos } from '../../src/lib/edition';
 import { TraitChips, TraitStars, VariantTag } from '../../src/components/metro/MetroBits';
 import { rarityInfo, stashFields, type MetroStash } from '../../src/data/metro';
 import { daysAr, shortDuration } from '../../src/lib/arabic';
@@ -291,10 +291,10 @@ function ListingScreen() {
     }
   };
 
-  if (!l) {
+  if (!l || !sectionOnIos(l.categorySlug)) {
     return (
       <Screen><ScreenHeader title="" />
-        {loading ? <SkeletonDetail /> : <EmptyState text="هذا المنتج غير متوفر: ربما بِيع أو حذفه البائع." icon="cube-outline" action="تصفّح الأقسام" onAction={() => router.replace('/')} />}
+        {loading && !l ? <SkeletonDetail /> : <EmptyState text="هذا المنتج غير متوفر: ربما بِيع أو حذفه البائع." icon="cube-outline" action="تصفّح الأقسام" onAction={() => router.replace('/')} />}
       </Screen>
     );
   }

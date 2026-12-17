@@ -1,4 +1,4 @@
-import { STORE_EDITION } from '../../src/lib/edition';
+import { STORE_EDITION, sectionOnIos } from '../../src/lib/edition';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -188,7 +188,7 @@ export default function CategoryScreen() {
   const { data: list, loading } = useSections();
   const k = sectionKeyFor(slug) ?? (list.some((x) => x.slug === slug) ? slug : null);
   if (!k && loading) return <Screen><ScreenHeader title="" /></Screen>;
-  if (!k) {
+  if (!k || !sectionOnIos(k)) {
     return <Screen><ScreenHeader title="" /><EmptyState text="القسم غير موجود" icon="help-circle-outline" /></Screen>;
   }
   // Keyed so switching category resets the filters.

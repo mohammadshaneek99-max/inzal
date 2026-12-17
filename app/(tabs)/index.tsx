@@ -21,7 +21,7 @@ import { colors, radius, space } from '../../src/theme';
 import { useCurrency } from '../../src/lib/currency';
 import { useNotifications } from '../../src/lib/notifications';
 import { useCart } from '../../src/lib/cart';
-import { STORE_EDITION } from '../../src/lib/edition';
+import { STORE_EDITION, sectionOnIos } from '../../src/lib/edition';
 import { dirIcon } from '../../src/lib/rtl';
 
 function CategoryTile({ s, columns }: { s: Section; columns: 3 | 4 }) {
@@ -51,7 +51,7 @@ export default function Home() {
   useFocusEffect(useCallback(() => { if (session) reloadWallet(); }, [session, reloadWallet]));
   // Sections the admin closed or took off the home screen don't show (unknown = shown).
   const { data: sectionList, reload: reloadSections } = useSections();
-  const tiles = sectionList.filter((s) => s.onHome);
+  const tiles = sectionList.filter((s) => s.onHome && sectionOnIos(s.key));
   const [search, setSearch] = useState('');
   const { data: layout, reload: reloadLayout } = useQuery(fetchHomeLayout, defaultHomeLayout, [], { key: 'home:layout', disk: true });
   const showBalance = !isLive || !!session;
