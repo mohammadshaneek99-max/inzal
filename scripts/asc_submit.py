@@ -77,13 +77,22 @@ def inspect():
     app = app_id()
     print('app', app)
     newest_build(app)
+    for n in ('131', '132'):
+        found = call('GET', '/builds', params={'filter[app]': app, 'filter[version]': n})['data']
+        print('lookup build', n, [(b['attributes']['processingState'], b['attributes']['uploadedDate']) for b in found])
+    infos = call('GET', f'/apps/{app}/appInfos')['data']
+    for info in infos:
+        for l in call('GET', f"/appInfos/{info['id']}/appInfoLocalizations")['data']:
+            a = l['attributes']
+            print('appinfo', info['attributes'].get('appStoreState') or info['attributes'].get('state'), a['locale'], '| name:', a.get('name'), '| subtitle:', a.get('subtitle'))
     v = editable_version(app)
     vid = v['id']
     b = call('GET', f'/appStoreVersions/{vid}/build')['data']
     print('attached build', b and b['attributes']['version'])
     for loc in call('GET', f'/appStoreVersions/{vid}/appStoreVersionLocalizations')['data']:
         a = loc['attributes']
-        print('loc', a['locale'], '| desc:', (a.get('description') or '')[:200].replace('\n', ' '))
+        print('loc', a['locale'], '| desc:', (a.get('description') or '').replace('\n', ' / '))
+        print('   keywords:', a.get('keywords'), '| promo:', a.get('promotionalText'), '| whatsNew:', a.get('whatsNew'))
         for s in call('GET', f"/appStoreVersionLocalizations/{loc['id']}/appScreenshotSets")['data']:
             shots = call('GET', f"/appScreenshotSets/{s['id']}/appScreenshots")['data']
             print('  set', s['attributes']['screenshotDisplayType'], len(shots),
