@@ -231,4 +231,36 @@ def diag():
             print('  privacy url', l['attributes'].get('privacyPolicyUrl'))
 
 
-{'diag': diag, 'inspect': inspect, 'apply': apply, 'shots': shots, 'submit': submit}[sys.argv[1]]()
+def fresh_submit():
+    """Cancels the old rejected submission and submits the version in a new one."""
+    app = app_id()
+    vid = editable_version(app)['id']
+    subs = call('GET', '/reviewSubmissions', params={'filter[app]': app, 'filter[platform]': 'IOS', 'limit': 10})['data']
+    for s_ in subs:
+        if s_['attributes'].get('state') == 'UNRESOLVED_ISSUES':
+            call('PATCH', f"/reviewSubmissions/{s_['id']}", {'data': {'type': 'reviewSubmissions', 'id': s_['id'], 'attributes': {'canceled': True}}})
+            print('canceled old submission', s_['id'])
+    for _ in range(20):
+        subs = call('GET', '/reviewSubmissions', params={'filter[app]': app, 'filter[platform]': 'IOS', 'limit': 10})['data']
+        busy = [x for x in subs if x['attributes'].get('state') in ('CANCELING',)]
+        if not busy:
+            break
+        time.sleep(10)
+    for x in subs:
+        print('submission', x['id'], x['attributes'].get('state'))
+    sid = next((x['id'] for x in subs if x['attributes'].get('state') == 'READY_FOR_REVIEW'), None)
+    if sid is None:
+        sid = call('POST', '/reviewSubmissions', {'data': {'type': 'reviewSubmissions', 'attributes': {'platform': 'IOS'},
+                   'relationships': {'app': {'data': {'type': 'apps', 'id': app}}}}})['data']['id']
+        print('new submission', sid)
+    items = call('GET', f'/reviewSubmissions/{sid}/items', params={'include': 'appStoreVersion'})['data']
+    if not any((((it.get('relationships') or {}).get('appStoreVersion') or {}).get('data') or {}).get('id') == vid for it in items):
+        call('POST', '/reviewSubmissionItems', {'data': {'type': 'reviewSubmissionItems', 'relationships': {
+            'reviewSubmission': {'data': {'type': 'reviewSubmissions', 'id': sid}},
+            'appStoreVersion': {'data': {'type': 'appStoreVersions', 'id': vid}}}}})
+        print('item added')
+    r = call('PATCH', f'/reviewSubmissions/{sid}', {'data': {'type': 'reviewSubmissions', 'id': sid, 'attributes': {'submitted': True}}})
+    print('submitted', sid, r['data']['attributes'].get('state'))
+
+
+{'fresh': fresh_submit, 'diag': diag, 'inspect': inspect, 'apply': apply, 'shots': shots, 'submit': submit}[sys.argv[1]]()
