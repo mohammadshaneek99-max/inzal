@@ -203,4 +203,32 @@ def submit():
     print('submitted', sid, r['data']['attributes'].get('state'))
 
 
-{'inspect': inspect, 'apply': apply, 'shots': shots, 'submit': submit}[sys.argv[1]]()
+def diag():
+    app = app_id()
+    a = call('GET', f'/apps/{app}')['data']['attributes']
+    print('app attrs', {k: a.get(k) for k in ('contentRightsDeclaration', 'primaryLocale', 'isOrEverWasMadeForKids')})
+    v = editable_version(app)
+    vid = v['id']
+    print('version attrs', {k: v['attributes'].get(k) for k in ('copyright', 'releaseType', 'usesIdfa', 'downloadable', 'reviewType')})
+    b = call('GET', f'/appStoreVersions/{vid}/build')['data']
+    print('build attrs', {k: b['attributes'].get(k) for k in ('version', 'processingState', 'usesNonExemptEncryption', 'expired', 'buildAudienceType')})
+    for loc in call('GET', f'/appStoreVersions/{vid}/appStoreVersionLocalizations')['data']:
+        la = loc['attributes']
+        print('loc', la['locale'], {k: (la.get(k) or '')[:60] for k in ('supportUrl', 'marketingUrl')})
+        for st in call('GET', f"/appStoreVersionLocalizations/{loc['id']}/appScreenshotSets")['data']:
+            for x in call('GET', f"/appScreenshotSets/{st['id']}/appScreenshots")['data']:
+                print('  shot', st['attributes']['screenshotDisplayType'], x['attributes'].get('fileName'),
+                      (x['attributes'].get('assetDeliveryState') or {}).get('state'), (x['attributes'].get('assetDeliveryState') or {}).get('errors'))
+    for info in call('GET', f'/apps/{app}/appInfos')['data']:
+        ia = info['attributes']
+        print('appinfo', {k: ia.get(k) for k in ('appStoreState', 'state', 'appStoreAgeRating', 'kidsAgeBand')})
+        pc = call('GET', f"/appInfos/{info['id']}/primaryCategory", ok=(200, 404))
+        print('  primary category', (pc.get('data') or {}).get('id'))
+        ar = call('GET', f"/appInfos/{info['id']}/ageRatingDeclaration", ok=(200, 404))
+        if ar.get('data'):
+            print('  age rating nulls', [k for k, val in ar['data']['attributes'].items() if val is None])
+        for l in call('GET', f"/appInfos/{info['id']}/appInfoLocalizations")['data']:
+            print('  privacy url', l['attributes'].get('privacyPolicyUrl'))
+
+
+{'diag': diag, 'inspect': inspect, 'apply': apply, 'shots': shots, 'submit': submit}[sys.argv[1]]()
