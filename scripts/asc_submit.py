@@ -188,11 +188,12 @@ def submit():
         open_sub = call('POST', '/reviewSubmissions', {'data': {'type': 'reviewSubmissions', 'attributes': {'platform': 'IOS'},
                         'relationships': {'app': {'data': {'type': 'apps', 'id': app}}}}})['data']
     sid = open_sub['id']
-    items = call('GET', f'/reviewSubmissions/{sid}/items')['data']
+    items = call('GET', f'/reviewSubmissions/{sid}/items', params={'include': 'appStoreVersion'})['data']
     has = False
     for it in items:
-        rel = call('GET', f"/reviewSubmissionItems/{it['id']}/appStoreVersion", ok=(200, 404))
-        if (rel.get('data') or {}).get('id') == vid:
+        ver = ((it.get('relationships') or {}).get('appStoreVersion') or {}).get('data') or {}
+        print('item', it['id'], it['attributes'].get('state'), ver.get('id'))
+        if ver.get('id') == vid:
             has = True
     if not has:
         call('POST', '/reviewSubmissionItems', {'data': {'type': 'reviewSubmissionItems', 'relationships': {
