@@ -1,0 +1,180 @@
+"""App Store Connect helper for the 1.0 resubmission, run from GitHub Actions.
+
+Modes (first argument):
+  inspect  read-only: prints the app, the latest builds, the 1.0 version, its texts, the review
+           notes (never the demo password), screenshot sets and open review submissions.
+  apply    attaches the newest valid build to the editable version and writes the description and
+           review notes from docs/appstore_submission_v1.0.md. Demo sign-in details are left as
+           they are.
+  shots    replaces the screenshots of each existing iPhone display type with the PNGs in
+           store-shots/<display type>/ (sorted by name).
+  submit   adds the version to a review submission and submits it.
+
+The API key is read from AuthKey_<id>.p8 in $KEY_DIR; it is never printed.
+"""
+import hashlib, json, os, re, sys, time
+import jwt, requests
+
+API = 'https://api.appstoreconnect.apple.com/v1'
+BUNDLE = 'jo.shaneek.inzal'
+KEY_ID, ISSUER = os.environ['ASC_KEY_ID'], os.environ['ASC_ISSUER_ID']
+with open(os.path.join(os.environ['KEY_DIR'], f'AuthKey_{KEY_ID}.p8')) as f:
+    KEY = f.read()
+
+
+def token():
+    now = int(time.time())
+    return jwt.encode({'iss': ISSUER, 'iat': now, 'exp': now + 1000, 'aud': 'appstoreconnect-v1'}, KEY,
+                      algorithm='ES256', headers={'kid': KEY_ID, 'typ': 'JWT'})
+
+
+def call(method, path, body=None, params=None, ok=(200, 201, 204)):
+    url = path if path.startswith('http') else API + path
+    r = requests.request(method, url, params=params, json=body,
+                         headers={'Authorization': f'Bearer {token()}', 'Content-Type': 'application/json'})
+    if r.status_code not in ok:
+        sys.exit(f'{method} {path} -> {r.status_code}: {r.text[:1500]}')
+    return r.json() if r.text else {}
+
+
+def notes_and_description():
+    text = open('docs/appstore_submission_v1.0.md', encoding='utf-8').read()
+    notes = text.split('## Notes for Review (App Review Information → Notes)', 1)[1].split('Demo account:', 1)[0].strip()
+    desc = text.split('## Description (English)', 1)[1].split('## What', 1)[0].strip()
+    return notes, desc
+
+
+def app_id():
+    data = call('GET', '/apps', params={'filter[bundleId]': BUNDLE})['data']
+    if not data:
+        sys.exit('app not found')
+    return data[0]['id']
+
+
+def editable_version(app):
+    vs = call('GET', f'/apps/{app}/appStoreVersions', params={'filter[platform]': 'IOS', 'limit': 10})['data']
+    for v in vs:
+        print('version', v['attributes']['versionString'], v['attributes']['appStoreState'], v['id'])
+    editable = [v for v in vs if v['attributes']['appStoreState'] in (
+        'PREPARE_FOR_SUBMISSION', 'REJECTED', 'DEVELOPER_REJECTED', 'METADATA_REJECTED', 'INVALID_BINARY')]
+    if not editable:
+        sys.exit('no editable version')
+    return editable[0]
+
+
+def newest_build(app):
+    bs = call('GET', '/builds', params={'filter[app]': app, 'sort': '-uploadedDate', 'limit': 5})['data']
+    for b in bs:
+        a = b['attributes']
+        print('build', a['version'], a['processingState'], a['uploadedDate'], 'expired' if a.get('expired') else '')
+    valid = [b for b in bs if b['attributes']['processingState'] == 'VALID' and not b['attributes'].get('expired')]
+    if not valid:
+        sys.exit('no valid build')
+    return valid[0]
+
+
+def inspect():
+    app = app_id()
+    print('app', app)
+    newest_build(app)
+    v = editable_version(app)
+    vid = v['id']
+    b = call('GET', f'/appStoreVersions/{vid}/build')['data']
+    print('attached build', b and b['attributes']['version'])
+    for loc in call('GET', f'/appStoreVersions/{vid}/appStoreVersionLocalizations')['data']:
+        a = loc['attributes']
+        print('loc', a['locale'], '| desc:', (a.get('description') or '')[:200].replace('\n', ' '))
+        for s in call('GET', f"/appStoreVersionLocalizations/{loc['id']}/appScreenshotSets")['data']:
+            shots = call('GET', f"/appScreenshotSets/{s['id']}/appScreenshots")['data']
+            print('  set', s['attributes']['screenshotDisplayType'], len(shots),
+                  [x['attributes'].get('imageAsset', {}) and (x['attributes']['imageAsset'].get('width'), x['attributes']['imageAsset'].get('height')) for x in shots][:2])
+    rd = call('GET', f'/appStoreVersions/{vid}/appStoreReviewDetail', ok=(200, 404))
+    if rd.get('data'):
+        a = rd['data']['attributes']
+        print('review: demo required', a.get('demoAccountRequired'), '| demo user set', bool(a.get('demoAccountName')),
+              '| password set', bool(a.get('demoAccountPassword')), '| notes:', (a.get('notes') or '')[:300].replace('\n', ' '))
+    subs = call('GET', '/reviewSubmissions', params={'filter[app]': app, 'filter[platform]': 'IOS', 'limit': 10})['data']
+    for s in subs:
+        print('submission', s['id'], s['attributes'].get('state'), s['attributes'].get('submittedDate'))
+
+
+def apply():
+    app = app_id()
+    build = newest_build(app)
+    v = editable_version(app)
+    vid = v['id']
+    call('PATCH', f'/appStoreVersions/{vid}/relationships/build', {'data': {'type': 'builds', 'id': build['id']}})
+    print('attached build', build['attributes']['version'])
+    notes, desc = notes_and_description()
+    for loc in call('GET', f'/appStoreVersions/{vid}/appStoreVersionLocalizations')['data']:
+        if loc['attributes']['locale'].startswith('en'):
+            call('PATCH', f"/appStoreVersionLocalizations/{loc['id']}",
+                 {'data': {'type': 'appStoreVersionLocalizations', 'id': loc['id'], 'attributes': {'description': desc}}})
+            print('description updated', loc['attributes']['locale'])
+    rd = call('GET', f'/appStoreVersions/{vid}/appStoreReviewDetail', ok=(200, 404))
+    if rd.get('data'):
+        call('PATCH', f"/appStoreReviewDetails/{rd['data']['id']}",
+             {'data': {'type': 'appStoreReviewDetails', 'id': rd['data']['id'], 'attributes': {'notes': notes}}})
+        print('review notes updated')
+    else:
+        sys.exit('no review details yet: fill the demo account in App Store Connect first')
+
+
+def upload_shot(set_id, path):
+    data = open(path, 'rb').read()
+    r = call('POST', '/appScreenshots', {'data': {'type': 'appScreenshots', 'attributes': {
+        'fileName': os.path.basename(path), 'fileSize': len(data)},
+        'relationships': {'appScreenshotSet': {'data': {'type': 'appScreenshotSets', 'id': set_id}}}}})['data']
+    for op in r['attributes']['uploadOperations']:
+        part = data[op['offset']:op['offset'] + op['length']]
+        h = {x['name']: x['value'] for x in op.get('requestHeaders', [])}
+        resp = requests.request(op['method'], op['url'], data=part, headers=h)
+        if resp.status_code >= 300:
+            sys.exit(f'upload failed {resp.status_code}')
+    call('PATCH', f"/appScreenshots/{r['id']}", {'data': {'type': 'appScreenshots', 'id': r['id'], 'attributes': {
+        'uploaded': True, 'sourceFileChecksum': hashlib.md5(data).hexdigest()}}})
+    print('  uploaded', os.path.basename(path))
+
+
+def shots():
+    app = app_id()
+    vid = editable_version(app)['id']
+    for loc in call('GET', f'/appStoreVersions/{vid}/appStoreVersionLocalizations')['data']:
+        for s in call('GET', f"/appStoreVersionLocalizations/{loc['id']}/appScreenshotSets")['data']:
+            kind = s['attributes']['screenshotDisplayType']
+            folder = os.path.join('store-shots', kind)
+            if not os.path.isdir(folder):
+                print('skip', loc['attributes']['locale'], kind, '(no new images)')
+                continue
+            for old in call('GET', f"/appScreenshotSets/{s['id']}/appScreenshots")['data']:
+                call('DELETE', f"/appScreenshots/{old['id']}")
+            print('replacing', loc['attributes']['locale'], kind)
+            for name in sorted(os.listdir(folder)):
+                if name.endswith('.png'):
+                    upload_shot(s['id'], os.path.join(folder, name))
+
+
+def submit():
+    app = app_id()
+    vid = editable_version(app)['id']
+    subs = call('GET', '/reviewSubmissions', params={'filter[app]': app, 'filter[platform]': 'IOS', 'limit': 10})['data']
+    open_sub = next((s for s in subs if s['attributes'].get('state') in ('READY_FOR_REVIEW', 'UNRESOLVED_ISSUES')), None)
+    if open_sub is None:
+        open_sub = call('POST', '/reviewSubmissions', {'data': {'type': 'reviewSubmissions', 'attributes': {'platform': 'IOS'},
+                        'relationships': {'app': {'data': {'type': 'apps', 'id': app}}}}})['data']
+    sid = open_sub['id']
+    items = call('GET', f'/reviewSubmissions/{sid}/items')['data']
+    has = False
+    for it in items:
+        rel = call('GET', f"/reviewSubmissionItems/{it['id']}/appStoreVersion", ok=(200, 404))
+        if (rel.get('data') or {}).get('id') == vid:
+            has = True
+    if not has:
+        call('POST', '/reviewSubmissionItems', {'data': {'type': 'reviewSubmissionItems', 'relationships': {
+            'reviewSubmission': {'data': {'type': 'reviewSubmissions', 'id': sid}},
+            'appStoreVersion': {'data': {'type': 'appStoreVersions', 'id': vid}}}}})
+    r = call('PATCH', f'/reviewSubmissions/{sid}', {'data': {'type': 'reviewSubmissions', 'id': sid, 'attributes': {'submitted': True}}})
+    print('submitted', sid, r['data']['attributes'].get('state'))
+
+
+{'inspect': inspect, 'apply': apply, 'shots': shots, 'submit': submit}[sys.argv[1]]()
