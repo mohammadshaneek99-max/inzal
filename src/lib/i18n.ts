@@ -3,6 +3,7 @@
 // is matched against the dictionary's patterns, where {0}, {1}… stand for those parts.
 import { en } from '../i18n/en';
 import { isEn } from './lang';
+import { STORE_EDITION } from './edition';
 
 const ARABIC = /[؀-ۿ]/;
 const exact = new Map<string, string>();
@@ -90,8 +91,19 @@ function trimmed(core: string, depth: number): string | null {
   return lead + hit + end.replace(/،/g, ',').replace(/؟/g, '?');
 }
 
+/**
+ * The App Store edition names no game publisher's brand anywhere it draws text (App Store 5.2):
+ * «ببجي» reads «اللعبة» and «PUBG» reads «game», including in what stores write.
+ */
+export const unbranded = (s: string) => s.replace(/ببجي(\s+موبايل)?/g, 'اللعبة').replace(/PUBG(\s+MOBILE|\s+Mobile)?/g, 'game');
+
 /** The text in the app's language. Arabic is returned as it is. */
 export function translate(s: string, depth = 0): string {
+  const out = translateText(s, depth);
+  return STORE_EDITION && depth === 0 && out ? unbranded(out) : out;
+}
+
+function translateText(s: string, depth: number): string {
   if (!isEn || !s || !ARABIC.test(s)) return s;
   const cached = cache.get(s);
   if (cached !== undefined) return cached;

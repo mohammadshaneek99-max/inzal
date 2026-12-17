@@ -237,7 +237,7 @@ def fresh_submit():
     vid = editable_version(app)['id']
     subs = call('GET', '/reviewSubmissions', params={'filter[app]': app, 'filter[platform]': 'IOS', 'limit': 10})['data']
     for s_ in subs:
-        if s_['attributes'].get('state') == 'UNRESOLVED_ISSUES':
+        if s_['attributes'].get('state') in ('UNRESOLVED_ISSUES', 'WAITING_FOR_REVIEW'):
             call('PATCH', f"/reviewSubmissions/{s_['id']}", {'data': {'type': 'reviewSubmissions', 'id': s_['id'], 'attributes': {'canceled': True}}})
             print('canceled old submission', s_['id'])
     for _ in range(20):
@@ -263,4 +263,15 @@ def fresh_submit():
     print('submitted', sid, r['data']['attributes'].get('state'))
 
 
-{'fresh': fresh_submit, 'diag': diag, 'inspect': inspect, 'apply': apply, 'shots': shots, 'submit': submit}[sys.argv[1]]()
+def cancel():
+    """Takes the version out of the review queue so a newer build can replace it."""
+    app = app_id()
+    for s_ in call('GET', '/reviewSubmissions', params={'filter[app]': app, 'filter[platform]': 'IOS', 'limit': 10})['data']:
+        if s_['attributes'].get('state') in ('WAITING_FOR_REVIEW', 'UNRESOLVED_ISSUES'):
+            call('PATCH', f"/reviewSubmissions/{s_['id']}", {'data': {'type': 'reviewSubmissions', 'id': s_['id'], 'attributes': {'canceled': True}}})
+            print('canceled', s_['id'])
+    time.sleep(20)
+    editable_version(app)
+
+
+{'cancel': cancel, 'fresh': fresh_submit, 'diag': diag, 'inspect': inspect, 'apply': apply, 'shots': shots, 'submit': submit}[sys.argv[1]]()

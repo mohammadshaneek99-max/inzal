@@ -3,7 +3,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 import { isLive, supabase } from './supabase';
-import { addTranslations, translate } from './i18n';
+import { addTranslations, translate, unbranded } from './i18n';
+import { STORE_EDITION } from './edition';
 import { isEn } from './lang';
 
 export type TextOverride = { id: string; from: string; to: string; whole: boolean };
@@ -24,6 +25,11 @@ function apply(list: TextOverride[]) {
 
 /** The text as the admin wants it shown. */
 export function t(s: string): string {
+  const out = reworded(s);
+  return STORE_EDITION && !isEn ? unbranded(out) : out;
+}
+
+function reworded(s: string): string {
   // The admin's replacements are Arabic wording; in English the dictionary decides.
   if (isEn) return translate(s);
   if (!whole.size && !words.length) return s;

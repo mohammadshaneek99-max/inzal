@@ -92,6 +92,7 @@ export default function MoreScreen() {
         <Label size={12} color={colors.muted}>يُعاد فتح التطبيق باللغة التي تختارها.</Label>
       </Card>
 
+      {!STORE_EDITION && <>
       <Label size={13} color={colors.muted} style={styles.title}>عملة العرض</Label>
       <Card style={[styles.group, { gap: space(2), paddingVertical: space(3) }]}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
@@ -99,6 +100,7 @@ export default function MoreScreen() {
         </View>
         <Label size={12} color={colors.muted}>للعرض فقط: الرصيد والدفع بالدولار دائماً</Label>
       </Card>
+      </>}
 
       <Label size={13} color={colors.muted} style={styles.title}>المساعدة</Label>
       <Card style={styles.group}>

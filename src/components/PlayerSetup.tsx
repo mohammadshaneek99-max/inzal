@@ -1,3 +1,4 @@
+import { STORE_EDITION } from '../lib/edition';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -22,7 +23,8 @@ export function PlayerGate({ children }: { children: ReactNode }) {
   const [state, setState] = useState<'checking' | 'needed' | 'ok'>('checking');
 
   useEffect(() => {
-    if (!uid || !isLive) { setState('ok'); return; }
+    // The App Store edition has no trading, so nobody needs a game identity to use it.
+    if (STORE_EDITION || !uid || !isLive) { setState('ok'); return; }
     let alive = true;
     setState('checking');
     fetchMyPlayerIdentity()
