@@ -1,3 +1,4 @@
+import { STORE_EDITION } from '../lib/edition';
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -94,13 +95,14 @@ export function FilterSheet({ visible, value, accounts, onApply, onClose }: {
         </View>
 
         <ScrollView contentContainerStyle={{ gap: space(5), paddingBottom: space(4) }} keyboardShouldPersistTaps="handled">
-          <Section title={`السعر ${unit}`}>
+          {!STORE_EDITION && <Section title={`السعر ${unit}`}>
             <View style={styles.two}>
               <View style={{ flex: 1 }}><Field placeholder="من" keyboardType="decimal-pad" value={text.priceMin} onChangeText={(v) => setText((t) => ({ ...t, priceMin: v }))} accessibilityLabel="أقل سعر" /></View>
               <View style={{ flex: 1 }}><Field placeholder="إلى" keyboardType="decimal-pad" value={text.priceMax} onChangeText={(v) => setText((t) => ({ ...t, priceMax: v }))} accessibilityLabel="أعلى سعر" /></View>
             </View>
-          </Section>
+          </Section>}
 
+          {!STORE_EDITION && <>
           <Section title="التسليم">
             <View style={styles.wrap}>
               <Chip label="الكل" active={!f.instant} onPress={() => set({ instant: false })} />
@@ -111,6 +113,7 @@ export function FilterSheet({ visible, value, accounts, onApply, onClose }: {
           <Section title="الضمان">
             <Steps value={f.warrantyMin} steps={warrantySteps} suffix="يوم" onChange={(v) => set({ warrantyMin: v })} />
           </Section>
+          </>}
 
           {accounts && <>
             <Section title="مستوى المجموعات">

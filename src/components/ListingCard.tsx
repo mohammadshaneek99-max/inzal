@@ -1,3 +1,4 @@
+import { STORE_EDITION } from '../lib/edition';
 import { storeBadgeNames, type StoreBadge } from '../data/api';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
@@ -14,7 +15,7 @@ import { Card, Label, Num, Tap, VerifiedBadge, money } from './ui';
 /** Live "ينتهي خلال" countdown. Renders nothing once the time is up or with no end time. */
 export function Countdown({ endsAt, compact }: { endsAt: string | null; compact?: boolean }) {
   const left = useCountdown(endsAt);
-  if (!endsAt || left <= 0) return null;
+  if (STORE_EDITION || !endsAt || left <= 0) return null;
   return (
     <View style={[styles.timer, compact && styles.timerCompact]} accessibilityLabel={`ينتهي العرض خلال ${formatCountdown(left)}`}>
       <Ionicons name="time-outline" size={compact ? 12 : 14} color={colors.warn} />
@@ -24,6 +25,7 @@ export function Countdown({ endsAt, compact }: { endsAt: string | null; compact?
 }
 
 export function DeliveryTag({ instant }: { instant: boolean }) {
+  if (STORE_EDITION) return null;
   const c = instant ? colors.success : colors.icon;
   return (
     <View style={[styles.tag, { backgroundColor: instant ? colors.successSoft : colors.primarySoft }]}>
@@ -106,7 +108,7 @@ export function ListingCard({ item, width = 172, subtitle, extra }: { item: List
   useCurrency();
   return (
     <Tap style={{ width }} scaleTo={0.96}
-      label={`${item.title}، ${money(item.price)}، ${item.storeName}${item.instant ? '، تسليم فوري' : ''}`}
+      label={`${item.title}${STORE_EDITION ? '' : `، ${money(item.price)}`}، ${item.storeName}${!STORE_EDITION && item.instant ? '، تسليم فوري' : ''}`}
       onPress={() => router.push(item.href as never)}>
         <Card style={styles.card}>
           <View>
@@ -142,7 +144,7 @@ export function ListingCard({ item, width = 172, subtitle, extra }: { item: List
               <DeliveryTag instant={item.instant} />
               <StockTag left={item.stockLeft} />
             </View>
-            <Num size={16} color={colors.gold}>{money(item.price)}</Num>
+            {!STORE_EDITION && <Num size={16} color={colors.gold}>{money(item.price)}</Num>}
           </View>
         </Card>
     </Tap>

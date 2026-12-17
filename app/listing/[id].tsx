@@ -388,7 +388,7 @@ function ListingScreen() {
             <Ionicons name={faved ? 'heart' : 'heart-outline'} size={26} color={faved ? colors.danger : colors.textSoft} />
           </Pressable>
         </View>
-        <Num size={26} color={colors.gold}>{money(l.price)}</Num>
+        {!STORE_EDITION && <Num size={26} color={colors.gold}>{money(l.price)}</Num>}
         <View style={styles.tags}>
           {l.pick && <Pill tone="primary" icon="thumbs-up">موصى به من إنزال</Pill>}
           {l.ownershipVerified && <Pill tone="gold" icon="shield-checkmark">ملكية موثّقة</Pill>}
@@ -396,9 +396,11 @@ function ListingScreen() {
           {l.subcategory && <Pill icon="pricetag">{subLabel(l.subcategory) ?? popularityTypeLabel(l.subcategory) ?? ''}</Pill>}
           {subOptionLabel(l.subcategory, l.subOption) && <Pill tone="gold" icon="trophy">{subOptionLabel(l.subcategory, l.subOption)!}</Pill>}
           <DeliveryTag instant={l.instant} />
-          {l.warrantyDays > 0 && <Pill tone="success" icon="shield-checkmark">{`ضمان ${daysAr(l.warrantyDays)}`}</Pill>}
-          <Pill icon="cube-outline">{deliveryText[l.deliveryMethod] ?? l.deliveryMethod}</Pill>
-          {l.etaMinutes != null && <Pill icon="time-outline">{`خلال ${l.etaMinutes} دقيقة`}</Pill>}
+          {!STORE_EDITION && <>
+            {l.warrantyDays > 0 && <Pill tone="success" icon="shield-checkmark">{`ضمان ${daysAr(l.warrantyDays)}`}</Pill>}
+            <Pill icon="cube-outline">{deliveryText[l.deliveryMethod] ?? l.deliveryMethod}</Pill>
+            {l.etaMinutes != null && <Pill icon="time-outline">{`خلال ${l.etaMinutes} دقيقة`}</Pill>}
+          </>}
         </View>
       </View>
 

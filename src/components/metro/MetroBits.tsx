@@ -1,3 +1,4 @@
+import { STORE_EDITION } from '../../lib/edition';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -80,7 +81,7 @@ export function MetroCard({ item, width = '100%' }: { item: CatalogItem; width?:
   const pic = metroImage(m?.key, m?.variant) ?? item.image;
   const stash = m?.stash ?? null;
   return (
-    <Pressable accessibilityRole="link" accessibilityLabel={`${item.title}، ${money(item.price)}`}
+    <Pressable accessibilityRole="link" accessibilityLabel={STORE_EDITION ? item.title : `${item.title}، ${money(item.price)}`}
       onPress={() => router.push(item.href as never)} style={({ pressed }) => [{ width }, pressed && { opacity: 0.85 }]}>
       <View style={styles.card}>
         <View style={[styles.tile, { borderBottomColor: rarityInfo[rarity].color }]}>
@@ -98,7 +99,7 @@ export function MetroCard({ item, width = '100%' }: { item: CatalogItem; width?:
             <Label size={11} color={colors.muted} numberOfLines={1} style={{ flexShrink: 1 }}>{item.storeName}</Label>
             {item.storeVerified && <VerifiedBadge size={12} />}
           </View>
-          <Num size={17} color={colors.gold}>{money(item.price)}</Num>
+          {!STORE_EDITION && <Num size={17} color={colors.gold}>{money(item.price)}</Num>}
         </View>
       </View>
     </Pressable>

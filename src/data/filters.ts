@@ -1,3 +1,4 @@
+import { STORE_EDITION } from '../lib/edition';
 // Catalogue filters: what each of the eight home categories can be filtered by, and how a
 // filter set is sent to the database's search_listings function.
 import type { CategoryKey, Rank } from './mock';
@@ -125,10 +126,11 @@ export function categoryKeyFor(slug: string | undefined): CategoryKey | null {
 
 export const hasAccountFilters = (k: string) => k === 'accounts';
 
-export const sorts: { key: Sort; label: string }[] = [
+// The App Store edition shows no prices, so it has no price sorts either.
+export const sorts: { key: Sort; label: string }[] = ([
   { key: 'new', label: 'الأحدث' }, { key: 'cheap', label: 'الأرخص' },
   { key: 'expensive', label: 'الأغلى' }, { key: 'rating', label: 'الأعلى تقييماً' },
-];
+] as { key: Sort; label: string }[]).filter((s) => !STORE_EDITION || (s.key !== 'cheap' && s.key !== 'expensive'));
 
 export const filterRanks: Rank[] = ['conqueror', 'ace_dominator', 'ace_master', 'ace', 'crown', 'diamond'];
 export const linkLabels: Record<LinkKind, string> = { email: 'بريد إلكتروني', phone: 'هاتف', facebook: 'فيسبوك', twitter: 'تويتر' };

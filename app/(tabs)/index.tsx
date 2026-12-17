@@ -96,7 +96,8 @@ export default function Home() {
       )}
 
           </Fragment>;
-          case 'banners': return <Fragment key="banners">
+          // Banners are written by the admin and may talk about buying; the App Store edition skips them.
+          case 'banners': return STORE_EDITION ? null : <Fragment key="banners">
       <BannerStrip />
 
           </Fragment>;
@@ -139,7 +140,7 @@ export default function Home() {
       </FadeIn>}
 
           </Fragment>;
-          case 'offers': return <Fragment key="offers">
+          case 'offers': return STORE_EDITION ? null : <Fragment key="offers">
       {offers.length === 0 && offersLoading && !(stores.length === 0 && storesLoading) && <View style={{ marginTop: space(6) }}><SkeletonStrip /></View>}
       {offers.length > 0 && <FadeIn>
       <SectionTitle title={ar.home.offers}

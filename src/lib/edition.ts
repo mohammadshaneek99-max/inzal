@@ -10,7 +10,7 @@ export const STORE_EDITION = Platform.OS === 'ios';
 
 /** Screens that only exist for trading; the iOS app sends links to them home. */
 export const tradeOnlyRoutes = [
-  '/cart', '/topup', '/withdraw', '/transactions', '/apply', '/join-store', '/referral', '/uc', '/wallet', '/seller',
+  '/cart', '/topup', '/withdraw', '/transactions', '/apply', '/join-store', '/referral', '/uc', '/wallet', '/seller', '/offers',
 ];
 export const isTradeOnlyPath = (path: string) =>
   tradeOnlyRoutes.some((r) => path === r || path.startsWith(`${r}/`));

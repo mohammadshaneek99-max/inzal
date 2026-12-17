@@ -138,7 +138,7 @@ function WeaponGrid({ items, cls, onPick }: { items: MetroItem[]; cls: WeaponCla
                 </View>
                 <Label size={14} weight="heavy" align="center" numberOfLines={1}>{w.name}</Label>
                 <Label size={11} color={c ? colors.textSoft : colors.muted} align="center">
-                  {c ? `${c.n} عرض • من ${money(c.min)}` : 'لا توجد عروض'}
+                  {c ? (STORE_EDITION ? `${c.n} عرض` : `${c.n} عرض • من ${money(c.min)}`) : 'لا توجد عروض'}
                 </Label>
               </View>
             </Pressable>

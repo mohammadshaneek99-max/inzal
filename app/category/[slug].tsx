@@ -1,3 +1,4 @@
+import { STORE_EDITION } from '../../src/lib/edition';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -131,9 +132,11 @@ function CategoryList({ k }: { k: SectionKey }) {
       {/* Quick toggles; everything else is in the sheet. */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsRow}
         contentContainerStyle={{ gap: space(2), paddingHorizontal: space(4) }}>
-        <Chip label="فوري" icon="flash" active={filters.instant} onPress={() => setFilters((f) => ({ ...f, instant: !f.instant }))} />
-        <Chip label="ضمان 7+ أيام" icon="shield-checkmark-outline" active={filters.warrantyMin === 7}
-          onPress={() => setFilters((f) => ({ ...f, warrantyMin: f.warrantyMin === 7 ? undefined : 7 }))} />
+        {!STORE_EDITION && <>
+          <Chip label="فوري" icon="flash" active={filters.instant} onPress={() => setFilters((f) => ({ ...f, instant: !f.instant }))} />
+          <Chip label="ضمان 7+ أيام" icon="shield-checkmark-outline" active={filters.warrantyMin === 7}
+            onPress={() => setFilters((f) => ({ ...f, warrantyMin: f.warrantyMin === 7 ? undefined : 7 }))} />
+        </>}
         {accounts && <Chip label="مجموعات 87+" icon="albums" active={filters.collectionMin === 87}
           onPress={() => setFilters((f) => ({ ...f, collectionMin: f.collectionMin === 87 ? undefined : 87 }))} />}
         {accounts && <Chip label="ميثيك 300+" icon="diamond" active={filters.mythicMin === 300}
