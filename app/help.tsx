@@ -19,8 +19,15 @@ const faq: { q: string; a: string }[] = [
   { q: 'ماذا يحدث إذا غيّرت وجهة السحب؟', a: 'تُراجَع طلبات السحب يدوياً. وإذا كانت الوجهة جديدة يتحقق فريق الدعم من أنها لصاحب الحساب قبل التحويل، حمايةً لك إن سُرق حسابك.' },
 ];
 
-/** Wallet and payment answers; the App Store edition has no wallet. */
-const tradeFaq = ['هل يمكنني الدفع للبائع مباشرة؟', 'كيف أشحن وأسحب؟', 'ماذا يحدث إذا غيّرت وجهة السحب؟'];
+/** The App Store edition has no buying, wallet or orders, so it has its own questions. */
+const iosFaq: { q: string; a: string }[] = [
+  { q: 'ما هو إنزال؟', a: 'دليل لمتاجر مظاهر ألعاب المعركة الملكية في العالم العربي: تتصفح مجموعات المتاجر الموثّقة، وتقرأ مواصفات كل غرض، وتحفظ ما يعجبك، وتراسل المتجر.' },
+  { q: 'هل يمكنني الشراء من التطبيق؟', a: 'لا. نسخة الآيفون للتصفح والتواصل فقط، ولا تتضمن أي شراء أو دفع أو محفظة.' },
+  { q: 'كيف أتواصل مع متجر؟', a: 'افتح صفحة الغرض أو المتجر واضغط «تواصل مع المتجر» أو «مراسلة».' },
+  { q: 'لماذا تُحجب أرقام الهواتف والروابط في المحادثة؟', a: 'لحمايتك من الاحتيال ومن محاولات استدراجك خارج التطبيق.' },
+  { q: 'كيف أبلّغ عن محتوى أو أحظر شخصاً؟', a: 'في أسفل صفحة الإعلان أو المتجر زر «الإبلاغ»، ومن معلومات المحادثة يمكنك الإبلاغ أو الحظر. يراجع فريق الدعم كل بلاغ.' },
+  { q: 'كيف أحذف حسابي؟', a: 'من «المزيد» ثم «الأمان» ثم «حذف الحساب».' },
+];
 
 export default function HelpScreen() {
   const [open, setOpen] = useState<number | null>(0);
@@ -28,7 +35,7 @@ export default function HelpScreen() {
     <Screen>
       <ScreenHeader title="مركز المساعدة" />
       <View style={{ gap: space(2) }}>
-        {faq.filter((f) => !STORE_EDITION || !tradeFaq.includes(f.q)).map((f, i) => (
+        {(STORE_EDITION ? iosFaq : faq).map((f, i) => (
           <Pressable key={f.q} accessibilityRole="button" accessibilityState={{ expanded: open === i }} onPress={() => setOpen(open === i ? null : i)}>
             <Card style={{ gap: space(2) }}>
               <View style={styles.row}>

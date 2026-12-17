@@ -463,7 +463,7 @@ function ListingScreen() {
         <Card><Label size={14} color={colors.textSoft}>{l.description}</Label></Card>
       </>}
 
-      {available && !isOwn && isPackage && (
+      {!STORE_EDITION && available && !isOwn && isPackage && (
         <Card style={[styles.row, { marginTop: space(4), justifyContent: 'space-between' }]}>
           <Label size={15} weight="heavy">الكمية</Label>
           <View style={styles.row}>
@@ -491,7 +491,7 @@ function ListingScreen() {
         </Pressable>
       )}
 
-      {needsPlayerId.includes(l.deliveryMethod) && (
+      {!STORE_EDITION && needsPlayerId.includes(l.deliveryMethod) && (
         <View style={{ marginTop: space(4) }}>
           <Field label="معرّفك (ID) في ببجي" icon="game-controller-outline" keyboardType="number-pad" value={playerUid} onChangeText={setPlayerUid} placeholder="5123456789" />
         </View>
@@ -530,8 +530,10 @@ function ListingScreen() {
             <Ionicons name={dirIcon('chevron-back')} size={20} color={colors.muted} />
           </View>
           <View style={styles.stats}>
-            <View style={styles.stat}><Num size={17}>{l.storeDeals}</Num><Label size={11} color={colors.muted} align="center">صفقة ناجحة</Label></View>
-            <View style={styles.stat}><Num size={17}>{successRate != null ? `${successRate}%` : '—'}</Num><Label size={11} color={colors.muted} align="center">بدون نزاع</Label></View>
+            {!STORE_EDITION && <>
+              <View style={styles.stat}><Num size={17}>{l.storeDeals}</Num><Label size={11} color={colors.muted} align="center">صفقة ناجحة</Label></View>
+              <View style={styles.stat}><Num size={17}>{successRate != null ? `${successRate}%` : '—'}</Num><Label size={11} color={colors.muted} align="center">بدون نزاع</Label></View>
+            </>}
             <View style={styles.stat}><Num size={17}>{l.storeResponseMinutes != null ? shortDuration(l.storeResponseMinutes) : '—'}</Num><Label size={11} color={colors.muted} align="center">سرعة الرد</Label></View>
           </View>
         </Card>

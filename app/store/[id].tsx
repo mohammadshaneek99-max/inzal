@@ -91,7 +91,7 @@ export default function StoreScreen() {
 
       <Card style={styles.stats}>
         <Stat icon="star" value={store.rating ? store.rating.toFixed(1) : '—'} label={ar.store.rating} />
-        <Stat icon="bag-check" value={store.deals.toLocaleString('en-US')} label={ar.store.deals} />
+        {!STORE_EDITION && <Stat icon="bag-check" value={store.deals.toLocaleString('en-US')} label={ar.store.deals} />}
         <Stat icon="pricetags" value={hasMore ? `${items.length}+` : String(items.length)} label={ar.store.listings} />
       </Card>
 

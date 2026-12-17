@@ -78,7 +78,7 @@ function MetroHome({ items, onOpen, onItem }: { items: MetroItem[]; onOpen: (s: 
         </View>
         <Ionicons name={dirIcon('chevron-back')} size={20} color={colors.muted} />
       </Pressable>
-      <Tap label="كونكر مترو" onPress={() => router.push({ pathname: '/category/[slug]', params: { slug: 'conqueror', sub: 'conq_metro' } })}
+      {!STORE_EDITION && <Tap label="كونكر مترو" onPress={() => router.push({ pathname: '/category/[slug]', params: { slug: 'conqueror', sub: 'conq_metro' } })}
         style={styles.wide} scaleTo={0.98}>
         <View style={styles.carryIcon}><Image source={require('../../../assets/x/n_conqueror.png')} style={{ width: 62, height: 62 }} contentFit="contain" /></View>
         <View style={{ flex: 1, gap: 4 }}>
@@ -86,7 +86,7 @@ function MetroHome({ items, onOpen, onItem }: { items: MetroItem[]; onOpen: (s: 
           <Label size={12} color={colors.textSoft}>رفع تصنيف مترو رويال وتوب مترو، عن طريق بائعين موثّقين.</Label>
         </View>
         <Ionicons name={dirIcon('chevron-back')} size={20} color={colors.muted} />
-      </Tap>
+      </Tap>}
 
       <SectionTitle title="المتوفر الآن" />
       {onOffer.length === 0 ? <Label size={13} color={colors.muted}>عند عرض أي غرض يظهر هنا باسمه.</Label> : (
@@ -102,7 +102,7 @@ function MetroHome({ items, onOpen, onItem }: { items: MetroItem[]; onOpen: (s: 
                 </View>
                 <Label size={15} weight="bold" numberOfLines={1} style={{ flexShrink: 1 }}>{i.name}</Label>
                 <View style={{ flex: 1 }} />
-                <Label size={12} color={colors.textSoft}>{`${counts[i.key].n} عرض • من ${money(counts[i.key].min)}`}</Label>
+                <Label size={12} color={colors.textSoft}>{STORE_EDITION ? `${counts[i.key].n} عرض` : `${counts[i.key].n} عرض • من ${money(counts[i.key].min)}`}</Label>
                 <Ionicons name={dirIcon('chevron-back')} size={18} color={colors.muted} />
               </Tap>
             );

@@ -63,13 +63,18 @@ def editable_version(app):
 
 
 def newest_build(app):
-    bs = call('GET', '/builds', params={'filter[app]': app, 'sort': '-uploadedDate', 'limit': 5})['data']
+    bs = call('GET', '/builds', params={'filter[app]': app, 'sort': '-uploadedDate', 'limit': 10})['data']
     for b in bs:
         a = b['attributes']
         print('build', a['version'], a['processingState'], a['uploadedDate'], 'expired' if a.get('expired') else '')
     valid = [b for b in bs if b['attributes']['processingState'] == 'VALID' and not b['attributes'].get('expired')]
     if not valid:
         sys.exit('no valid build')
+    want = os.environ.get('WANT_BUILD')
+    if want:
+        valid = [b for b in valid if b['attributes']['version'] == want]
+        if not valid:
+            sys.exit(f'build {want} is not valid yet')
     return valid[0]
 
 
@@ -115,11 +120,22 @@ def apply():
     call('PATCH', f'/appStoreVersions/{vid}/relationships/build', {'data': {'type': 'builds', 'id': build['id']}})
     print('attached build', build['attributes']['version'])
     notes, desc = notes_and_description()
+    ar = json.load(open('docs/appstore_meta_ar.json', encoding='utf-8'))
     for loc in call('GET', f'/appStoreVersions/{vid}/appStoreVersionLocalizations')['data']:
-        if loc['attributes']['locale'].startswith('en'):
-            call('PATCH', f"/appStoreVersionLocalizations/{loc['id']}",
-                 {'data': {'type': 'appStoreVersionLocalizations', 'id': loc['id'], 'attributes': {'description': desc}}})
-            print('description updated', loc['attributes']['locale'])
+        locale = loc['attributes']['locale']
+        attrs = {'description': desc} if locale.startswith('en') else {
+            'description': ar['description'], 'keywords': ar['keywords'], 'promotionalText': ar['promotionalText']}
+        call('PATCH', f"/appStoreVersionLocalizations/{loc['id']}",
+             {'data': {'type': 'appStoreVersionLocalizations', 'id': loc['id'], 'attributes': attrs}})
+        print('texts updated', locale)
+    for info in call('GET', f'/apps/{app}/appInfos')['data']:
+        if (info['attributes'].get('appStoreState') or info['attributes'].get('state')) in ('READY_FOR_DISTRIBUTION', 'ACCEPTED'):
+            continue
+        for l in call('GET', f"/appInfos/{info['id']}/appInfoLocalizations")['data']:
+            if l['attributes']['locale'].startswith('ar'):
+                call('PATCH', f"/appInfoLocalizations/{l['id']}",
+                     {'data': {'type': 'appInfoLocalizations', 'id': l['id'], 'attributes': {'subtitle': ar['subtitle']}}})
+                print('subtitle updated', l['attributes']['locale'])
     rd = call('GET', f'/appStoreVersions/{vid}/appStoreReviewDetail', ok=(200, 404))
     if rd.get('data'):
         call('PATCH', f"/appStoreReviewDetails/{rd['data']['id']}",
