@@ -42,7 +42,7 @@ jobs:
 
   upload:
     needs: runtime
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 60
     env:
       OTA_RUNTIME_VERSION: ${{ needs.runtime.outputs.version }}
